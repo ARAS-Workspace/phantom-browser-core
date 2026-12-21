@@ -203,7 +203,9 @@ void RealtimeAudioDestinationHandler::RestartRendering() {
 }
 
 uint32_t RealtimeAudioDestinationHandler::MaxChannelCount() const {
-  return platform_destination_->MaxChannelCount();
+  // `platform_destination_` is null when its creation failed. The context is
+  // then rejected, but the inspector can still query it during teardown.
+  return platform_destination_ ? platform_destination_->MaxChannelCount() : 0;
 }
 
 double RealtimeAudioDestinationHandler::SampleRate() const {
@@ -271,13 +273,14 @@ void RealtimeAudioDestinationHandler::Render(
       // given `destination_bus` buffer.
       destination_bus->CopyFrom(*rendered_bus);
     }
+
+    // Processes "automatic" nodes that are not connected to anything. This can
+    // be done after copying because it does not affect the rendered result.
+    context->GetDeferredTaskHandler().ProcessAutomaticPullNodes(
+        number_of_frames);
   } else {
     destination_bus->Zero();
   }
-
-  // Processes "automatic" nodes that are not connected to anything. This can
-  // be done after copying because it does not affect the rendered result.
-  context->GetDeferredTaskHandler().ProcessAutomaticPullNodes(number_of_frames);
 
   context->HandlePostRenderTasks();
 
@@ -350,7 +353,8 @@ uint32_t RealtimeAudioDestinationHandler::GetCallbackBufferSize() const {
   DCHECK(IsMainThread());
   DCHECK(IsInitialized());
 
-  return platform_destination_->CallbackBufferSize();
+  return platform_destination_ ? platform_destination_->CallbackBufferSize()
+                               : 0;
 }
 
 int RealtimeAudioDestinationHandler::GetFramesPerBuffer() const {
@@ -365,7 +369,9 @@ base::TimeDelta RealtimeAudioDestinationHandler::GetPlatformBufferDuration()
   DCHECK(IsMainThread());
   DCHECK(IsInitialized());
 
-  return platform_destination_->GetPlatformBufferDuration();
+  return platform_destination_
+             ? platform_destination_->GetPlatformBufferDuration()
+             : base::TimeDelta();
 }
 
 void RealtimeAudioDestinationHandler::CreatePlatformDestination() {
@@ -472,7 +478,10 @@ void RealtimeAudioDestinationHandler::StopPlatformDestination() {
   // for a while. (It may take a bit of time for the destination to stop.)
   DisablePullingAudioGraph();
 
-  if (platform_destination_->IsPlaying()) {
+  // `AudioDestination::Stop()` is a no-op when already stopped, and transitions
+  // both `kRunning` and `kPaused` destinations to `kStopped` so a subsequent
+  // lifecycle `Resume()` cannot restart a stopped destination.
+  if (platform_destination_) {
     platform_destination_->Stop();
   }
 }

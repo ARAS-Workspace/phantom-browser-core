@@ -6,11 +6,14 @@
 
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/net/proxy_credentials_service_factory.h"
 #include "chrome/browser/net/proxy_service_factory.h"
+#include "chrome/browser/phantom_proxy/proxy_credentials_service.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/proxy_config/pref_proxy_config_tracker_impl.h"
@@ -20,7 +23,7 @@
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/browser/api/proxy/proxy_api.h"
-#endif // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 using content::BrowserThread;
 
@@ -41,6 +44,16 @@ ProxyConfigMonitor::ProxyConfigMonitor(Profile* profile) {
 
   proxy_config_service_ = ProxyServiceFactory::CreateProxyConfigService(
       pref_proxy_config_tracker_.get(), profile);
+
+  proxy_credentials_ =
+      phantom_proxy::ProxyCredentialsServiceFactory::GetForBrowserContext(
+          profile);
+  if (proxy_credentials_ && !proxy_credentials_->is_ready()) {
+    waiting_for_proxy_credentials_ = true;
+    proxy_credentials_->RunWhenReady(
+        base::BindOnce(&ProxyConfigMonitor::OnProxyCredentialsReady,
+                       weak_factory_.GetWeakPtr()));
+  }
 
   proxy_config_service_->AddObserver(this);
 }
@@ -83,11 +96,34 @@ void ProxyConfigMonitor::AddToNetworkContextParams(
                                     .InitWithNewPipeAndPassReceiver());
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
+  if (proxy_credentials_) {
+    for (auto& [proxy_server, credentials] :
+         proxy_credentials_->GetForSocks5Proxies()) {
+      network_context_params->socks5_proxy_credentials.push_back(
+          network::mojom::Socks5ProxyCredentials::New(proxy_server,
+                                                      credentials));
+    }
+  }
+  if (waiting_for_proxy_credentials_) {
+    return;
+  }
+
   net::ProxyConfigWithAnnotation proxy_config;
   net::ProxyConfigService::ConfigAvailability availability =
       proxy_config_service_->GetLatestProxyConfig(&proxy_config);
-  if (availability != net::ProxyConfigService::CONFIG_PENDING)
+  if (availability != net::ProxyConfigService::CONFIG_PENDING) {
     network_context_params->initial_proxy_config = proxy_config;
+  }
+}
+
+void ProxyConfigMonitor::OnProxyCredentialsReady() {
+  waiting_for_proxy_credentials_ = false;
+  net::ProxyConfigWithAnnotation proxy_config;
+  net::ProxyConfigService::ConfigAvailability availability =
+      proxy_config_service_->GetLatestProxyConfig(&proxy_config);
+  if (availability != net::ProxyConfigService::CONFIG_PENDING) {
+    OnProxyConfigChanged(proxy_config, availability);
+  }
 }
 
 void ProxyConfigMonitor::FlushForTesting() {
@@ -99,6 +135,9 @@ void ProxyConfigMonitor::OnProxyConfigChanged(
     net::ProxyConfigService::ConfigAvailability availability) {
   DCHECK(BrowserThread::CurrentlyOn(BrowserThread::UI) ||
          !BrowserThread::IsThreadInitialized(BrowserThread::UI));
+  if (waiting_for_proxy_credentials_) {
+    return;
+  }
   for (const auto& proxy_config_client : proxy_config_client_set_) {
     switch (availability) {
       case net::ProxyConfigService::CONFIG_VALID:

@@ -17,6 +17,11 @@
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_associated_remote.h"
 #include "ui/display/mojom/screen_orientation.mojom-blink.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
+
+namespace display {
+struct ScreenInfo;
+}
 
 namespace blink {
 
@@ -62,6 +67,8 @@ class MODULES_EXPORT ScreenOrientationController final
   static display::mojom::blink::ScreenOrientation ComputeOrientation(
       const gfx::Rect&,
       uint16_t);
+  static display::mojom::blink::ScreenOrientation GetOrientationType(
+      const display::ScreenInfo&);
   void NotifyOrientationChangedInternal();
 
   // Inherited from ExecutionContextLifecycleObserver and
@@ -89,6 +96,8 @@ class MODULES_EXPORT ScreenOrientationController final
   void UnlockOrientationInternal();
 
   Member<ScreenOrientation> orientation_;
+  // The screen size of the settings that `orientation_` is for.
+  gfx::Size site_screen_size_;
   bool active_lock_ = false;
   HeapMojoAssociatedRemote<device::mojom::blink::ScreenOrientation>
       screen_orientation_service_;

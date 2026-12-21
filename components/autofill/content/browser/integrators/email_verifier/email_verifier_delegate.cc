@@ -111,6 +111,27 @@ content::webid::EmailVerifier* GetOrCreateEmailVerifier(
   return content::webid::EmailVerifier::GetOrCreateForFrame(rfh);
 }
 
+// Returns whether the user previously allowed `display_email` to be verified
+// by the issuer at `issuer_site`. The stored decision is only valid for the
+// issuer site that was shown in the permission prompt, so a change of issuer
+// (e.g. via the email domain's DNS record) requires a new prompt.
+bool IsEmailVerificationAllowedForIssuer(
+    const PrefService* prefs,
+    std::string_view display_email,
+    const net::SchemefulSite& issuer_site) {
+  if (!prefs) {
+    return false;
+  }
+  const base::DictValue* email_data =
+      prefs->GetDict(prefs::kAutofillEmailVerificationState)
+          .FindDict(display_email);
+  if (!email_data || !email_data->FindBool("allowed").value_or(false)) {
+    return false;
+  }
+  const std::string* stored_issuer_site = email_data->FindString("issuer_site");
+  return stored_issuer_site && *stored_issuer_site == issuer_site.Serialize();
+}
+
 }  // namespace
 
 void EmailVerifierDelegate::Verify(
@@ -271,7 +292,6 @@ void EmailVerifierDelegate::OnIsVerifiable(
     gfx::RectF email_field_bounds,
     std::u16string email,
     std::string nonce,
-    bool already_allowed,
     std::optional<content::webid::EmailVerifier::Result> result,
     blink::mojom::EmailVerificationRequestResult status,
     base::TimeDelta is_verifiable_duration) {
@@ -308,7 +328,8 @@ void EmailVerifierDelegate::OnIsVerifiable(
   }
 
   std::string display_email = base::ToLowerASCII(base::UTF16ToUTF8(email));
-  if (already_allowed) {
+  if (IsEmailVerificationAllowedForIssuer(manager->client().GetPrefs(),
+                                          display_email, result->issuer_site)) {
     Verify(manager, email_field_id, display_email, nonce, *result);
     return;
   }
@@ -743,12 +764,6 @@ void EmailVerifierDelegate::TriggerVerification(AutofillManager& manager,
     }
   }
 
-  const base::DictValue& state =
-      prefs->GetDict(prefs::kAutofillEmailVerificationState);
-  const base::DictValue* email_data = state.FindDict(display_email);
-  const bool already_allowed =
-      email_data && email_data->FindBool("allowed").value_or(false);
-
   verifier->CheckIfVerifiable(
       display_email,
       base::BindOnce(&EmailVerifierDelegate::OnDnsCheckPassed,
@@ -756,8 +771,7 @@ void EmailVerifierDelegate::TriggerVerification(AutofillManager& manager,
                      email_field_id),
       base::BindOnce(&EmailVerifierDelegate::OnIsVerifiable,
                      weak_ptr_factory_.GetWeakPtr(), manager.GetWeakPtr(),
-                     email_field_id, email_field_bounds, email_value, nonce,
-                     already_allowed));
+                     email_field_id, email_field_bounds, email_value, nonce));
 }
 
 }  // namespace autofill

@@ -341,6 +341,12 @@ struct SocketBrokerRemotes {
   pending_remote<SocketBroker> client;
   pending_remote<SocketBroker> server;
 };
+// The username and password (RFC 1929) for a SOCKS5 proxy.
+struct Socks5ProxyCredentials {
+  HostPortPair proxy_server;
+  AuthCredentials credentials;
+};
+
 
 // Parameters for constructing a network context.
 struct NetworkContextParams {
@@ -437,6 +443,9 @@ struct NetworkContextParams {
   // If both are null, the NetworkContext will not use a proxy.
   ProxyConfigWithAnnotation? initial_proxy_config;
   pending_receiver<ProxyConfigClient>? proxy_config_client_receiver;
+
+  // The credentials of SOCKS5 proxies, see SetSocks5ProxyCredentials().
+  array<Socks5ProxyCredentials> socks5_proxy_credentials;
 
   // If |custom_proxy_config_client_receiver| is set, this context will listen
   // for updates to the custom proxy config, and use it if applicable for URL
@@ -820,6 +829,17 @@ struct URLLoaderFactoryParams {
   // TODO(crbug.com/40137011): Remove the `ignore_isolated_world_origin`
   // field once Chrome Platform Apps are gone.
   bool ignore_isolated_world_origin = true;
+
+  // The origin of the isolated world that is permitted to use this factory.
+  // When `ignore_isolated_world_origin` is false, requests with an
+  // `isolated_world_origin` that does not match this lock will be rejected
+  // with a bad message report.
+  // Setting this field when `ignore_isolated_world_origin` is true is invalid
+  // and will also result in a bad message report.
+  //
+  // TODO(crbug.com/40137011): Remove `isolated_world_origin_lock` once Chrome
+  // Platform Apps are gone and `ignore_isolated_world_origin` is removed.
+  url.mojom.Origin? isolated_world_origin_lock;
 
   // Indicate whether a request is not from web page ( probably from chrome
   // extension background page ).
@@ -1723,6 +1743,13 @@ interface NetworkContext {
   AddAuthCacheEntry(AuthChallengeInfo challenge,
                     NetworkAnonymizationKey network_anonymization_key,
                     AuthCredentials credentials) => ();
+
+  // Sets the username and password (RFC 1929) for the SOCKS5 proxy at
+  // `proxy_server`. Null `credentials` remove them. Each is at most 255 bytes
+  // in UTF-8. Open connections keep the credentials they were opened with;
+  // CloseAllConnections() ends them.
+  SetSocks5ProxyCredentials(HostPortPair proxy_server,
+                            AuthCredentials? credentials) => ();
 
   // Sets whether
   // https://fetch.spec.whatwg.org/#cors-non-wildcard-request-header-name is

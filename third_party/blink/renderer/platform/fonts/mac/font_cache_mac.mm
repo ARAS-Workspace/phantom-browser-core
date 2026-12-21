@@ -275,7 +275,7 @@ const FontPlatformData* GetAlternateFontPlatformData(
       font_description.SpecifiedSize(), synthetic_bold, synthetic_italic,
       font_description.TextRendering(), ResolvedFontFeatures(),
       platform_data.Orientation(), font_description.FontOpticalSizing(),
-      nullptr);
+      nullptr, /*is_fallback=*/true);
 }
 
 bool IsSystemFontName(const AtomicString& font_name) {

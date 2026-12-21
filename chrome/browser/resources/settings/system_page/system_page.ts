@@ -18,6 +18,7 @@ import '/shared/settings/controls/extension_controlled_indicator.js';
 import '../controls/settings_toggle_button.js';
 import '../relaunch_confirmation_dialog.js';
 import '../settings_page/settings_section.js';
+import './proxy_dialog.js';
 
 import {PrefService} from '/shared/settings/prefs2/pref_service.js';
 import {PrefServiceObserverMixinLit} from '/shared/settings/prefs2/pref_service_observer_mixin_lit.js';
@@ -40,6 +41,7 @@ import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
 
 import {getCss} from './system_page.css.js';
 import {getHtml} from './system_page.html.js';
+import type {ProxyMode} from './system_page_browser_proxy.js';
 import {SystemPageBrowserProxyImpl} from './system_page_browser_proxy.js';
 
 interface ProxyOverrideRule {
@@ -84,6 +86,7 @@ export class SettingsSystemPageElement extends SettingsSystemPageElementBase
       isProxyEnforcedByPolicy_: {type: Boolean},
       isProxyDefault_: {type: Boolean},
       isProxyEnforcedByMultipleSources_: {type: Boolean},
+      showProxyDialog_: {type: Boolean},
 
       // <if expr="_google_chrome and is_win">
       showFeatureNotificationsSetting_: {type: Boolean},
@@ -104,6 +107,7 @@ export class SettingsSystemPageElement extends SettingsSystemPageElementBase
   protected accessor isProxyEnforcedByPolicy_: boolean = false;
   protected accessor isProxyDefault_: boolean = false;
   protected accessor isProxyEnforcedByMultipleSources_: boolean = false;
+  protected accessor showProxyDialog_: boolean = false;
 
   // <if expr="_google_chrome and is_win">
   protected accessor showFeatureNotificationsSetting_: boolean =
@@ -115,8 +119,8 @@ export class SettingsSystemPageElement extends SettingsSystemPageElementBase
   private processIsolationEnabledAtStartup_: boolean|undefined;
   // </if>
 
-  protected accessor proxyPref_: chrome.settingsPrivate.PrefObject<unknown>|
-      undefined;
+  protected accessor proxyPref_:
+      chrome.settingsPrivate.PrefObject<{mode?: ProxyMode}>|undefined;
   protected accessor proxyOverrideRulesPref_:
       chrome.settingsPrivate.PrefObject<ProxyOverrideRule[]>|undefined;
   protected accessor hardwareAccelerationModeEnabledPref_:
@@ -223,7 +227,27 @@ export class SettingsSystemPageElement extends SettingsSystemPageElementBase
 
   protected onProxyClick_() {
     if (this.isProxyDefault_) {
-      SystemPageBrowserProxyImpl.getInstance().showProxySettings();
+      this.showProxyDialog_ = true;
+    }
+  }
+
+  protected onProxyDialogClose_() {
+    this.showProxyDialog_ = false;
+    this.$.proxy.focus();
+  }
+
+  protected getProxyStatus_(): string {
+    switch (this.proxyPref_?.value?.mode) {
+      case 'direct':
+        return loadTimeData.getString('proxyStatusDirect');
+      case 'auto_detect':
+        return loadTimeData.getString('proxyStatusAutoDetect');
+      case 'fixed_servers':
+        return loadTimeData.getString('proxyStatusManual');
+      case 'pac_script':
+        return loadTimeData.getString('proxyStatusPac');
+      default:
+        return loadTimeData.getString('proxyStatusSystem');
     }
   }
 

@@ -67,6 +67,7 @@
 #include "extensions/test/result_catcher.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -194,6 +195,10 @@ class ContentScriptApiTest : public ExtensionApiTest {
   void TearDownInProcessBrowserTestFixture() override {
     ExtensionApiTest::TearDownInProcessBrowserTestFixture();
     mock_cert_verifier_.TearDownInProcessBrowserTestFixture();
+  }
+
+  net::EmbeddedTestServer* https_test_server() {
+    return https_test_server_.get();
   }
 
  private:
@@ -924,6 +929,70 @@ IN_PROC_BROWSER_TEST_P(ContentScriptApiTestWithContextType,
   ASSERT_TRUE(RunExtensionTest("content_scripts/bypass_page_trusted_types"))
       << catcher.message();
   EXPECT_TRUE(catcher.GetNextResult()) << catcher.message();
+}
+
+// Tests that WebAssembly code generation in a content script is checked
+// against the isolated world's CSP (which, for MV3 extensions, includes
+// 'wasm-unsafe-eval') rather than the page's CSP. Regression test for a bug
+// where V8Initializer::WasmCodeGenerationCheckCallback consulted the main
+// world CSP regardless of the world the code was being generated in.
+IN_PROC_BROWSER_TEST_F(ContentScriptApiTest, BypassPageCSPForWasm) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+
+  static constexpr char kWasmManifest[] = R"(
+      {
+        "name": "Wasm in content script on a page with a restrictive CSP",
+        "version": "0.1",
+        "manifest_version": 3,
+        "host_permissions": ["http://*/*"],
+        "content_scripts": [{
+          "matches": ["http://*/*/test_file_with_csp.html"],
+          "js": ["content_script.js"]
+        }]
+      })";
+  // Instantiate the smallest possible wasm module: the magic header
+  // (0, "A", "S", "M") followed by the version (0x1).
+  static constexpr char kContentScript[] = R"(
+      (async () => {
+        const bytes = new Uint8Array([0, 0x61, 0x73, 0x6d, 0x1, 0, 0, 0]);
+        try {
+          await WebAssembly.instantiate(bytes);
+          chrome.test.sendMessage('wasm allowed');
+        } catch (e) {
+          chrome.test.sendMessage('wasm blocked: ' + e.message);
+        }
+      })();)";
+
+  TestExtensionDir dir;
+  dir.WriteManifest(kWasmManifest);
+  dir.WriteFile(FILE_PATH_LITERAL("content_script.js"), kContentScript);
+  ASSERT_TRUE(LoadExtension(dir.UnpackedPath()));
+
+  // test_file_with_csp.html declares `default-src 'none'`, which disallows
+  // wasm code generation in the main world.
+  ExtensionTestMessageListener listener;
+  GURL url =
+      embedded_test_server()->GetURL("/extensions/test_file_with_csp.html");
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(NavigateToURL(web_contents, url));
+
+  ASSERT_TRUE(listener.WaitUntilSatisfied());
+  EXPECT_EQ("wasm allowed", listener.message());
+
+  // Sanity check: the page's CSP does block wasm in the main world, so the
+  // content script above only succeeded because the isolated world's CSP was
+  // applied.
+  static constexpr char kMainWorldScript[] = R"(
+      (async () => {
+        const bytes = new Uint8Array([0, 0x61, 0x73, 0x6d, 0x1, 0, 0, 0]);
+        try {
+          await WebAssembly.instantiate(bytes);
+          return 'wasm allowed';
+        } catch (e) {
+          return 'wasm blocked';
+        }
+      })();)";
+  EXPECT_EQ("wasm blocked", content::EvalJs(web_contents, kMainWorldScript));
 }
 
 // Test that when injecting a blocking content script, other scripts don't run
@@ -2722,4 +2791,303 @@ IN_PROC_BROWSER_TEST_F(ContentScriptApiTest,
   // reused.
   EXPECT_TRUE(listener.WaitUntilSatisfied());
 }
+
+class ContentScriptSkipServiceWorkerTest : public ContentScriptApiTest {
+ protected:
+  base::test::ScopedFeatureList feature_list_{
+      blink::features::kIsolatedWorldEventSourceAndBeaconsSkipServiceWorker};
+};
+
+// Tests that requests issued from a content script's isolated world bypass the
+// page's service worker. Regression test for https://crbug.com/501419037
+// (EventSource and sendBeacon) and https://crbug.com/371011220 (import()).
+IN_PROC_BROWSER_TEST_F(ContentScriptSkipServiceWorkerTest,
+                       IsolatedWorldRequestsSkipPageServiceWorker) {
+  // Answers every request under `/sw-probe/` itself, so a probe can only reach
+  // the embedded test server if the worker was skipped.
+  static constexpr char kServiceWorker[] = R"(
+    self.addEventListener('install', () => self.skipWaiting());
+    self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+    self.addEventListener('fetch', e => {
+      const probe = new URL(e.request.url).pathname.split('/sw-probe/')[1];
+      if (probe === undefined) {
+        return;
+      }
+      const responses = {
+        'module.js': ['text/javascript', "export default 'INTERCEPTED';"],
+        'events': ['text/event-stream', 'data: INTERCEPTED\n\n'],
+      };
+      const [type, body] = responses[probe] ?? ['text/plain', 'INTERCEPTED'];
+      e.respondWith(new Response(body, {headers: {'Content-Type': type}}));
+    });
+  )";
+
+  // Registers the worker and, once it controls the page, issues one request
+  // per API. `navigator.serviceWorker.ready` is unavailable in isolated
+  // worlds, hence the `controllerchange` listener.
+  static constexpr char kContentScript[] = R"(
+    const url = probe => location.origin + '/sw-probe/' + probe;
+    navigator.serviceWorker.register('/sw.js');
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      chrome.test.runTests([
+        async function fetchProbe() {
+          const response = await fetch(url('text'));
+          chrome.test.assertEq('REAL_SERVER', await response.text());
+          chrome.test.succeed();
+        },
+        async function xhrProbe() {
+          const text = await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', url('text'));
+            xhr.onload = () => resolve(xhr.responseText);
+            xhr.onerror = () => reject(new Error('XHR failed'));
+            xhr.send();
+          });
+          chrome.test.assertEq('REAL_SERVER', text);
+          chrome.test.succeed();
+        },
+        async function importProbe() {
+          const module = await import(url('module.js'));
+          chrome.test.assertEq('REAL_SERVER', module.default);
+          chrome.test.succeed();
+        },
+        async function eventSourceProbe() {
+          const data = await new Promise((resolve, reject) => {
+            const source = new EventSource(url('events'));
+            source.onmessage = e => { source.close(); resolve(e.data); };
+            source.onerror = () => reject(new Error('EventSource failed'));
+          });
+          chrome.test.assertEq('REAL_SERVER', data);
+          chrome.test.succeed();
+        },
+        function beaconProbe() {
+          // Only the server can tell what a beacon carried; see the test.
+          chrome.test.assertTrue(
+              navigator.sendBeacon(url('beacon'), 'BEACON_PAYLOAD'));
+          chrome.test.succeed();
+        },
+      ]);
+    });
+  )";
+
+  static constexpr char kProbeManifest[] = R"({
+    "name": "Isolated world service worker test",
+    "version": "1.0",
+    "manifest_version": 3,
+    "content_scripts": [{
+      "matches": ["*://*/*"],
+      "js": ["content_script.js"]
+    }]
+  })";
+
+  net::test_server::ControllableHttpResponse beacon(embedded_test_server(),
+                                                    "/sw-probe/beacon");
+  // Serves the worker, and the probes that make it to the network.
+  embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        if (request.relative_url == "/sw.js") {
+          response->set_content_type("text/javascript");
+          response->set_content(kServiceWorker);
+        } else if (request.relative_url == "/sw-probe/text") {
+          response->set_content("REAL_SERVER");
+        } else if (request.relative_url == "/sw-probe/module.js") {
+          response->set_content_type("text/javascript");
+          response->set_content("export default 'REAL_SERVER';");
+        } else if (request.relative_url == "/sw-probe/events") {
+          response->set_content_type("text/event-stream");
+          response->set_content("data: REAL_SERVER\n\n");
+        } else {
+          return nullptr;
+        }
+        return response;
+      }));
+  ASSERT_TRUE(StartEmbeddedTestServer());
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(kProbeManifest);
+  test_dir.WriteFile(FILE_PATH_LITERAL("content_script.js"), kContentScript);
+  ASSERT_TRUE(LoadExtension(test_dir.UnpackedPath()));
+
+  ResultCatcher catcher;
+  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(),
+                            embedded_test_server()->GetURL("/empty.html")));
+  ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
+
+  // A beacon's response is not observable by its sender, so check on the server
+  // side that the payload arrived unaltered.
+  {
+    SCOPED_TRACE("waiting for beacon request to reach the server");
+    beacon.WaitForRequest();
+  }
+  EXPECT_EQ("BEACON_PAYLOAD", beacon.http_request()->content);
+}
+
+class ContentScriptSameSiteProcessApiTest : public ContentScriptApiTest {
+ public:
+  ContentScriptSameSiteProcessApiTest() {
+    // Ensure same-site, cross-origin frames share a renderer process so the
+    // child frame's WindowProxy is backed by a LocalWindowProxy.
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{features::kStrictOriginIsolation,
+                               features::kOriginKeyedProcessesByDefault});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Verifies that an isolated-world content script running on one origin cannot
+// pass a same-site, cross-origin iframe's WindowProxy as a WebIDL callback
+// interface (NodeFilter) to enter the victim frame's isolated-world realm and
+// leak objects from it, even when the extension has host permissions for both
+// origins.
+IN_PROC_BROWSER_TEST_F(ContentScriptSameSiteProcessApiTest,
+                       CrossOriginCallbackInterfaceBlockedInIsolatedWorld) {
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Isolated world callback interface check",
+    "version": "1.0",
+    "manifest_version": 3,
+    "host_permissions": ["https://a.example.com/*", "https://b.example.com/*"],
+    "content_scripts": [{
+      "matches": ["https://a.example.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }, {
+      "matches": ["https://b.example.com/*"],
+      "all_frames": true,
+      "js": ["noop.js"]
+    }]
+  })");
+  test_dir.WriteFile(FILE_PATH_LITERAL("noop.js"), "");
+
+  // Once the test driver navigates frames[0] to b.example.com and posts a
+  // trigger message, the content script tries to use the cross-origin
+  // WindowProxy as a NodeFilter in createTreeWalker(). With the fix in place,
+  // Blink refuses to enter the victim frame's isolated-world context and
+  // throws a SecurityError constructed in the caller's own realm (so
+  // `err instanceof DOMException` is true in this realm and no foreign
+  // Object.prototype is reachable).
+  test_dir.WriteFile(FILE_PATH_LITERAL("content.js"), R"(
+    window.addEventListener('message', () => {
+      const win = frames[0];
+      let directAccessBlocked = false;
+      try {
+        void win.document;
+      } catch (e) {
+        directAccessBlocked = (e instanceof DOMException) &&
+                              e.name === 'SecurityError';
+      }
+
+      const root = document.createElement('div');
+      root.appendChild(document.createElement('span'));
+      const walker = document.createTreeWalker(
+          root, NodeFilter.SHOW_ALL, win);
+      let caught = null;
+      try {
+        walker.nextNode();
+      } catch (e) {
+        caught = e;
+      }
+
+      if (!caught) {
+        chrome.test.sendMessage('FAIL: nextNode did not throw');
+        return;
+      }
+      const isOwnRealmException =
+          (caught instanceof DOMException) &&
+          Object.getPrototypeOf(caught) === DOMException.prototype;
+      if (!directAccessBlocked) {
+        chrome.test.sendMessage('FAIL: direct access was not blocked');
+      } else if (!isOwnRealmException || caught.name !== 'SecurityError') {
+        chrome.test.sendMessage(
+            'FAIL: leaked foreign or wrong exception: ' + String(caught));
+      } else {
+        chrome.test.sendMessage('PASS');
+      }
+    });
+    chrome.test.sendMessage('READY');
+  )");
+
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  content::WebContents* web_contents = GetActiveWebContents();
+  const GURL main_url =
+      https_test_server()->GetURL("a.example.com", "/iframe.html");
+  const GURL cross_origin_child_url =
+      https_test_server()->GetURL("b.example.com", "/simple.html");
+
+  ExtensionTestMessageListener ready_listener("READY");
+  ASSERT_TRUE(NavigateToURL(web_contents, main_url));
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+
+  // Navigate the child frame to a same-site, cross-origin URL (stays in the
+  // same renderer process, so its WindowProxy is backed by a LocalWindowProxy
+  // whose isolated-world context could otherwise be entered).
+  ASSERT_TRUE(
+      NavigateIframeToURL(web_contents, "test", cross_origin_child_url));
+  content::RenderFrameHost* child =
+      content::ChildFrameAt(web_contents->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(child);
+  ASSERT_EQ(cross_origin_child_url, child->GetLastCommittedURL());
+  ASSERT_EQ(web_contents->GetPrimaryMainFrame()->GetProcess(),
+            child->GetProcess());
+
+  ExtensionTestMessageListener result_listener;
+  ASSERT_TRUE(content::ExecJs(web_contents, "window.postMessage('go', '*');"));
+  ASSERT_TRUE(result_listener.WaitUntilSatisfied());
+  EXPECT_EQ("PASS", result_listener.message());
+}
+
+// Companion to CrossOriginCallbackInterfaceBlockedInIsolatedWorld: when a
+// content script registers an event listener whose callback function comes from
+// a different same-origin frame's isolated world, the cross-context access
+// check allows the event to be dispatched.
+IN_PROC_BROWSER_TEST_F(ContentScriptApiTest,
+                       SameOriginCallbackInterfaceAllowedInIsolatedWorld) {
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Isolated world callback interface allowed for same-origin",
+    "version": "1.0",
+    "manifest_version": 3,
+    "content_scripts": [{
+      "matches": ["https://a.example.com/*"],
+      "all_frames": true,
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }]
+  })");
+
+  test_dir.WriteFile(FILE_PATH_LITERAL("content.js"), R"(
+    if (window !== top) {
+      window.childListener = (e) => {
+        chrome.test.sendMessage(
+            e.type === 'custom' ? 'PASS' : 'FAIL: ' + e.type);
+      };
+    } else {
+      window.addEventListener('load', () => {
+        const target = document.createElement('div');
+        target.addEventListener('custom', frames[0].childListener);
+        target.dispatchEvent(new Event('custom'));
+      });
+    }
+  )");
+
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  content::WebContents* web_contents = GetActiveWebContents();
+  const GURL main_url =
+      https_test_server()->GetURL("a.example.com", "/iframe.html");
+
+  ExtensionTestMessageListener result_listener;
+  ASSERT_TRUE(NavigateToURL(web_contents, main_url));
+  ASSERT_TRUE(result_listener.WaitUntilSatisfied());
+  EXPECT_EQ("PASS", result_listener.message());
+}
+
 }  // namespace extensions

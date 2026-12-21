@@ -62,6 +62,7 @@
 #include "third_party/blink/renderer/core/css/vision_deficiency.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/layout/geometry/axis.h"
 #include "third_party/blink/renderer/core/style/position_try_fallbacks.h"
 #include "third_party/blink/renderer/platform/bindings/name_client.h"
@@ -140,9 +141,14 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
 
    public:
     explicit DOMRemovalScope(StyleEngine& engine)
-        : in_removal_(&engine.in_dom_removal_, true) {}
+        : forbid_slot_recalc_(engine.GetDocument()),
+          in_removal_(&engine.in_dom_removal_, true) {}
 
    private:
+    // Recalculating slot assignment during DOM/flat-tree removal can reassign
+    // nodes mid-detach and leave them with stale/undetached layout objects
+    // (rule R5 in slot_assignment.h).
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc_;
     base::AutoReset<bool> in_removal_;
   };
 
@@ -431,6 +437,19 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
   bool HasViewportDependentMediaQueries();
   bool HasViewportDependentPropertyRegistrations();
 
+  class InApplyAnimatedStyleScope {
+    STACK_ALLOCATED();
+
+   public:
+    explicit InApplyAnimatedStyleScope(StyleEngine& engine)
+        : auto_reset_(&engine.in_apply_animated_style_, true) {}
+
+   private:
+    base::AutoReset<bool> auto_reset_;
+  };
+
+  bool InApplyAnimatedStyle() const { return in_apply_animated_style_; }
+
   class InApplyAnimationUpdateScope {
     STACK_ALLOCATED();
 
@@ -577,6 +596,8 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
 
   // Invalidate caches that depends on the base url.
   void BaseURLChanged();
+  // Invalidate caches that depend on the document's referrer policy.
+  void ReferrerPolicyChanged();
 
   unsigned StyleForElementCount() const { return style_for_element_count_; }
   void IncStyleForElementCount() { style_for_element_count_++; }
@@ -1081,6 +1102,7 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
   bool in_scroll_markers_attachment_{false};
   bool in_dom_removal_{false};
   bool in_detach_scope_{false};
+  bool in_apply_animated_style_{false};
   bool in_apply_animation_update_{false};
   bool in_ensure_computed_style_{false};
   bool viewport_style_dirty_{false};

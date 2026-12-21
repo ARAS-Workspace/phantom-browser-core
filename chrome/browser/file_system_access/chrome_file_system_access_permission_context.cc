@@ -15,6 +15,7 @@
 #include "base/auto_reset.h"
 #include "base/base_paths.h"
 #include "base/containers/to_vector.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/json/values_util.h"
@@ -70,6 +71,7 @@
 #include "extensions/buildflags/buildflags.h"
 #include "storage/browser/file_system/external_mount_points.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_manager.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/display/types/display_constants.h"
@@ -173,6 +175,32 @@ void ShowFileSystemAccessRestrictedDirectoryDialogOnUIThread(
       origin, handle_type, std::move(callback), web_contents);
 }
 
+#if BUILDFLAG(IS_MAC)
+// Returns a file path with the "/System/Volumes/Data" firmlink prefix stripped,
+// mapping paths on the macOS Data volume back to the root "/" namespace.
+//
+// On macOS 10.15+, storage is split into a read-only System volume mounted at
+// "/" and a read-write Data volume mounted at "/System/Volumes/Data". APFS
+// firmlinks map system directories (e.g., "/Users", "/Applications",
+// "/Library") between the two volumes without modifying standard POSIX
+// `realpath` representations. Stripping this prefix allows blocklist rules
+// defined against root-relative paths to match targets accessed through the
+// Data volume firmlink path.
+base::FilePath MaybeStripMacDataVolumePrefix(const base::FilePath& path) {
+  static constexpr base::FilePath::CharType kDataVolumePrefix[] =
+      FILE_PATH_LITERAL("/System/Volumes/Data");
+  base::FilePath data_volume_prefix(kDataVolumePrefix);
+  if (path == data_volume_prefix) {
+    return base::FilePath(FILE_PATH_LITERAL("/"));
+  }
+  base::FilePath stripped_path(FILE_PATH_LITERAL("/"));
+  if (data_volume_prefix.AppendRelativePath(path, &stripped_path)) {
+    return stripped_path;
+  }
+  return path;
+}
+#endif
+
 // A wrapper around `base::NormalizeFilePath` that returns its result instead of
 // using an out parameter.
 base::FilePath NormalizeFilePath(const base::FilePath& path) {
@@ -195,6 +223,20 @@ base::FilePath NormalizeFilePath(const base::FilePath& path) {
     return absolute_path;
   }
   CHECK_EQ(path.empty(), normalized_path.empty());
+  return normalized_path;
+}
+
+// Normalizes `path` for sensitive directory blocklist checking. Resolves
+// symbolic links and canonicalizes the path when `should_normalize_file_path`
+// is true. On macOS, additionally strips the "/System/Volumes/Data" firmlink
+// prefix so paths on the Data volume map onto the root "/" blocklist namespace.
+base::FilePath NormalizeFilePathForBlocklist(const base::FilePath& path,
+                                             bool should_normalize_file_path) {
+  base::FilePath normalized_path =
+      should_normalize_file_path ? NormalizeFilePath(path) : path;
+#if BUILDFLAG(IS_MAC)
+  normalized_path = MaybeStripMacDataVolumePrefix(normalized_path);
+#endif
   return normalized_path;
 }
 
@@ -232,8 +274,58 @@ GenerateBlockPaths(bool should_normalize_file_path) {
       // And limit access to ~/.gnupg as well.
       BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".gnupg"),
                                 BlockType::kBlockAllChildren),
+      // ~/.config holds configuration for many cross-platform tools, so block
+      // it on all platforms, see crbug.com/569012015.
+      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".config"),
+                                BlockType::kBlockAllChildren),
+      // ~/.cache holds caches and virtual environments for cross-platform
+      // tools, so block it on all platforms, see crbug.com/577400245.
+      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".cache"),
+                                BlockType::kBlockAllChildren),
+      // Shell startup files in the home directory, including the ones read by
+      // Git Bash on Windows, see crbug.com/558362029.
+      BlockPath::CreateRelative(base::DIR_HOME,
+                                FILE_PATH_LITERAL(".bash_profile"),
+                                BlockType::kBlockAllChildren),
+      BlockPath::CreateRelative(base::DIR_HOME,
+                                FILE_PATH_LITERAL(".bash_login"),
+                                BlockType::kBlockAllChildren),
+      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".bashrc"),
+                                BlockType::kBlockAllChildren),
+      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".profile"),
+                                BlockType::kBlockAllChildren),
+      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".zshenv"),
+                                BlockType::kBlockAllChildren),
+      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".zprofile"),
+                                BlockType::kBlockAllChildren),
+      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".zshrc"),
+                                BlockType::kBlockAllChildren),
+      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".zlogin"),
+                                BlockType::kBlockAllChildren),
+      // Block write access to */.git by default (covering .git directory and
+      // gitfile creation, config, hooks, modules, commondir, worktrees, info,
+      // and arbitrary subdirectories); `ShouldBlockAccessToGitPath()` carves
+      // out safe repository data, ref, and index paths under an existing .git
+      // directory so web-based Git clients (e.g. isomorphic-git) continue to
+      // work. See crbug.com/465668234, crbug.com/553115714,
+      // crbug.com/571913154, crbug.com/572269631, and crbug.com/577352729.
+      BlockPath::CreateSuffix(FILE_PATH_LITERAL(".git"),
+                              BlockType::kBlockWrite),
+      // Block write access to */.mvn, which holds Maven project and JVM
+      // configuration (such as jvm.config, maven.config, and extensions.xml),
+      // see crbug.com/578500839.
+      BlockPath::CreateSuffix(FILE_PATH_LITERAL(".mvn"),
+                              BlockType::kBlockWrite),
 #if BUILDFLAG(IS_MAC)
+      // Block access to devices via /dev, matching Linux, see
+      // crbug.com/569012543.
+      BlockPath::CreateAbsolute(FILE_PATH_LITERAL("/dev"),
+                                BlockType::kBlockAllChildren),
       // Similar Mac specific blocks.
+      // Block access to /System/Volumes (internal system and container
+      // volumes).
+      BlockPath::CreateAbsolute(FILE_PATH_LITERAL("/System/Volumes"),
+                                BlockType::kBlockAllChildren),
       BlockPath::CreateRelative(base::DIR_APP_DATA,
                                 BlockType::kBlockAllChildren),
       // Block access to the current bundle directory.
@@ -284,16 +376,39 @@ GenerateBlockPaths(bool should_normalize_file_path) {
                                 BlockType::kBlockAllChildren),
       BlockPath::CreateAbsolute(FILE_PATH_LITERAL("/etc"),
                                 BlockType::kBlockAllChildren),
-      // And block all of ~/.config, matching the similar restrictions on mac
-      // and windows.
-      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".config"),
+      // And runtime data in /run, including per-session runtime directories
+      // (/run/user/<uid>, the default $XDG_RUNTIME_DIR), see
+      // crbug.com/577376424.
+      BlockPath::CreateAbsolute(FILE_PATH_LITERAL("/run"),
                                 BlockType::kBlockAllChildren),
       // Block ~/.dbus as well, just in case, although there probably isn't much
       // a website can do with access to that directory and its contents.
       BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".dbus"),
                                 BlockType::kBlockAllChildren),
-      // And block all of ~/.cache, matching the similar restrictions on mac
-      // and windows.
+      // Block per-user application data, see crbug.com/561996724.
+      BlockPath::CreateRelative(base::DIR_HOME,
+                                FILE_PATH_LITERAL(".local/share"),
+                                BlockType::kBlockAllChildren),
+      // Block the legacy per-user fontconfig configuration, see
+      // crbug.com/559780982. The current location is under ~/.config.
+      BlockPath::CreateRelative(base::DIR_HOME,
+                                FILE_PATH_LITERAL(".fonts.conf"),
+                                BlockType::kBlockAllChildren),
+      BlockPath::CreateRelative(base::DIR_HOME,
+                                FILE_PATH_LITERAL(".fonts.conf.d"),
+                                BlockType::kBlockAllChildren),
+      // Block the legacy per-user fontconfig cache and font directories. The
+      // current locations are under ~/.cache and ~/.local/share.
+      BlockPath::CreateRelative(base::DIR_HOME,
+                                FILE_PATH_LITERAL(".fontconfig"),
+                                BlockType::kBlockAllChildren),
+      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".fonts"),
+                                BlockType::kBlockAllChildren),
+      // Block the per-user NSS database, see crbug.com/557367241.
+      BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".pki"),
+                                BlockType::kBlockAllChildren),
+      // Also block base::DIR_CACHE to cover $XDG_CACHE_HOME overrides on Linux
+      // and ChromeOS, and the app cache directory on Android.
       BlockPath::CreateRelative(base::DIR_CACHE, BlockType::kBlockAllChildren),
 #endif
       // TODO(crbug.com/40095723): Refine this list, for example add
@@ -345,12 +460,180 @@ GenerateBlockPaths(bool should_normalize_file_path) {
       }
     }
 
-    block_path_rules->block_path_rules_.emplace_back(
-        should_normalize_file_path ? NormalizeFilePath(path) : path,
-        blocked_path.block_type);
+    base::FilePath normalized_path =
+        NormalizeFilePathForBlocklist(path, should_normalize_file_path);
+    if (blocked_path.base_path_key == base::DIR_HOME && !blocked_path.path) {
+      block_path_rules->home_path_ = normalized_path;
+    }
+    block_path_rules->block_path_rules_.emplace_back(std::move(normalized_path),
+                                                     blocked_path.block_type);
   }
 
   return block_path_rules;
+}
+
+// If `path` is a hidden dot-file or dot-directory (`.*`) directly under
+// `home_dir` (or a descendant of one), returns that direct child path under
+// `home_dir`. Otherwise returns an empty `base::FilePath`.
+base::FilePath GetBlockedHomeDotPath(const base::FilePath& path,
+                                     const base::FilePath& home_dir) {
+  base::FilePath relative_path;
+  if (!home_dir.empty() && home_dir.AppendRelativePath(path, &relative_path)) {
+    std::vector<base::FilePath::StringType> relative_components =
+        relative_path.GetComponents();
+    if (!relative_components.empty()) {
+      const auto& direct_child_name = relative_components[0];
+      if (direct_child_name.starts_with(FILE_PATH_LITERAL('.')) &&
+          direct_child_name != base::FilePath::kCurrentDirectory &&
+          direct_child_name != base::FilePath::kParentDirectory) {
+        return home_dir.Append(direct_child_name);
+      }
+    }
+  }
+  return base::FilePath();
+}
+
+// Returns true if `child_components` is the same as or a descendant of
+// `parent_components`, ignoring case differences.
+bool IsPathOrDescendantIgnoreCase(
+    const std::vector<base::FilePath::StringType>& parent_components,
+    const std::vector<base::FilePath::StringType>& child_components) {
+  if (parent_components.empty() ||
+      parent_components.size() > child_components.size()) {
+    return false;
+  }
+
+  return std::equal(parent_components.begin(), parent_components.end(),
+                    child_components.begin(),
+                    base::FilePath::CompareEqualIgnoreCase);
+}
+
+// Returns true if `child_path` is the same as or a descendant of
+// `parent_path`, ignoring case differences. Unlike
+// `base::FilePath::IsParent()`, this handles case-variant paths returned by
+// native pickers on case-insensitive filesystems.
+bool IsPathOrDescendantIgnoreCase(
+    const base::FilePath& parent_path,
+    const std::vector<base::FilePath::StringType>& parent_components,
+    const base::FilePath& child_path) {
+  // Fast path: Exact match or case-sensitive parent match.
+  if (child_path == parent_path || parent_path.IsParent(child_path)) {
+    return true;
+  }
+  return IsPathOrDescendantIgnoreCase(parent_components,
+                                      child_path.GetComponents());
+}
+
+// Returns true if `parent_components` is a strict parent of
+// `child_components`, ignoring case differences.
+bool IsParentIgnoreCase(
+    const std::vector<base::FilePath::StringType>& parent_components,
+    const std::vector<base::FilePath::StringType>& child_components) {
+  return parent_components.size() < child_components.size() &&
+         IsPathOrDescendantIgnoreCase(parent_components, child_components);
+}
+
+// Checks if write access (`kSave` or `kProgrammaticWrite`) to `path` should be
+// blocked by a `*/.git` rule rooted at `git_dir`.
+//
+// Creating or overwriting the `.git` entry itself (directory or gitfile
+// pointer) is always blocked, as are configuration, hook, submodule, worktree,
+// `commondir`, and `objects/info` paths that control what Git executes. A
+// narrow allowlist of repository data, ref, and index paths under an existing
+// `.git` directory remains writable so web-based Git clients (e.g.
+// isomorphic-git) continue to work.
+bool ShouldBlockAccessToGitPath(const base::FilePath& git_dir,
+                                const base::FilePath& path,
+                                HandleType handle_type) {
+  base::FilePath relative_path;
+  if (!git_dir.AppendRelativePath(path, &relative_path) ||
+      relative_path.ReferencesParent()) {
+    return true;
+  }
+
+  const std::vector<base::FilePath::StringType> rel_components =
+      relative_path.GetComponents();
+  // `FilePath(".").GetComponents()` is empty when `path` is `<repo>/.git/.`.
+  if (rel_components.empty()) {
+    return true;
+  }
+
+  for (const auto& component : rel_components) {
+    if (component == base::FilePath::kCurrentDirectory ||
+        base::FilePath::CompareEqualIgnoreCase(component,
+                                               FILE_PATH_LITERAL(".git"))) {
+      return true;
+    }
+  }
+
+  // Subtrees under `.git` whose contents hold repository data, refs, or
+  // reflogs rather than executable hooks or configuration.
+  static constexpr base::FilePath::StringViewType kAllowedGitDirectories[] = {
+      FILE_PATH_LITERAL("objects"),
+      FILE_PATH_LITERAL("refs"),
+      FILE_PATH_LITERAL("reftable"),
+      FILE_PATH_LITERAL("logs"),
+  };
+  for (const auto& allowed_dir : kAllowedGitDirectories) {
+    if (base::FilePath::CompareEqualIgnoreCase(rel_components[0],
+                                               allowed_dir)) {
+      if (rel_components.size() == 1) {
+        return handle_type != HandleType::kDirectory;
+      }
+      // Block `.git/objects/info` (such as `alternates` and `http-alternates`),
+      // which can redirect object lookups outside the repository.
+      if (allowed_dir == FILE_PATH_LITERAL("objects") &&
+          base::FilePath::CompareEqualIgnoreCase(rel_components[1],
+                                                 FILE_PATH_LITERAL("info"))) {
+        return true;
+      }
+      return false;
+    }
+  }
+
+  // Top-level files (and atomic lock/staging files) directly under `.git` that
+  // web-based Git clients (e.g. isomorphic-git) update during normal staging,
+  // commit, checkout, branch, fetch, and merge workflows. These files are safe
+  // to allow because Git parses them strictly as binary index entries, hex
+  // object IDs, `ref:` targets, or plain-text commit messages; unlike `config`,
+  // `hooks/*`, `commondir`, `gitdir`, or `objects/info/alternates`, they cannot
+  // configure external commands or redirect Git's repository/object lookup.
+  if (rel_components.size() == 1 && handle_type == HandleType::kFile) {
+    static constexpr base::FilePath::StringViewType kAllowedGitFiles[] = {
+        // Staging area updated by `add`, `checkout`, and `reset`.
+        FILE_PATH_LITERAL("index"),
+        FILE_PATH_LITERAL("index.lock"),
+        // Compacted ref table (`<oid> <refname>`) updated by `fetch` / `gc`.
+        FILE_PATH_LITERAL("packed-refs"),
+        FILE_PATH_LITERAL("packed-refs.lock"),
+        FILE_PATH_LITERAL("packed-refs.new"),
+        // Shallow-clone commit boundary OIDs updated by shallow `fetch`.
+        FILE_PATH_LITERAL("shallow"),
+        FILE_PATH_LITERAL("shallow.lock"),
+        // Current branch symref / commit OID and pseudorefs updated by
+        // `commit`, `checkout`, `fetch`, `merge`, `cherry-pick`, and `revert`.
+        FILE_PATH_LITERAL("HEAD"),
+        FILE_PATH_LITERAL("HEAD.lock"),
+        FILE_PATH_LITERAL("ORIG_HEAD"),
+        FILE_PATH_LITERAL("ORIG_HEAD.lock"),
+        FILE_PATH_LITERAL("FETCH_HEAD"),
+        FILE_PATH_LITERAL("MERGE_HEAD"),
+        FILE_PATH_LITERAL("CHERRY_PICK_HEAD"),
+        FILE_PATH_LITERAL("REVERT_HEAD"),
+        // Plain-text commit/merge message and mode state (`no-ff`).
+        FILE_PATH_LITERAL("MERGE_MSG"),
+        FILE_PATH_LITERAL("MERGE_MODE"),
+        FILE_PATH_LITERAL("COMMIT_EDITMSG"),
+    };
+    for (const auto& allowed_file : kAllowedGitFiles) {
+      if (base::FilePath::CompareEqualIgnoreCase(rel_components[0],
+                                                 allowed_file)) {
+        return false;
+      }
+    }
+  }
+
+  return true;
 }
 
 // Checks if `path` should be blocked by the `rules`.
@@ -372,15 +655,18 @@ bool ShouldBlockAccessToPath(
   DCHECK(!path.empty());
   DCHECK(path.IsAbsolute());
 
-  if (should_normalize_file_path) {
-    path = NormalizeFilePath(path);
-    profile_path = NormalizeFilePath(profile_path);
-    for (auto& rule : extra_rules) {
-      rule.path = NormalizeFilePath(rule.path);
-    }
+  path = NormalizeFilePathForBlocklist(path, should_normalize_file_path);
+  profile_path =
+      NormalizeFilePathForBlocklist(profile_path, should_normalize_file_path);
+  for (auto& rule : extra_rules) {
+    rule.path =
+        NormalizeFilePathForBlocklist(rule.path, should_normalize_file_path);
   }
 
+  const std::vector<base::FilePath::StringType> path_components =
+      path.GetComponents();
   base::FilePath nearest_ancestor;
+  std::vector<base::FilePath::StringType> nearest_ancestor_components;
   BlockType nearest_ancestor_block_type = BlockType::kDontBlockChildren;
   auto should_block_with_rule = [&](const base::FilePath& block_path,
                                     BlockType block_type) -> bool {
@@ -389,15 +675,25 @@ bool ShouldBlockAccessToPath(
       return false;
     }
 
-    if (path == block_path || path.IsParent(block_path)) {
+    if (block_type == BlockType::kBlockWrite &&
+        base::FilePath::CompareEqualIgnoreCase(block_path.BaseName().value(),
+                                               FILE_PATH_LITERAL(".git"))) {
+      return ShouldBlockAccessToGitPath(block_path, path, handle_type);
+    }
+
+    std::vector<base::FilePath::StringType> block_components =
+        block_path.GetComponents();
+    if (IsPathOrDescendantIgnoreCase(path_components, block_components)) {
       LOG(ERROR) << "Blocking access to " << path
                  << " because it is a parent of " << block_path;
       return true;
     }
 
-    if (block_path.IsParent(path) &&
-        (nearest_ancestor.empty() || nearest_ancestor.IsParent(block_path))) {
+    if (IsParentIgnoreCase(block_components, path_components) &&
+        (nearest_ancestor.empty() ||
+         IsParentIgnoreCase(nearest_ancestor_components, block_components))) {
       nearest_ancestor = block_path;
+      nearest_ancestor_components = std::move(block_components);
       nearest_ancestor_block_type = block_type;
     }
     return false;
@@ -420,8 +716,19 @@ bool ShouldBlockAccessToPath(
     }
   }
 
-  std::vector<base::FilePath::StringType> path_components =
-      path.GetComponents();
+  // Block hidden dot-files and dot-directories (`.*`) directly under the home
+  // directory (and all of their descendants), while allowing dotfiles inside
+  // normal subdirectories of the home directory, see crbug.com/578803790.
+  if (base::FeatureList::IsEnabled(
+          features::kFileSystemAccessBlockHomeDotFiles)) {
+    base::FilePath blocked_dot_path =
+        GetBlockedHomeDotPath(path, block_path_rules.home_path_);
+    if (!blocked_dot_path.empty() &&
+        should_block_with_rule(blocked_dot_path,
+                               BlockType::kBlockAllChildren)) {
+      return true;
+    }
+  }
 
   // Checks if the path components contain the components of the suffix rule.
   // For example, if the rule is `.git/hooks`, it will block paths like
@@ -483,31 +790,6 @@ bool ShouldBlockAccessToPath(
   return true;
 }
 
-// Returns true if `child_path` is the same as or a descendant of
-// `parent_path`, ignoring case differences. Unlike
-// `base::FilePath::IsParent()`, this handles case-variant paths returned by
-// native pickers on case-insensitive filesystems.
-bool IsPathOrDescendantIgnoreCase(
-    const base::FilePath& parent_path,
-    const std::vector<base::FilePath::StringType>& parent_components,
-    const base::FilePath& child_path) {
-  // Fast path: Exact match or case-sensitive parent match.
-  if (child_path == parent_path || parent_path.IsParent(child_path)) {
-    return true;
-  }
-
-  const std::vector<base::FilePath::StringType> child_components =
-      child_path.GetComponents();
-  if (parent_components.empty() ||
-      parent_components.size() > child_components.size()) {
-    return false;
-  }
-
-  return std::equal(parent_components.begin(), parent_components.end(),
-                    child_components.begin(),
-                    base::FilePath::CompareEqualIgnoreCase);
-}
-
 std::string GenerateLastPickedDirectoryKey(const std::string& id) {
   return id.empty() ? kDefaultLastPickedDirectoryKey
                     : base::StrCat({kCustomLastPickedDirectoryKey, "-", id});
@@ -566,7 +848,7 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     // TODO(crbug.com/40101962): Determine if this should return denied for
     // guard block, and how ancestor permission should be handled.
-    if (status_ == PermissionStatus::ASK &&
+    if (status_ == PermissionStatus::ASK && context_ &&
         context_->CanAutoGrantViaPersistentPermission(origin_, path_info_.path,
                                                       handle_type_, type_)) {
       return PermissionStatus::GRANTED;
@@ -589,11 +871,55 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
     return path_info_.display_name;
   }
 
+  // Validates that the requesting frame is authorized to access the File System
+  // Access API before checking or granting permissions.
+  //
+  // Returns a failure outcome if `rfh` is null, embedded within a fenced frame,
+  // or executing in a cross-origin or third-party context. Returns base::ok()
+  // when the frame context is authorized.
+  base::expected<void, PermissionRequestOutcome> ValidateRequestingFrame(
+      content::RenderFrameHost* rfh) {
+    if (!rfh) {
+      return base::unexpected(PermissionRequestOutcome::kInvalidFrame);
+    }
+
+    // Fenced frames must not access local file system data or prompt the user.
+    if (rfh->IsNestedWithinFencedFrame()) {
+      return base::unexpected(PermissionRequestOutcome::kInvalidFrame);
+    }
+
+    // Reject third-party iframes and partitioned contexts before checking
+    // existing grants. This prevents cross-origin frames from inheriting or
+    // upgrading permissions granted to the top-level origin.
+    url::Origin embedding_origin = url::Origin::Create(
+        permissions::PermissionUtil::GetLastCommittedOriginAsURL(
+            rfh->GetMainFrame()));
+    if (embedding_origin != origin_ ||
+        rfh->GetStorageKey().IsThirdPartyContext()) {
+      return base::unexpected(PermissionRequestOutcome::kThirdPartyContext);
+    }
+
+    return base::ok();
+  }
+
   void RequestPermission(
       content::GlobalRenderFrameHostId frame_id,
       UserActivationState user_activation_state,
       base::OnceCallback<void(PermissionRequestOutcome)> callback) override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    scoped_refptr<PermissionGrantImpl> self(this);
+
+    content::RenderFrameHost* rfh = content::RenderFrameHost::FromID(frame_id);
+
+    // Validate the security context of the calling frame before evaluating
+    // grants. Cross-origin frames must be rejected even if the target origin
+    // already holds an active or persisted grant.
+    if (auto validation_result = ValidateRequestingFrame(rfh);
+        !validation_result.has_value()) {
+      RunCallbackAndRecordPermissionRequestOutcome(std::move(callback),
+                                                   validation_result.error());
+      return;
+    }
 
     // Check if a permission request has already been processed previously. This
     // check is done first because we don't want to reset the status of a
@@ -660,24 +986,9 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
       return;
     }
 
-    // Otherwise, perform checks and ask the user for permission.
-
-    content::RenderFrameHost* rfh = content::RenderFrameHost::FromID(frame_id);
-    if (!rfh) {
-      // Requested from a no longer valid RenderFrameHost.
-      RunCallbackAndRecordPermissionRequestOutcome(
-          std::move(callback), PermissionRequestOutcome::kInvalidFrame);
-      return;
-    }
-
-    // Don't show request permission UI for an inactive RenderFrameHost as the
-    // page might not distinguish properly between user denying the permission
-    // and automatic rejection, leading to an inconsistent UX once the page
-    // becomes active again.
-    // - If this is called when RenderFrameHost is in BackForwardCache, evict
-    //   the document from the cache.
-    // - If this is called when RenderFrameHost is in prerendering, cancel
-    //   prerendering.
+    // Verify prerequisites for prompting the user. Inactive documents in
+    // BackForwardCache or prerendering cannot present dialogs; evict or cancel
+    // them to prevent inconsistent UI state.
     if (rfh->IsInactiveAndDisallowActivation(
             content::DisallowActivationReasonId::
                 kFileSystemAccessPermissionRequest)) {
@@ -685,13 +996,8 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
           std::move(callback), PermissionRequestOutcome::kInvalidFrame);
       return;
     }
-    // We don't allow file system access from fenced frames.
-    if (rfh->IsNestedWithinFencedFrame()) {
-      RunCallbackAndRecordPermissionRequestOutcome(
-          std::move(callback), PermissionRequestOutcome::kInvalidFrame);
-      return;
-    }
 
+    // Prevent background permission dialog spam by requiring a user gesture.
     if (user_activation_state == UserActivationState::kRequired &&
         !rfh->HasTransientUserActivation()) {
       // No permission prompts without user activation.
@@ -706,16 +1012,6 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
       // Requested from a worker, or a no longer existing tab.
       RunCallbackAndRecordPermissionRequestOutcome(
           std::move(callback), PermissionRequestOutcome::kInvalidFrame);
-      return;
-    }
-
-    url::Origin embedding_origin = url::Origin::Create(
-        permissions::PermissionUtil::GetLastCommittedOriginAsURL(
-            rfh->GetMainFrame()));
-    if (embedding_origin != origin_) {
-      // Third party iframes are not allowed to request more permissions.
-      RunCallbackAndRecordPermissionRequestOutcome(
-          std::move(callback), PermissionRequestOutcome::kThirdPartyContext);
       return;
     }
 
@@ -768,11 +1064,32 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
     // Drop fullscreen mode so that the user sees the URL bar.
     auto blocker = web_contents->ForSecurityDropFullscreen(
         /*display_id=*/display::kInvalidDisplayId);
-    if (!blocker) {
+
+    // Exiting fullscreen can run nested message loops during which the
+    // permission context may be destroyed, or concurrent operations may have
+    // already resolved or changed the grant status away from `ASK` (e.g. user
+    // accepted/denied another prompt or permission was revoked/granted). Abort
+    // if the prompt is no longer needed or if the context is gone.
+    if (!blocker || !context_ ||
+        GetActivePermissionStatus() != PermissionStatus::ASK) {
       RunCallbackAndRecordPermissionRequestOutcome(
           std::move(callback), PermissionRequestOutcome::kRequestAborted);
       return;
     }
+
+    // Exiting fullscreen can run nested message loops during which the frame,
+    // WebContents, or permission manager could be destroyed or navigated.
+    // Re-resolve and validate before proceeding.
+    base::expected<FileSystemAccessPermissionRequestManager*,
+                   PermissionRequestOutcome>
+        request_manager_or_error =
+            RevalidateRequestManagerAfterFullscreenDrop(frame_id);
+    if (!request_manager_or_error.has_value()) {
+      RunCallbackAndRecordPermissionRequestOutcome(
+          std::move(callback), request_manager_or_error.error());
+      return;
+    }
+    request_manager = *request_manager_or_error;
 
     if (context_->IsEligibleToUpgradePermissionRequestToRestorePrompt(
             origin_, path_info_.path, handle_type_, user_action_, type_)) {
@@ -825,6 +1142,7 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
   void SetStatus(PermissionStatus new_status,
                  PersistedPermissionOptions update_options) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    scoped_refptr<PermissionGrantImpl> self(this);
 
     auto permission_changed = status_ != new_status;
     status_ = new_status;
@@ -928,7 +1246,8 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
       return;
     }
 
-    auto* const grant_to_move = old_path_it->second.get();
+    scoped_refptr<PermissionGrantImpl> grant_to_move =
+        old_path_it->second.get();
 
     if (allow_overwrite) {
       // Check for a collision at the new path. If a different grant already
@@ -953,10 +1272,13 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
       // pass regardless of destruction order.
       auto new_path_it = grants.find(new_path.path);
       if (new_path_it != grants.end() &&
-          new_path_it->second.get() != grant_to_move) {
+          new_path_it->second.get() != grant_to_move.get()) {
         // A different grant exists at the destination. Revoke it before it gets
         // orphaned.
-        new_path_it->second->SetStatus(
+        scoped_refptr<PermissionGrantImpl> grant_to_revoke =
+            new_path_it->second.get();
+        grants.erase(new_path_it);
+        grant_to_revoke->SetStatus(
             PermissionStatus::DENIED,
             // Only update the in-memory permission, as the persistent
             // permission should be updated by the call site.
@@ -964,18 +1286,19 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
       }
     }
 
-    grant_to_move->SetPath(new_path);
-
     // `insert_or_assign` is used when overwriting is allowed, as it will
     // replace any grant that already exists at the destination path. `emplace`
     // is used otherwise to preserve the old behavior of not overwriting
-    // existing grants.
-    grants.erase(old_path_it);
+    // existing grants. Update `grants` before `SetPath()` notifies observers,
+    // which may destroy the last external reference to `grant_to_move`.
+    grants.erase(old_path.path);
     if (allow_overwrite) {
-      grants.insert_or_assign(new_path.path, grant_to_move);
+      grants.insert_or_assign(new_path.path, grant_to_move.get());
     } else {
-      grants.emplace(new_path.path, grant_to_move);
+      grants.emplace(new_path.path, grant_to_move.get());
     }
+
+    grant_to_move->SetPath(new_path);
   }
 
   // Downgrades the in-memory read permission grant. This is different from
@@ -1179,6 +1502,7 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
 
   void SetPath(const content::PathInfo& new_path) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    scoped_refptr<PermissionGrantImpl> self(this);
 
     if (path_info_ == new_path) {
       return;
@@ -1186,8 +1510,8 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
 
     path_info_ = new_path;
 
-    if (base::FeatureList::IsEnabled(
-            features::kFileSystemAccessPersistentPermissions)) {
+    if (context_ && base::FeatureList::IsEnabled(
+                        features::kFileSystemAccessPersistentPermissions)) {
       const std::unique_ptr<Object> object = context_->GetGrantedObject(
           origin_, PathAsPermissionKey(path_info_.path));
       if (object) {
@@ -1202,6 +1526,56 @@ class ChromeFileSystemAccessPermissionContext::PermissionGrantImpl
 
     // May destroy `this`.
     NotifyPermissionStatusChanged();
+  }
+
+ private:
+  // Re-validates the RenderFrameHost, WebContents, embedding origin, and
+  // permission request manager after exiting fullscreen mode.
+  //
+  // Exiting fullscreen mode can invoke nested modal message loops on some
+  // platforms. During these loops, events such as tab closure or navigation
+  // can asynchronously destroy the RenderFrameHost, WebContents, or the
+  // permission manager.
+  //
+  // Returns the active `FileSystemAccessPermissionRequestManager` on success,
+  // or a `PermissionRequestOutcome` error if the frame or context became
+  // invalid.
+  base::expected<FileSystemAccessPermissionRequestManager*,
+                 PermissionRequestOutcome>
+  RevalidateRequestManagerAfterFullscreenDrop(
+      content::GlobalRenderFrameHostId frame_id) const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+    content::RenderFrameHost* rfh = content::RenderFrameHost::FromID(frame_id);
+    if (!rfh ||
+        rfh->IsInactiveAndDisallowActivation(
+            content::DisallowActivationReasonId::
+                kFileSystemAccessPermissionRequest) ||
+        rfh->IsNestedWithinFencedFrame()) {
+      return base::unexpected(PermissionRequestOutcome::kInvalidFrame);
+    }
+
+    content::WebContents* web_contents =
+        content::WebContents::FromRenderFrameHost(rfh);
+    if (!web_contents) {
+      return base::unexpected(PermissionRequestOutcome::kInvalidFrame);
+    }
+
+    url::Origin embedding_origin = url::Origin::Create(
+        permissions::PermissionUtil::GetLastCommittedOriginAsURL(
+            rfh->GetMainFrame()));
+    if (embedding_origin != origin_ ||
+        rfh->GetStorageKey().IsThirdPartyContext()) {
+      return base::unexpected(PermissionRequestOutcome::kThirdPartyContext);
+    }
+
+    auto* request_manager =
+        FileSystemAccessPermissionRequestManager::FromWebContents(web_contents);
+    if (!request_manager) {
+      return base::unexpected(PermissionRequestOutcome::kRequestAborted);
+    }
+
+    return request_manager;
   }
 
   SEQUENCE_CHECKER(sequence_checker_);
@@ -1436,27 +1810,28 @@ ChromeFileSystemAccessPermissionContext::GetReadPermissionGrant(
   // operator[] might insert a new OriginState in |active_permissions_map_|,
   // but that is exactly what we want.
   auto& origin_state = active_permissions_map_[origin];
-  auto& existing_grant = origin_state.read_grants[path_info.path];
-  scoped_refptr<PermissionGrantImpl> grant;
+  auto existing_grant_it = origin_state.read_grants.find(path_info.path);
+  scoped_refptr<PermissionGrantImpl> grant =
+      existing_grant_it != origin_state.read_grants.end()
+          ? existing_grant_it->second.get()
+          : nullptr;
 
-  if (existing_grant && existing_grant->handle_type() != handle_type) {
+  if (grant && grant->handle_type() != handle_type) {
     // |path| changed from being a directory to being a file or vice versa,
     // don't just re-use the existing grant but revoke the old grant before
     // creating a new grant.
-    existing_grant->SetStatus(
-        PermissionStatus::DENIED,
-        PersistedPermissionOptions::kUpdatePersistedPermission);
-    existing_grant = nullptr;
+    origin_state.read_grants.erase(existing_grant_it);
+    grant->SetStatus(PermissionStatus::DENIED,
+                     PersistedPermissionOptions::kUpdatePersistedPermission);
+    grant.reset();
   }
 
-  bool creating_new_grant = !existing_grant;
+  bool creating_new_grant = !grant;
   if (creating_new_grant) {
     grant = base::MakeRefCounted<PermissionGrantImpl>(
         weak_factory_.GetWeakPtr(), origin, path_info, handle_type,
         GrantType::kRead, user_action);
-    existing_grant = grant.get();
-  } else {
-    grant = existing_grant;
+    origin_state.read_grants[path_info.path] = grant.get();
   }
 
   const ContentSetting content_setting = GetReadGuardContentSetting(origin);
@@ -1529,27 +1904,28 @@ ChromeFileSystemAccessPermissionContext::GetWritePermissionGrant(
   // operator[] might insert a new OriginState in |active_permissions_map_|,
   // but that is exactly what we want.
   auto& origin_state = active_permissions_map_[origin];
-  auto& existing_grant = origin_state.write_grants[path_info.path];
-  scoped_refptr<PermissionGrantImpl> grant;
+  auto existing_grant_it = origin_state.write_grants.find(path_info.path);
+  scoped_refptr<PermissionGrantImpl> grant =
+      existing_grant_it != origin_state.write_grants.end()
+          ? existing_grant_it->second.get()
+          : nullptr;
 
-  if (existing_grant && existing_grant->handle_type() != handle_type) {
+  if (grant && grant->handle_type() != handle_type) {
     // |path| changed from being a directory to being a file or vice versa,
     // don't just re-use the existing grant but revoke the old grant before
     // creating a new grant.
-    existing_grant->SetStatus(
-        PermissionStatus::DENIED,
-        PersistedPermissionOptions::kUpdatePersistedPermission);
-    existing_grant = nullptr;
+    origin_state.write_grants.erase(existing_grant_it);
+    grant->SetStatus(PermissionStatus::DENIED,
+                     PersistedPermissionOptions::kUpdatePersistedPermission);
+    grant.reset();
   }
 
-  bool creating_new_grant = !existing_grant;
+  bool creating_new_grant = !grant;
   if (creating_new_grant) {
     grant = base::MakeRefCounted<PermissionGrantImpl>(
         weak_factory_.GetWeakPtr(), origin, path_info, handle_type,
         GrantType::kWrite, user_action);
-    existing_grant = grant.get();
-  } else {
-    grant = existing_grant;
+    origin_state.write_grants[path_info.path] = grant.get();
   }
 
   const ContentSetting content_setting = GetWriteGuardContentSetting(origin);
@@ -2284,12 +2660,17 @@ void ChromeFileSystemAccessPermissionContext::NotifyEntryRemoved(
     updated = true;
 
     // Revoke active read grants for the removed entry and its descendants.
-    for (auto& [grant_path, grant] : origin_state.read_grants) {
+    for (auto grant_iter = origin_state.read_grants.begin(),
+              grant_end = origin_state.read_grants.end();
+         grant_iter != grant_end;) {
+      // The grant may be removed from `read_grants`, so increase the iterator
+      // before continuing.
+      auto& [grant_path, grant] = *(grant_iter++);
       if (!is_path_or_descendant(grant_path)) {
         continue;
       }
-      grant->DowngradeActiveReadGrant();
       origin_state.downgraded_read_paths.insert(grant_path);
+      grant->DowngradeActiveReadGrant();
     }
   }
 
@@ -2808,17 +3189,21 @@ void ChromeFileSystemAccessPermissionContext::
                            ? HandleType::kDirectory
                            : HandleType::kFile;
     if (object_dict.FindBool(kPermissionReadableKey).value_or(false)) {
-      auto& read_grant = it->second.read_grants[path];
-      if (read_grant && read_grant->handle_type() == handle_type) {
-        read_grant->SetStatus(
+      auto read_grant_it = it->second.read_grants.find(path);
+      if (read_grant_it != it->second.read_grants.end() &&
+          read_grant_it->second &&
+          read_grant_it->second->handle_type() == handle_type) {
+        read_grant_it->second->SetStatus(
             PermissionStatus::GRANTED,
             PersistedPermissionOptions::kDoNotUpdatePersistedPermission);
       }
     }
     if (object_dict.FindBool(kPermissionWritableKey).value_or(false)) {
-      auto& write_grant = it->second.write_grants[path];
-      if (write_grant && write_grant->handle_type() == handle_type) {
-        write_grant->SetStatus(
+      auto write_grant_it = it->second.write_grants.find(path);
+      if (write_grant_it != it->second.write_grants.end() &&
+          write_grant_it->second &&
+          write_grant_it->second->handle_type() == handle_type) {
+        write_grant_it->second->SetStatus(
             PermissionStatus::GRANTED,
             PersistedPermissionOptions::kDoNotUpdatePersistedPermission);
       }

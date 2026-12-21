@@ -11,6 +11,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_queue_descriptor.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_request_adapter_options.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
+#include "third_party/blink/renderer/core/frame/site_info.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/modules/webgpu/dawn_enum_conversions.h"
 #include "third_party/blink/renderer/modules/webgpu/gpu.h"
@@ -95,8 +96,14 @@ GPUAdapter::GPUAdapter(
   // TODO(crbug.com/359418629): Report xr compatibility in GetInfo()
   is_xr_compatible_ = options->xrCompatible();
 
-  vendor_ = String::FromUtf8(info.vendor);
-  architecture_ = String::FromUtf8(info.architecture);
+  site_info_ = GetSiteInfoFor(gpu->GetExecutionContext());
+  vendor_ = String::FromUtf8(site_info_->data.webgpu_vendor.empty()
+                                 ? std::string_view(info.vendor)
+                                 : site_info_->data.webgpu_vendor);
+  architecture_ =
+      String::FromUtf8(site_info_->data.webgpu_architecture.empty()
+                           ? std::string_view(info.architecture)
+                           : site_info_->data.webgpu_architecture);
   if (info.deviceID <= 0xffff) {
     device_ = Format("0x{:04x}", info.deviceID);
   } else {
@@ -127,7 +134,9 @@ GPUAdapterInfo* GPUAdapter::CreateAdapterInfoForAdapter() {
   bool is_fallback_adapter = adapter_type_ == wgpu::AdapterType::CPU;
 
   GPUAdapterInfo* info;
-  if (RuntimeEnabledFeatures::WebGPUDeveloperFeaturesEnabled()) {
+  if (RuntimeEnabledFeatures::WebGPUDeveloperFeaturesEnabled() &&
+      site_info_->data.webgpu_vendor.empty() &&
+      site_info_->data.webgpu_architecture.empty()) {
     // If WebGPU developer features have been enabled then provide all available
     // adapter info values.
     info = MakeGarbageCollected<GPUAdapterInfo>(

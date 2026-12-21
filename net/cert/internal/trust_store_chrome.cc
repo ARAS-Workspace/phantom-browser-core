@@ -440,7 +440,7 @@ TrustStoreChrome::TrustStoreChrome(
     for (const auto& issuer : root_store_data.signer_set()->trusted_issuers()) {
       TrustStoreChrome::MtcAnchorExtraData trust_store_anchor_data(issuer);
 
-      std::map<uint16_t, std::vector<bssl::TrustedSubtree>> trusted_subtrees;
+      std::vector<bssl::LogTrustedSubtrees> trusted_subtrees;
       if (mtc_metadata) {
         auto it = mtc_metadata->plants05_anchor_data().find(issuer.base_id);
         if (it != mtc_metadata->plants05_anchor_data().end()) {
@@ -449,7 +449,14 @@ TrustStoreChrome::TrustStoreChrome(
           const ChromeRootStoreMtcMetadata::Plants05AnchorData&
               mtc_anchor_data = it->second;
 
-          trusted_subtrees = mtc_anchor_data.trusted_subtrees;
+          // The map is ordered by log number, as bssl::MTCAnchor requires. Log
+          // number 0 is not valid and is left out.
+          for (const auto& [log_number, subtrees] :
+               mtc_anchor_data.trusted_subtrees) {
+            if (log_number != 0) {
+              trusted_subtrees.push_back({log_number, subtrees});
+            }
+          }
           trust_store_anchor_data.revoked_serials =
               mtc_anchor_data.revoked_serials;
         }

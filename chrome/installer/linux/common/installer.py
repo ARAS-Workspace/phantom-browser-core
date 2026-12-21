@@ -81,6 +81,11 @@ def parse_common_args(
     parser.add_argument(
         "-c", "--channel", required=True, help="package channel"
     )
+    parser.add_argument(
+        "--package-release",
+        default="1",
+        help="what follows the version of the browser in the package version",
+    )
     parser.add_argument("-d", "--branding", required=True, help="branding")
     parser.add_argument(
         "-f", "--official", action="store_true", help="official build"
@@ -357,7 +362,7 @@ class InstallerConfig:
         cls, args: argparse.Namespace, output_dir: pathlib.Path
     ) -> "InstallerConfig":
         data = cls._load_branding_and_version(
-            output_dir, args.branding, args.channel
+            output_dir, args.branding, args.channel, args.package_release
         )
         data.update(
             {
@@ -396,7 +401,10 @@ class InstallerConfig:
 
     @staticmethod
     def _load_branding_and_version(
-        output_dir: pathlib.Path, branding: str, channel: str
+        output_dir: pathlib.Path,
+        branding: str,
+        channel: str,
+        package_release: str,
     ) -> dict[str, typing.Any]:
         data = {}
 
@@ -435,7 +443,7 @@ class InstallerConfig:
             f"{data['version_vars']['MAJOR']}.{data['version_vars']['MINOR']}."
             f"{data['version_vars']['BUILD']}.{data['version_vars']['PATCH']}"
         )
-        data["package_release"] = "1"
+        data["package_release"] = package_release
 
         # Verify channel
         channel, data["releasenotes"] = normalize_channel(channel)
@@ -673,6 +681,12 @@ class InstallerConfig:
                     ArtifactType.RESOURCE,
                     StandardPermissions.REGULAR,
                 )
+            )
+
+        # The built-in extensions (Recursive)
+        for directory in ("resources/noscript", "resources/ublock_origin"):
+            artifacts.append(
+                Artifact(directory, directory, ArtifactType.DIRECTORY)
             )
 
         # Default apps (Recursive)

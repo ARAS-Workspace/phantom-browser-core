@@ -8,6 +8,7 @@
 #include "base/files/file_path.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/manifest_constants.h"
 #include "extensions/common/mojom/manifest.mojom.h"
@@ -46,6 +47,9 @@ bool ShouldDisplayInExtensionSettings(Manifest::Type type,
 }
 
 bool ShouldDisplayInExtensionSettings(const Extension& extension) {
+  if (extension_misc::IsUserControlledComponentExtension(extension.id())) {
+    return true;
+  }
   return ShouldDisplayInExtensionSettings(extension.GetType(),
                                           extension.location());
 }

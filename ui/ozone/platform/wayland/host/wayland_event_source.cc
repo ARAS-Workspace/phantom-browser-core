@@ -843,15 +843,21 @@ void WaylandEventSource::OnTouchCancelEvent() {
   if (connection_->IsDragInProgress()) {
     return;
   }
+  CancelActiveTouches(base::TimeTicks::Now());
+}
 
+void WaylandEventSource::CancelActiveTouches(base::TimeTicks timestamp) {
   gfx::PointF location;
-  base::TimeTicks timestamp = base::TimeTicks::Now();
-  for (auto& touch_point : touch_points_) {
-    PointerId id = touch_point.first;
+  // Dispatching an event may destroy a window, which removes its touch points,
+  // so iterate over a copy of the ids.
+  for (PointerId id : GetActiveTouchPointIds()) {
     TouchEvent event(EventType::kTouchCancelled, location, location, timestamp,
                      PointerDetails(EventPointerType::kTouch, id));
     SetTouchTargetAndDispatchTouchEvent(&event);
-    HandleTouchFocusChange(touch_point.second->window, false);
+    const auto it = touch_points_.find(id);
+    if (it != touch_points_.end()) {
+      HandleTouchFocusChange(it->second->window, false);
+    }
   }
   touch_points_.clear();
 }

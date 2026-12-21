@@ -7,8 +7,10 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "base/supports_user_data.h"
 #include "build/build_config.h"
@@ -25,6 +27,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_process_host_observer.h"
 #include "content/public/browser/weak_document_ptr.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -41,6 +44,7 @@
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom-forward.h"
 #include "third_party/blink/public/mojom/broadcastchannel/broadcast_channel.mojom.h"
+#include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "third_party/blink/public/mojom/frame/back_forward_cache_controller.mojom.h"
 #include "third_party/blink/public/mojom/idle/idle_manager.mojom-forward.h"
 #include "third_party/blink/public/mojom/loader/code_cache.mojom.h"
@@ -203,6 +207,12 @@ class CONTENT_EXPORT DedicatedWorkerHost final
 
   void ReportNoBinderForInterface(const std::string& error);
 
+  // Marks script load as started for unit tests that construct
+  // `DedicatedWorkerHost` directly without running `DidStartScriptLoad()`;
+  // `policy_container_host_` and `worker_client_security_state_` remain
+  // unpopulated.
+  void MarkScriptLoadStartedForTesting() { script_load_started_ = true; }
+
   const net::NetworkIsolationKey& GetNetworkIsolationKey() const {
     return isolation_info_.network_isolation_key();
   }
@@ -225,10 +235,6 @@ class CONTENT_EXPORT DedicatedWorkerHost final
       const {
     DCHECK(worker_client_security_state_);
     return worker_client_security_state_->cross_origin_embedder_policy;
-  }
-
-  ServiceWorkerMainResourceHandle* service_worker_handle() {
-    return service_worker_handle_.get();
   }
 
   bool file_url_support() const { return file_url_support_; }
@@ -289,6 +295,35 @@ class CONTENT_EXPORT DedicatedWorkerHost final
   }
 
  private:
+  friend class DedicatedWorkerServiceImplTest;
+
+  // BrowserInterfaceBroker wrapper that gates all interface binding requests on
+  // `VerifyScriptLoadStarted()` before delegating to
+  // `BrowserInterfaceBrokerImpl`.
+  class DedicatedWorkerInterfaceBroker final
+      : public blink::mojom::BrowserInterfaceBroker {
+   public:
+    explicit DedicatedWorkerInterfaceBroker(DedicatedWorkerHost& host);
+    ~DedicatedWorkerInterfaceBroker() override;
+
+    void GetInterface(mojo::GenericPendingReceiver receiver) override;
+
+   private:
+    const raw_ref<DedicatedWorkerHost> host_;
+    BrowserInterfaceBrokerImpl<DedicatedWorkerHost, const url::Origin&> impl_;
+  };
+
+  // Verifies that `DidStartScriptLoad()` has succeeded before binding
+  // worker-scoped interfaces over `BrowserInterfaceBroker`. Returns true when
+  // `script_load_started_` is true, or when `bypass_killswitch` is false and
+  // `features::kVerifyScriptLoadStartedForDedicatedWorkerBinders` is disabled.
+  // Otherwise returns false, reporting a bad Mojo message when
+  // `broker_receiver_.is_bound()` and `mojo::IsInMessageDispatch()`.
+  bool VerifyScriptLoadStarted(std::string_view interface_name,
+                               bool bypass_killswitch);
+
+  friend class DedicatedWorkerServiceImplTest;
+
   // RenderProcessHostObserver:
   void RenderProcessExited(RenderProcessHost* render_process_host,
                            const ChildProcessTerminationInfo& info) override;
@@ -309,6 +344,12 @@ class CONTENT_EXPORT DedicatedWorkerHost final
   // Sets up the observer of network service crash.
   void ObserveNetworkServiceCrash(StoragePartitionImpl* storage_partition_impl);
 
+  // Creates a PendingURLLoaderFactoryBundle for non-network subresource
+  // requests from this worker.
+  std::unique_ptr<blink::PendingURLLoaderFactoryBundle>
+  CreateSubresourceLoaderFactoryBundle(
+      RenderFrameHostImpl* ancestor_render_frame_host);
+
   // Creates a network factory for subresource requests from this worker. The
   // network factory is meant to be passed to the renderer.
   mojo::PendingRemote<network::mojom::URLLoaderFactory>
@@ -322,6 +363,8 @@ class CONTENT_EXPORT DedicatedWorkerHost final
 
   // Returns whether creator and worker's COEP values are compatible.
   bool CheckCOEP();
+
+  void UpdateIsolationInfoAndStorageAccessForOpaqueOrigin();
 
   base::WeakPtr<CrossOriginEmbedderPolicyReporter> GetWorkerCoepReporter();
 
@@ -357,18 +400,28 @@ class CONTENT_EXPORT DedicatedWorkerHost final
   // The storage key of this worker. This is used for storage partitioning and
   // for retrieving the origin of this worker
   // (https://html.spec.whatwg.org/C/#concept-settings-object-origin).
-  const blink::StorageKey worker_storage_key_;
+  // Updated to an opaque StorageKey in `DidStartScriptLoad()` if the worker
+  // script response includes a CSP sandbox directive without
+  // `allow-same-origin` (when `kCSPSandboxedWorkerOpaqueOrigin` is enabled).
+  blink::StorageKey worker_storage_key_;
+  // Fallback opaque-origin StorageKey handed to nested workers when this worker
+  // is CSP-sandboxed without `allow-same-origin` and `worker_storage_key_`
+  // remains non-opaque (e.g., when `kCSPSandboxedWorkerOpaqueOrigin` is
+  // disabled). Derived once so that sibling nested workers share one opaque
+  // origin, like workers of a sandboxed document.
+  std::optional<blink::StorageKey> nested_worker_storage_key_for_sandbox_;
 
   // The origin used by this dedicated worker on the renderer side. This will
   // almost always be the same as `worker_storage_key_`'s origin, except in the
   // case of data: URL workers when the feature is disabled.
   // TODO(crbug.com/40051700): Remove this when the feature is enabled by
   // default.
-  const url::Origin renderer_origin_;
+  url::Origin renderer_origin_;
 
-  // The IsolationInfo associated with this worker. Same as that of the
-  // frame or the worker that created this worker.
-  const net::IsolationInfo isolation_info_;
+  // The IsolationInfo associated with this worker. Initialized from the frame
+  // or the worker that created this worker, and updated if this worker has an
+  // opaque origin.
+  net::IsolationInfo isolation_info_;
 
   const base::UnguessableToken reporting_source_;
 
@@ -410,8 +463,7 @@ class CONTENT_EXPORT DedicatedWorkerHost final
   // The interfaces that can be requested from this broker are defined in the
   // content/browser/browser_interface_binders.cc file, in the functions which
   // take a `DedicatedWorkerHost*` parameter.
-  BrowserInterfaceBrokerImpl<DedicatedWorkerHost, const url::Origin&> broker_{
-      this};
+  DedicatedWorkerInterfaceBroker broker_{*this};
   mojo::Receiver<blink::mojom::BrowserInterfaceBroker> broker_receiver_{
       &broker_};
   mojo::Receiver<blink::mojom::DedicatedWorkerHost> host_receiver_;
@@ -420,6 +472,11 @@ class CONTENT_EXPORT DedicatedWorkerHost final
 
   // Indicates if subresource loaders of this worker support file URLs.
   bool file_url_support_ = false;
+
+  // Set to true once `DidStartScriptLoad()` has passed all checks (including
+  // `CheckCOEP()`) and is ready to notify the renderer via
+  // `OnScriptLoadStarted()`.
+  bool script_load_started_ = false;
 
   // For observing Network Service connection errors only.
   mojo::Remote<network::mojom::URLLoaderFactory>
@@ -461,6 +518,10 @@ class CONTENT_EXPORT DedicatedWorkerHost final
 
   // The policies of the creator context. Used for inheritance.
   const PolicyContainerPolicies creator_policies_;
+
+  // The policy container host for this worker. Initialized in
+  // `DidStartScriptLoad()`.
+  scoped_refptr<PolicyContainerHost> policy_container_host_;
 
   base::WeakPtrFactory<DedicatedWorkerHost> weak_factory_{this};
 };

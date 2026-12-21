@@ -8,6 +8,7 @@
 #include <type_traits>
 
 #include "base/functional/callback.h"
+#include "base/feature_list.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
 #include "base/values.h"
@@ -30,6 +31,8 @@
 class Profile;
 
 namespace web_app {
+
+BASE_DECLARE_FEATURE(kIsolatedWebAppIsolateInstallPageProcess);
 
 // Loads the manifest from the bundle and assembles `WebAppInstallInfo`.
 class PrepareInstallInfoJob {

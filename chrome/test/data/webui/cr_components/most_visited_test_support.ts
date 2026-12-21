@@ -2,11 +2,42 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://new-tab-page-third-party/strings.m.js';
-
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {assertEquals, assertNotEquals} from 'chrome://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
+
+// The values that a page with a <cr-most-visited> gives to it.
+loadTimeData.resetForTesting({
+  addLinkTitle: '',
+  editLinkTitle: '',
+  invalidUrl: '',
+  linkAddedMsg: '',
+  linkCancel: '',
+  linkCantCreate: '',
+  linkCantEdit: '',
+  linkDone: '',
+  linkEditedMsg: '',
+  linkRemove: 'Remove',
+  linkRemoveA11y: 'Remove $1',
+  linkRemovedMsg: 'Shortcut removed',
+  mostVisitedHighDpiFaviconsEnabled: false,
+  nameField: '',
+  preconnectStartTimeThreshold: 100,
+  prefetchStartTimeThreshold: 300,
+  prefetchTriggerEnabled: false,
+  prerenderOnPressEnabled: true,
+  restoreDefaultLinks: '',
+  restoreThumbnailsShort: 'Restore all',
+  shortcutAlreadyExists: '',
+  shortcutMoreActions: '',
+  shortcutsInactivityRemovalMsg: 'Shortcuts hidden due to inactivity',
+  showLess: 'Show less',
+  showMore: 'Show more',
+  undo: 'Undo',
+  undoDescription: 'Press Ctrl+Z to undo',
+  urlField: '',
+});
 
 export function $$<E extends Element = Element>(
     element: HTMLElement, query: string): E {

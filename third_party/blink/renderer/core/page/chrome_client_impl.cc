@@ -70,6 +70,7 @@
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/events/web_input_event_conversion.h"
 #include "third_party/blink/renderer/core/exported/web_dev_tools_agent_impl.h"
+#include "third_party/blink/renderer/core/exported/web_page_popup_impl.h"
 #include "third_party/blink/renderer/core/exported/web_plugin_container_impl.h"
 #include "third_party/blink/renderer/core/exported/web_settings_impl.h"
 #include "third_party/blink/renderer/core/exported/web_view_impl.h"
@@ -77,6 +78,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
@@ -820,6 +822,13 @@ ColorChooser* ChromeClientImpl::OpenColorChooser(
 #endif
   }
   controller->OpenUI();
+  if (RuntimeEnabledFeatures::PagePopupEnabled() &&
+      !controller->IsPickerVisible()) {
+    // This can happen if the web view is closing (for example, showPicker()
+    // called during pagehide) or if synchronous script moved the owner
+    // element into another Page or an inactive document during popup opening.
+    return nullptr;
+  }
   return controller;
 }
 
@@ -829,8 +838,16 @@ DateTimeChooser* ChromeClientImpl::OpenDateTimeChooser(
     const DateTimeChooserParameters& parameters) {
   NotifyPopupOpeningObservers();
   if (RuntimeEnabledFeatures::InputMultipleFieldsUIEnabled()) {
-    return MakeGarbageCollected<DateTimeChooserImpl>(frame, picker_client,
-                                                     parameters);
+    auto* chooser = MakeGarbageCollected<DateTimeChooserImpl>(
+        frame, picker_client, parameters);
+    if (!chooser->IsPickerVisible()) {
+      // This can happen if the web view is closing (for example, showPicker()
+      // called during pagehide) or if synchronous script moved the owner
+      // element into another Page or an inactive document during popup
+      // opening.
+      return nullptr;
+    }
+    return chooser;
   }
 
   // JavaScript may try to open a date time chooser while one is already open.
@@ -1330,19 +1347,22 @@ bool ChromeClientImpl::HandleKeyboardEventOnEditableElement(
 void ChromeClientImpl::DidChangeValueInTextField(
     HTMLFormControlElement& element) {
   Document& doc = element.GetDocument();
+  // Value changes caused by |document.execCommand| calls should not be
+  // interpreted as a user action. See https://crbug.com/764760.
+  if (doc.IsRunningExecCommand()) {
+    return;
+  }
+
   if (auto* fill_client = AutofillClientFromFrame(doc.GetFrame())) {
     fill_client->TextFieldValueChanged(WebFormControlElement(&element));
   }
 
-  // Value changes caused by |document.execCommand| calls should not be
-  // interpreted as a user action. See https://crbug.com/764760.
-  if (!doc.IsRunningExecCommand()) {
-    UseCounter::Count(doc, doc.GetExecutionContext()->IsSecureContext()
-                               ? WebFeature::kFieldEditInSecureContext
-                               : WebFeature::kFieldEditInNonSecureContext);
-    // The resource coordinator is not available in some tests.
-    if (auto* rc = doc.GetResourceCoordinator())
-      rc->SetHadFormInteraction();
+  UseCounter::Count(doc, doc.GetExecutionContext()->IsSecureContext()
+                             ? WebFeature::kFieldEditInSecureContext
+                             : WebFeature::kFieldEditInNonSecureContext);
+  // The resource coordinator is not available in some tests.
+  if (auto* rc = doc.GetResourceCoordinator()) {
+    rc->SetHadFormInteraction();
   }
 }
 
@@ -1511,6 +1531,13 @@ void ChromeClientImpl::DocumentDetached(Document& document) {
     if (it->FrameOrNull() == document.GetFrame())
       it->DisconnectClient();
   }
+  // Close any open popup owned by `document`, including popups opened via
+  // HTMLInputElement::showPicker() on disconnected elements that are not
+  // visited by Document::DetachLayoutTree().
+  if (web_view_ && web_view_->GetPagePopup() &&
+      web_view_->GetPagePopup()->OwnerElement().GetDocument() == document) {
+    web_view_->ClosePagePopup(web_view_->GetPagePopup());
+  }
 }
 
 double ChromeClientImpl::UserZoomFactor(LocalFrame* frame) const {
@@ -1553,7 +1580,7 @@ gfx::Rect ChromeClientImpl::AdjustWindowRectForDisplay(
             AdjustWindowRectForMinimum(pending_rect, minimum_size))
       << "Make sure to first use AdjustWindowRectForMinimum to adjust "
          "pending_rect for minimum.";
-  gfx::Rect screen = GetScreenInfo(frame).available_rect;
+  gfx::Rect screen = SiteScreen::GetPendingBounds(frame);
   gfx::Rect window = pending_rect;
 
   gfx::Size size_for_constraining_move = MinimumWindowSize();

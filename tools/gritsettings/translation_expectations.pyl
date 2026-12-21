@@ -118,6 +118,7 @@
     "components/components_locale_settings.grd": "Not UI strings; localized separately",
     "components/components_variant_public_strings.grd": "Initial implementation - strings are not yet finalized",
     "components/metrics/server_urls.grd": "Not UI strings; URLs of metrics endpoints",
+    "components/phantom_strings/phantom_strings.grd": "The translations are in this repository",
     "components/policy/resources/policy_templates.build.grd": "Copy of policy_templates.grd used locally for build only",
     "tools/grit/grit/testdata/allowlist_resources.grd": "Test data",
     "tools/grit/grit/testdata/allowlist_strings.grd": "Test data",

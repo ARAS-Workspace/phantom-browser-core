@@ -24,8 +24,10 @@
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/common/url_constants.h"
 #include "extensions/browser/api/extensions_api_client.h"
 #include "extensions/browser/api/management/management_api_constants.h"
+#include "extensions/browser/blocklist_extension_prefs.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_dialog_auto_confirm.h"
@@ -38,9 +40,11 @@
 #include "extensions/browser/uninstall_reason.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/api/management.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/error_utils.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
+#include "extensions/common/extension_set.h"
 #include "extensions/common/icons/extension_icon_set.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/manifest_handlers/description_info.h"
@@ -69,6 +73,8 @@ namespace extensions {
 namespace management = api::management;
 
 namespace {
+
+constexpr char kChromeUIExtensionsHost[] = "extensions";
 
 using ExtensionInfoList = std::vector<management::ExtensionInfo>;
 using IconInfoList = std::vector<management::IconInfo>;
@@ -422,7 +428,13 @@ ExtensionFunction::ResponseAction ManagementSetEnabledFunction::Run() {
 
   ExtensionRegistry* registry = ExtensionRegistry::Get(browser_context());
   const Extension* target_extension = GetExtension();
-  if (!target_extension || !ShouldExposeViaManagementAPI(*target_extension)) {
+  // The switch on the extensions page calls this function without a source
+  // extension. Other extensions do not see component extensions.
+  const bool is_switch_of_built_in =
+      !extension() &&
+      extension_misc::IsUserControlledComponentExtension(extension_id_);
+  if (!target_extension || (!ShouldExposeViaManagementAPI(*target_extension) &&
+                            !is_switch_of_built_in)) {
     return RespondNow(Error(keys::kNoExtensionError, extension_id_));
   }
 
@@ -464,6 +476,35 @@ ExtensionFunction::ResponseAction ManagementSetEnabledFunction::Run() {
   // Cannot enable policy disabled extensions.
   if (policy->MustRemainDisabled(target_extension, /*reason=*/nullptr)) {
     return RespondNow(Error(keys::kUserCantModifyError, extension_id_));
+  }
+
+  // Only chrome://extensions WebUI (`mojom::ContextType::kWebUi` with no
+  // calling `extension()` and `source_url()` on chrome://extensions) may
+  // re-enable greylisted extensions. All other callers are rejected regardless
+  // of `user_gesture()`.
+  ExtensionPrefs* prefs = ExtensionPrefs::Get(browser_context());
+  const bool is_greylisted =
+      !registry->blocklisted_extensions().Contains(extension_id_) &&
+      !blocklist_prefs::IsExtensionBlocklisted(extension_id_, prefs) &&
+      (prefs->HasDisableReason(extension_id_,
+                               disable_reason::DISABLE_GREYLIST) ||
+       blocklist_prefs::IsExtensionGreylisted(extension_id_, prefs));
+  const bool is_extensions_webui_caller =
+      !extension() && source_context_type() == mojom::ContextType::kWebUi &&
+      source_url().SchemeIs(content::kChromeUIScheme) &&
+      source_url().host() == kChromeUIExtensionsHost;
+  if (!is_extensions_webui_caller && is_greylisted) {
+    return RespondNow(
+        Error(keys::kCannotReEnableGreylistedError, extension_id_));
+  }
+
+  if (extension() &&
+      ExtensionPrefs::Get(browser_context())
+          ->HasDisableReason(extension_id_,
+                             disable_reason::DISABLE_NOT_ALLOWLISTED)) {
+    return RespondNow(
+        Error(keys::kCannotReEnableEnhancedSafeBrowsingDisallowedError,
+              extension_id_));
   }
 
   // Start the various checks needed before enabling an extension.

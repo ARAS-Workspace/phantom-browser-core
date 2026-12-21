@@ -1,0 +1,111 @@
+<?xml version="1.0" ?>
+<!DOCTYPE translationbundle>
+<translationbundle lang="et">
+<translation id="1128042164797692125">Pole sobiv aadress: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Sisestage skaleeritud suurus, nagu näitavad hallid arvud väljadel.</translation>
+<translation id="1147403852086132870">Selles võrgus automaatselt tuvastatud</translation>
+<translation id="1201531400148387818">Saidid valivad funktsioone nende nimede järgi. Täitke WebGL-i ja WebGPU väljad koos. Graafikakaardi piirangud ja selle joonistatud pilt on endiselt tegelikud.</translation>
+<translation id="1351838669648395705">Täitke mõlemad väljad, <ph name="MIN" /> kuni <ph name="MAX" /></translation>
+<translation id="1369556353305398340">Süsteemi versioon</translation>
+<translation id="147982357559798527">Muudetud</translation>
+<translation id="1881445033931614352">Klahvipaigutus</translation>
+<translation id="189131262425584763">Tippimine ei muutu. Tekstiväljal vajutatud klahvide järgi on teie tegelik klahvipaigutus endiselt näha. Kui klahvipaigutuses pole ladina tähti, valige ladina tähtedega paigutus, mida kasutate selle kõrval.</translation>
+<translation id="1956369588904245736">Valige omavahel sobivad väärtused: ebatavalise kombinatsiooni järgi on teid lihtsam ära tunda. Need seaded ei muuda teid nähtamatuks.</translation>
+<translation id="1967417475080096971">Pikkuskraad</translation>
+<translation id="1969644121137753059">Luba WebRTC ainult puhverserveri kaudu</translation>
+<translation id="2004015559943614720">Protsessorite arv</translation>
+<translation id="2059913712424898428">Ajavöönd</translation>
+<translation id="2090210966621705420">Saidid, mille aadressi alguses on http://, avaneksid ilma puhverserverita. Sisestage HTTP-puhverserver või SOCKS-server.</translation>
+<translation id="2143778271340628265">Puhverserveri käsitsi konfigureerimine</translation>
+<translation id="2154981873823786706">Automaatse konfigureerimise aadress</translation>
+<translation id="2236824477549245212">Ära kasuta puhverserverit</translation>
+<translation id="2270972234627274778">Näide: 15.5.0. Avatud lehtedel hakkab see kehtima, kui need uuesti laadite.</translation>
+<translation id="2295089965799112237">Saidid küsivad endiselt teie luba. Kui siin väärtust pole, ei saa saidid asukohta teada.</translation>
+<translation id="2502089770956429811">Brauseri aken on sellest ekraanist suurem. Saidid märkavad seda lehe suuruse järgi.</translation>
+<translation id="2503344741188239552">Kuni 256 inglise klaviatuuri tähte, numbrit või sümbolit</translation>
+<translation id="2620436844016719705">Süsteem</translation>
+<translation id="2631006050119455616">Salvestatud</translation>
+<translation id="2743906541916312238">Saate valida, mida saidid tegelike väärtuste asemel näevad. Kui väli on tühi, näevad saidid tegelikku väärtust.</translation>
+<translation id="2766348223261098352">Saidid, mille aadressi alguses on https://, avaneksid ilma puhverserverita. Sisestage HTTPS-puhverserver või SOCKS-server.</translation>
+<translation id="2787456405556272978">Väljad täideti failist <ph name="FILE" />. Väärtused jõustuvad, kui salvestate.</translation>
+<translation id="2805641238887118362">Kasutatakse arvuti puhverserveri seadeid</translation>
+<translation id="2864738694809993477">HTTPS-puhverserver</translation>
+<translation id="2898231248519671168">Brauseri mõõdetud</translation>
+<translation id="2959523800415091754">Kasuta arvuti puhverserveri seadeid</translation>
+<translation id="3441653493275994384">Ekraan</translation>
+<translation id="3464574438355050527">Ekspordi väärtused</translation>
+<translation id="3547954654003013442">Puhverserveri seaded</translation>
+<translation id="3589721283676262955">Näide: .example.org, intranet, 192.168.1.0/24. Selle arvutiga (localhost, 127.0.0.1, ::1) luuakse ühendus alati ilma puhverserverita.</translation>
+<translation id="3644896802912593514">Laius</translation>
+<translation id="3797481770205151265">Graafikakaart</translation>
+<translation id="3895118392346302707">WebGL-i tootja</translation>
+<translation id="3914280198113113871">Sisestage aadress, mille alguses on http:// või https://</translation>
+<translation id="4022162704588805604">Täitke mõlemad väljad. Laiuskraad on -90 kuni 90, pikkuskraad on -180 kuni 180.</translation>
+<translation id="4059798278462901486">Salvestusruumi piirang (MB)</translation>
+<translation id="4255540211798886751">Laiuskraad</translation>
+<translation id="4275332782077303656"><ph name="MIN" /> kuni <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Brauser ei saa seda faili kasutada. See on rikutud või teist tüüpi.</translation>
+<translation id="5001605210539448813">See on ainult arv, mida saidid näevad. Brauser lähtub endiselt tegelikust vabast ruumist.</translation>
+<translation id="5027378039654474573">Sisestage vähemalt üks puhverserver</translation>
+<translation id="5049109297521609200">Allalaadimislehed valivad faili selle järgi. Mõned saidid suudavad tegeliku tüübi tuvastada.</translation>
+<translation id="508524745428098567">Sisestage hostinimi või IP-aadress</translation>
+<translation id="5154917547274118687">Mälu</translation>
+<translation id="524341258444014310">WebGPU tootja</translation>
+<translation id="5285220537801808980">Ära kasuta puhverserverit aadressidel</translation>
+<translation id="5326002934390856126">Ava arvuti seaded</translation>
+<translation id="5331225357376190731">SOCKS v5 saadab parooli serverisse krüpteerimata.</translation>
+<translation id="547506118026638362">Puhverserveri automaatse konfigureerimise aadress</translation>
+<translation id="5490663281875878631">Saidid kuvavad kellaaegu teie valiku järgi, ka kalendrites ja meilides.</translation>
+<translation id="5493883466032840609">WebGPU arhitektuur</translation>
+<translation id="5576447161885974762">Võta import tagasi</translation>
+<translation id="5646376287012673985">Asukoht</translation>
+<translation id="5814126672212206791">Ühenduse tüüp</translation>
+<translation id="5860033963881614850">Väljas</translation>
+<translation id="6110112964571667195">See fail on teist tüüpi arvuti jaoks: <ph name="OTHER_COMPUTER" />. Selle arvuti tüüp: <ph name="THIS_COMPUTER" /></translation>
+<translation id="6136018714429107506">Väiketähed, numbrid ja sidekriipsud, näiteks metal-3</translation>
+<translation id="6239131942314889619">Saidid näevad ühtainsat selle suurusega ekraani. Lehe suurus on endiselt tegelik. Mõned täisekraanil mängitavad mängud ei pruugi ekraanile sobida.</translation>
+<translation id="6263743828275173823">Kuni 64 tähte, numbrit või sümbolit, neist vähemalt üks number, ilma jutumärkideta</translation>
+<translation id="6358908927127562607">Saidid käivitavad korraga umbes nii palju ülesandeid. Suur arv kasutab rohkem mälu, väike muudab mahukad lehed aeglasemaks.</translation>
+<translation id="6370129230652761889">Sama mis sellel arvutil: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Brauseri enda hoiatused ja kuupäevaväljad vormides ei muutu.</translation>
+<translation id="646727171725540434">HTTP-puhverserver</translation>
+<translation id="6501960642674829622">Brauseri keel: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Eksporditud fail sisaldab selle arvuti tüüpi, näiteks macOS ARM, kuid mitte kunagi teie asukohta.</translation>
+<translation id="6657585470893396449">Parool</translation>
+<translation id="6694018692653151375">Linuxis saadavad brauserid versioonina tühja väärtuse. Kui sisestate siia väärtuse, paistate teiste seast silma.</translation>
+<translation id="6818889148537449468">Kuupäevade ja arvude vorming</translation>
+<translation id="6839797387432217952">Saidid võivad näha kaht erinevat graafikakaarti. Täitke ka ülejäänud väljad.</translation>
+<translation id="6841085514005402428">Kasuta seda puhverserverit ka HTTPS-i jaoks</translation>
+<translation id="6935191100461940308">Mida saidid selle arvuti kohta näevad</translation>
+<translation id="6965648386495488594">Port</translation>
+<translation id="7030154770714062516">Muudetud väärtusi: <ph name="COUNT" /></translation>
+<translation id="7041964446309059643">Käsitsi konfigureeritud</translation>
+<translation id="7047626743808023828">Tuvasta selle võrgu puhverserveri seaded automaatselt</translation>
+<translation id="7072770701895570330">SOCKS-server</translation>
+<translation id="7234522620025253023">SOCKS v4 puhul teeb saidinimede päringud see arvuti. Teie võrgus on näha, milliseid saite avate.</translation>
+<translation id="7376703799607932188">Pärast salvestamist näevad saidid taas tegelikku väärtust: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Impordi väärtused</translation>
+<translation id="7488498708441521185">Ekraani suurus pärineb ekraanilt, mille skaleerimine erineb selle ekraani skaleerimisest. Saidid võivad erinevust märgata.</translation>
+<translation id="7578402376305887656">Midagi ei imporditud. Brauser ei aktsepteeri väärtust: <ph name="FIELDS" /></translation>
+<translation id="768917650209391873">WebGL-i graafikakaart</translation>
+<translation id="7737669405230747768">Peidab teie IP-aadressi heli- ja videokõnedega saitide eest. Mõned kõned ei pruugi ühenduda.</translation>
+<translation id="7759809451544302770">Valikuline</translation>
+<translation id="7799734129104901582">Süsteemiribade kõrgus</translation>
+<translation id="7870173389894442830">SOCKS v5 lubab kummalgi väljal kuni 255 tähemärki</translation>
+<translation id="7925250176595237120">Esimene eelistatud keel: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Keelte loend, mida saidid näevad, on lehel Keeled.</translation>
+<translation id="7982283708762922719">Kõrgus</translation>
+<translation id="7982789257301363584">Võrk</translation>
+<translation id="815305290464913149">Kasuta tegelikke väärtusi</translation>
+<translation id="8300645172581394368">Aeg ja keel</translation>
+<translation id="8406809053728864931">Selles süsteemis pole võtmerõngast, seega säilitatakse parooli ainult kuni brauseri sulgemiseni.</translation>
+<translation id="8461914792118322307">Puhverserver</translation>
+<translation id="8503813439785031346">Kasutajanimi</translation>
+<translation id="855561808240326393">Protsessori tüüp</translation>
+<translation id="8563499833961767021">Ajavöönd, süsteem, graafikakaart, ekraan, asukoht ja muu</translation>
+<translation id="8674080716101255353">Protsessor ja mälu</translation>
+<translation id="885701979325669005">Salvestusruum</translation>
+<translation id="8918283623107453655">1 kuni 65535</translation>
+<translation id="9041845219447113893">Sama mis sellel arvutil</translation>
+<translation id="9213808641768883755">Saidid, millele loa annate, saavad teie sisestatud asukoha teada. Kui te pole seda sisestanud, ei saa saidid asukohta teada.</translation>
+<translation id="934607490420551900">Saidid valivad videote ja piltide kvaliteedi selle järgi.</translation></translationbundle>

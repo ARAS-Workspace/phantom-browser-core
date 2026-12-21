@@ -695,7 +695,10 @@ void ExtensionInfoGenerator::FillExtensionInfo(const Extension& extension,
   info.id = extension.id();
 
   // Incognito access.
-  info.incognito_access.is_enabled = util::CanBeIncognitoEnabled(&extension);
+  // Component extensions run in incognito, and that is not a setting.
+  info.incognito_access.is_enabled =
+      util::CanBeIncognitoEnabled(&extension) &&
+      !Manifest::IsComponentLocation(extension.location());
   info.incognito_access.is_active =
       util::IsIncognitoEnabled(extension.id(), browser_context_);
   info.incognito_access_pending_change = false;
@@ -736,8 +739,9 @@ void ExtensionInfoGenerator::FillExtensionInfo(const Extension& extension,
     info.location = developer::Location::kFromStore;
   } else if (Manifest::IsUnpackedLocation(extension.location())) {
     info.location = developer::Location::kUnpacked;
-  } else if (extension.was_installed_by_default() &&
-             !extension.was_installed_by_oem() && updates_from_web_store) {
+  } else if (Manifest::IsComponentLocation(extension.location()) ||
+             (extension.was_installed_by_default() &&
+              !extension.was_installed_by_oem() && updates_from_web_store)) {
     info.location = developer::Location::kInstalledByDefault;
   } else if (Manifest::IsExternalLocation(extension.location()) &&
              updates_from_web_store) {

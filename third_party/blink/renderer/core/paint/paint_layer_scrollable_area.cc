@@ -2779,9 +2779,7 @@ bool PaintLayerScrollableArea::PrefersNonCompositedScrolling() const {
       }
     }
   }
-  if (RuntimeEnabledFeatures::CanvasDrawElementEnabled(
-          GetLayoutBox()->GetDocument().GetExecutionContext()) &&
-      GetLayoutBox()->IsInCanvasSubtree()) {
+  if (GetLayoutBox()->IsInCanvasSubtree()) {
     return true;
   }
   return false;
@@ -3159,9 +3157,7 @@ bool PaintLayerScrollableArea::MayCompositeScrollbar(
   }
   // Disable composited scrollbars under canvas.
   const auto* box = GetLayoutBox();
-  if (RuntimeEnabledFeatures::CanvasDrawElementEnabled(
-          box->GetDocument().GetExecutionContext()) &&
-      box->IsInCanvasSubtree()) {
+  if (box->IsInCanvasSubtree()) {
     return false;
   }
   // Compositing of scrollbar is decided in PaintArtifactCompositor. We assume
@@ -3551,8 +3547,11 @@ Node* PaintLayerScrollableArea::GetSnapEventTargetAlongAxis(
     return nullptr;
   }
   Node* node = GetSnapTargetAlongAxis(ids.value(), axis);
-  if (node && node->IsPseudoElement()) {
-    node = node->parentElement();
+  if (!node || !node->isConnected()) {
+    return nullptr;
+  }
+  if (PseudoElement* pseudo_element = DynamicTo<PseudoElement>(node)) {
+    return &pseudo_element->UltimateOriginatingElement();
   }
   return node;
 }

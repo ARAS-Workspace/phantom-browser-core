@@ -78,8 +78,14 @@ void DateTimeChooserImpl::Trace(Visitor* visitor) const {
 }
 
 void DateTimeChooserImpl::EndChooser() {
-  if (!popup_)
+  if (!popup_) {
+    if (client_) {
+      DateTimeChooserClient* client = client_;
+      client_ = nullptr;
+      client->DidEndChooser();
+    }
     return;
+  }
   if (chrome_client_) {
     chrome_client_->ClosePagePopup(popup_);
   }
@@ -258,6 +264,10 @@ void DateTimeChooserImpl::WriteDocument(SegmentedBuffer& data) {
   AddLiteral("</script></body>\n", data);
 }
 
+bool DateTimeChooserImpl::HasOwnerElement() const {
+  return client_ && client_->HasOwnerElement();
+}
+
 Element& DateTimeChooserImpl::OwnerElement() {
   return client_->OwnerElement();
 }
@@ -287,9 +297,12 @@ void DateTimeChooserImpl::CancelPopup() {
 }
 
 void DateTimeChooserImpl::DidClosePopup() {
-  DCHECK(client_);
   popup_ = nullptr;
-  client_->DidEndChooser();
+  if (client_) {
+    DateTimeChooserClient* client = client_;
+    client_ = nullptr;
+    client->DidEndChooser();
+  }
 }
 
 void DateTimeChooserImpl::AdjustSettings(Settings& popup_settings) {

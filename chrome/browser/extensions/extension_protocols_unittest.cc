@@ -20,6 +20,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/power_monitor_test.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_file_util.h"
 #include "base/test/values_test_util.h"
 #include "base/values.h"
@@ -47,6 +48,7 @@
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/extension_paths.h"
 #include "extensions/common/file_util.h"
 #include "extensions/test/test_extension_dir.h"
@@ -265,9 +267,23 @@ class ExtensionProtocolsTestBase : public testing::Test {
     base::PowerMonitor::GetInstance()->ShutdownForTesting();
   }
 
-  GetResult RequestOrLoad(const GURL& url,
-                          network::mojom::RequestDestination destination) {
-    return LoadURL(url, destination);
+  GetResult RequestOrLoad(
+      const GURL& url,
+      network::mojom::RequestDestination destination,
+      const std::optional<url::Origin>& request_initiator = std::nullopt) {
+    return LoadURL(url, destination, request_initiator);
+  }
+
+  GetResult RequestOrLoadFromSubresourceFactory(
+      const GURL& url,
+      network::mojom::RequestDestination destination,
+      const std::optional<url::Origin>& request_initiator = std::nullopt) {
+    mojo::Remote<network::mojom::URLLoaderFactory> subresource_factory;
+    subresource_factory.Bind(CreateExtensionURLLoaderFactory(
+        contents_->GetPrimaryMainFrame()->GetProcess()->GetID(),
+        contents_->GetPrimaryMainFrame()->GetRoutingID()));
+    return LoadURLFromFactory(subresource_factory.get(), url, destination,
+                              request_initiator);
   }
 
   void AddExtension(const scoped_refptr<const Extension>& extension,
@@ -319,16 +335,31 @@ class ExtensionProtocolsTestBase : public testing::Test {
   scoped_refptr<ContentVerifier> content_verifier_;
 
  private:
-  GetResult LoadURL(const GURL& url,
-                    network::mojom::RequestDestination destination) {
+  GetResult LoadURL(
+      const GURL& url,
+      network::mojom::RequestDestination destination,
+      const std::optional<url::Origin>& request_initiator = std::nullopt) {
+    return LoadURLFromFactory(loader_factory_.get(), url, destination,
+                              request_initiator);
+  }
+
+  GetResult LoadURLFromFactory(
+      network::mojom::URLLoaderFactory* factory,
+      const GURL& url,
+      network::mojom::RequestDestination destination,
+      const std::optional<url::Origin>& request_initiator = std::nullopt) {
     constexpr int32_t kRequestId = 28;
 
     mojo::PendingRemote<network::mojom::URLLoader> loader;
     network::TestURLLoaderClient client;
-    loader_factory_->CreateLoaderAndStart(
+    network::ResourceRequest request =
+        CreateResourceRequest("GET", destination, url);
+    if (request_initiator.has_value()) {
+      request.request_initiator = request_initiator;
+    }
+    factory->CreateLoaderAndStart(
         loader.InitWithNewPipeAndPassReceiver(), kRequestId,
-        network::mojom::kURLLoadOptionNone,
-        CreateResourceRequest("GET", destination, url), client.CreateRemote(),
+        network::mojom::kURLLoadOptionNone, request, client.CreateRemote(),
         net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS));
 
     // If `power_monitor_source_` is set, simulates power suspend and resume
@@ -624,6 +655,50 @@ TEST_F(ExtensionProtocolsTest, BackgroundPageRequestResponseHeaders) {
   }
 }
 
+// Tests that the generated background page is not served to a cross-origin
+// request initiator.
+TEST_F(ExtensionProtocolsTest, BackgroundPageCrossOriginRequestBlocked) {
+  base::test::ScopedFeatureList feature_list(
+      extensions_features::kRestrictGeneratedPathsInWebAccessibleResources);
+
+  scoped_refptr<const Extension> extension =
+      CreateTestResponseHeaderExtension();
+  AddExtension(extension, false, false);
+
+  const GURL url = extension->GetResourceURL(kGeneratedBackgroundPageFilename);
+
+  // Same-origin initiator succeeds.
+  EXPECT_EQ(net::OK,
+            RequestOrLoad(url, network::mojom::RequestDestination::kDocument,
+                          extension->origin())
+                .result());
+
+  // Cross-origin initiator is blocked.
+  EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT,
+            RequestOrLoad(url, network::mojom::RequestDestination::kDocument,
+                          url::Origin::Create(GURL("https://example.com")))
+                .result());
+}
+
+// Tests that the generated background page is served to a cross-origin
+// request initiator when the feature flag is disabled.
+TEST_F(ExtensionProtocolsTest,
+       BackgroundPageCrossOriginRequestAllowedFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      extensions_features::kRestrictGeneratedPathsInWebAccessibleResources);
+
+  scoped_refptr<const Extension> extension =
+      CreateTestResponseHeaderExtension();
+  AddExtension(extension, false, false);
+
+  const GURL url = extension->GetResourceURL(kGeneratedBackgroundPageFilename);
+  EXPECT_EQ(net::OK,
+            RequestOrLoad(url, network::mojom::RequestDestination::kDocument,
+                          url::Origin::Create(GURL("https://example.com")))
+                .result());
+}
+
 // Tests that resources from imported module extensions get appropriately
 // loaded with proper headers or rejected
 TEST_F(ExtensionProtocolsTest, ModuleRequestResponseHeaders) {
@@ -734,6 +809,85 @@ TEST_F(ExtensionProtocolsTest, AllowFrameRequests) {
     auto get_result = RequestOrLoad(extension->GetResourceURL("test.dat"),
                                     network::mojom::RequestDestination::kVideo);
     EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, get_result.result());
+  }
+}
+
+// Tests that subresource requests from a non-extension renderer process
+// respect web accessible resource policies even when requesting with a
+// document destination.
+TEST_F(ExtensionProtocolsTest, SubresourceRequestsDocumentDestination) {
+  scoped_refptr<const Extension> extension = CreateTestExtension("foo", false);
+  AddExtension(extension, false, false);
+
+  // Non-web-accessible subresource requests specifying kDocument destination
+  // from a non-extension process should be blocked.
+  {
+    auto get_result = RequestOrLoadFromSubresourceFactory(
+        extension->GetResourceURL("test.dat"),
+        network::mojom::RequestDestination::kDocument);
+    EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, get_result.result());
+  }
+
+  // Subresource requests specifying other destinations should also be blocked.
+  {
+    auto get_result = RequestOrLoadFromSubresourceFactory(
+        extension->GetResourceURL("test.dat"),
+        network::mojom::RequestDestination::kVideo);
+    EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, get_result.result());
+  }
+
+  // Subresource requests with empty destination should also be blocked.
+  {
+    auto get_result = RequestOrLoadFromSubresourceFactory(
+        extension->GetResourceURL("test.dat"),
+        network::mojom::RequestDestination::kEmpty);
+    EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, get_result.result());
+  }
+
+  // Non-web-accessible subresource requests with custom web initiator should
+  // also be blocked.
+  url::Origin web_origin = url::Origin::Create(GURL("http://example.com"));
+  {
+    auto get_result = RequestOrLoadFromSubresourceFactory(
+        extension->GetResourceURL("test.dat"),
+        network::mojom::RequestDestination::kDocument, web_origin);
+    EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, get_result.result());
+  }
+
+  // A resource that is listed in web_accessible_resources should succeed.
+  scoped_refptr<const Extension> extension_with_war =
+      CreateTestResponseHeaderExtension();
+  AddExtension(extension_with_war, false, false);
+  {
+    auto get_result = RequestOrLoadFromSubresourceFactory(
+        extension_with_war->GetResourceURL("test.dat"),
+        network::mojom::RequestDestination::kEmpty);
+    EXPECT_EQ(net::OK, get_result.result());
+  }
+
+  {
+    auto get_result = RequestOrLoadFromSubresourceFactory(
+        extension_with_war->GetResourceURL("test.dat"),
+        network::mojom::RequestDestination::kDocument);
+    EXPECT_EQ(net::OK, get_result.result());
+  }
+
+  // Unlisted resources in an extension that has web_accessible_resources
+  // should still be blocked.
+  {
+    auto get_result = RequestOrLoadFromSubresourceFactory(
+        extension_with_war->GetResourceURL("background.js"),
+        network::mojom::RequestDestination::kDocument);
+    EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, get_result.result());
+  }
+
+  // Navigation requests through the navigation factory remain allowed for
+  // document destinations.
+  {
+    auto get_result =
+        RequestOrLoad(extension->GetResourceURL("test.dat"),
+                      network::mojom::RequestDestination::kDocument);
+    EXPECT_EQ(net::OK, get_result.result());
   }
 }
 

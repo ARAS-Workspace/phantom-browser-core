@@ -66,6 +66,8 @@ inline constexpr char kGroupParamsError[] =
     "Cannot specify 'createProperties' along with a 'groupId'.";
 inline constexpr char kNotAllowedForDevToolsError[] =
     "Operation not allowed for DevTools windows";
+inline constexpr char kNotAllowedForPictureInPictureError[] =
+    "Operation not allowed for picture-in-picture windows";
 inline constexpr char kSplitWithTabAlreadyInSplitViewError[] =
     "Cannot create split view with 'splitWithTabId': *. Tab is already in a "
     "split view.";

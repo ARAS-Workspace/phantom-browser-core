@@ -335,6 +335,8 @@ class TestConnectJob : public ConnectJob {
   TestConnectJob(const TestConnectJob&) = delete;
   TestConnectJob& operator=(const TestConnectJob&) = delete;
 
+  ~TestConnectJob() override = default;
+
   void Signal() {
     DoConnect(waiting_success_, true /* async */, false /* recoverable */);
   }
@@ -528,6 +530,7 @@ class TestConnectJob : public ConnectJob {
   LoadState load_state_ = LOAD_STATE_IDLE;
   bool has_established_connection_ = false;
   bool store_additional_error_state_ = false;
+  base::OnceClosure destruction_closure_;
 
   base::WeakPtrFactory<TestConnectJob> weak_factory_{this};
 };
@@ -5368,7 +5371,9 @@ class TestAuthHelper {
     EXPECT_FALSE(callback_.have_result());
 
     ++auth_count_;
-    run_loop_->Quit();
+    if (run_loop_) {
+      run_loop_->Quit();
+    }
     if (restart_sync_) {
       std::move(restart_with_auth_callback).Run();
       return;

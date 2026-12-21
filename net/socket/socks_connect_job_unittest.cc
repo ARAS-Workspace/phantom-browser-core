@@ -11,6 +11,8 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "net/base/auth.h"
+#include "net/base/host_port_pair.h"
 #include "net/base/load_states.h"
 #include "net/base/load_timing_info.h"
 #include "net/base/load_timing_info_test_util.h"
@@ -18,6 +20,7 @@
 #include "net/base/network_isolation_key.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/dns/public/secure_dns_policy.h"
+#include "net/http/http_auth_cache.h"
 #include "net/log/net_log.h"
 #include "net/socket/client_socket_factory.h"
 #include "net/socket/client_socket_handle.h"
@@ -54,7 +57,7 @@ class SOCKSConnectJobTest : public testing::Test, public WithTaskEnvironment {
         common_connect_job_params_(
             &client_socket_factory_,
             &host_resolver_,
-            /*http_auth_cache=*/nullptr,
+            &http_auth_cache_,
             /*http_auth_handler_factory=*/nullptr,
             /*spdy_session_pool=*/nullptr,
             /*quic_supported_versions=*/nullptr,
@@ -96,6 +99,8 @@ class SOCKSConnectJobTest : public testing::Test, public WithTaskEnvironment {
   MockTaggingClientSocketFactory client_socket_factory_;
   const StaticHttpUserAgentSettings http_user_agent_settings_ = {"*",
                                                                  "test-ua"};
+  HttpAuthCache http_auth_cache_{
+      /*key_server_entries_by_network_anonymization_key=*/false};
   const CommonConnectJobParams common_connect_job_params_;
 };
 
@@ -251,6 +256,67 @@ TEST_F(SOCKSConnectJobTest, SOCKS5) {
       // Proxies should not set any DNS aliases.
       EXPECT_TRUE(test_delegate.socket()->GetDnsAliases().empty());
     }
+  }
+}
+
+// The credentials of the auth cache are offered to the SOCKS5 proxy they were
+// set for, and to no other one.
+TEST_F(SOCKSConnectJobTest, SOCKS5Credentials) {
+  constexpr uint8_t kGreetWithCredentials[] = {0x05, 0x02, 0x00, 0x02};
+  constexpr uint8_t kGreetResponseAuth[] = {0x05, 0x02};
+  constexpr uint8_t kAuthRequest[] = {0x01, 0x04, 'u', 's', 'e', 'r',
+                                      0x04, 'p',  'a', 's', 's'};
+  constexpr uint8_t kAuthAccepted[] = {0x01, 0x00};
+  host_resolver_.set_synchronous_mode(true);
+
+  const struct {
+    HostPortPair proxy_server;
+    bool expect_credentials;
+  } kTests[] = {
+      {HostPortPair(kProxyHostName, kProxyPort), true},
+      {HostPortPair(kProxyHostName, kProxyPort + 1), false},
+      {HostPortPair("other.test", kProxyPort), false},
+  };
+  for (const auto& test : kTests) {
+    SCOPED_TRACE(test.proxy_server.ToString());
+    http_auth_cache_.SetSocks5ProxyCredentials(
+        test.proxy_server, AuthCredentials(u"user", u"pass"));
+
+    MockWrite auth_writes[] = {
+        MockWrite(SYNCHRONOUS, /*seq=*/0, base::span(kGreetWithCredentials)),
+        MockWrite(SYNCHRONOUS, /*seq=*/2, base::span(kAuthRequest)),
+        MockWrite(SYNCHRONOUS, /*seq=*/4, kSOCKS5OkRequest),
+    };
+    MockRead auth_reads[] = {
+        MockRead(SYNCHRONOUS, /*seq=*/1, base::span(kGreetResponseAuth)),
+        MockRead(SYNCHRONOUS, /*seq=*/3, base::span(kAuthAccepted)),
+        MockRead(SYNCHRONOUS, /*seq=*/5, kSOCKS5OkResponse),
+    };
+    MockWrite writes[] = {
+        MockWrite(SYNCHRONOUS, /*seq=*/0, kSOCKS5GreetRequest),
+        MockWrite(SYNCHRONOUS, /*seq=*/2, kSOCKS5OkRequest),
+    };
+    MockRead reads[] = {
+        MockRead(SYNCHRONOUS, /*seq=*/1, kSOCKS5GreetResponse),
+        MockRead(SYNCHRONOUS, /*seq=*/3, kSOCKS5OkResponse),
+    };
+    SequencedSocketData auth_data(auth_reads, auth_writes);
+    SequencedSocketData plain_data(reads, writes);
+    SequencedSocketData& data =
+        test.expect_credentials ? auth_data : plain_data;
+    data.set_connect_data(MockConnect(SYNCHRONOUS, OK));
+    client_socket_factory_.AddSocketDataProvider(&data);
+
+    TestConnectJobDelegate test_delegate;
+    SOCKSConnectJob socks_connect_job(DEFAULT_PRIORITY, SocketTag(),
+                                      &common_connect_job_params_,
+                                      CreateSOCKSParams(SOCKSVersion::V5),
+                                      &test_delegate, /*net_log=*/nullptr);
+    test_delegate.StartJobExpectingResult(&socks_connect_job, OK,
+                                          /*expect_sync_result=*/true);
+    EXPECT_TRUE(data.AllWriteDataConsumed());
+
+    http_auth_cache_.SetSocks5ProxyCredentials(test.proxy_server, std::nullopt);
   }
 }
 

@@ -704,11 +704,16 @@ gfx::NativeView WebContentsViewAura::GetContentNativeView() const {
 
 gfx::NativeWindow WebContentsViewAura::GetTopLevelNativeWindow() const {
   gfx::NativeWindow window = window_->GetToplevelWindow();
-  if (window)
+  if (window && window != window_.get()) {
     return window;
-  if (delegate_)
-    return delegate_->GetNativeWindow();
-  return nullptr;
+  }
+
+  if (delegate_) {
+    if (gfx::NativeWindow delegate_window = delegate_->GetNativeWindow()) {
+      return delegate_window;
+    }
+  }
+  return window;
 }
 
 gfx::Rect WebContentsViewAura::GetContainerBounds() const {
@@ -1061,36 +1066,46 @@ void WebContentsViewAura::StartDragging(
 
   // We need to enable recursive tasks on the message loop so we can get
   // updates while in the system DoDragDrop loop.
-  DragOperation result_op;
+  DragOperation result_op = DragOperation::kNone;
   {
     gfx::NativeView content_native_view = GetContentNativeView();
     // The renderer-supplied `event_info.location` is untrusted. On Windows, a
     // touch event would reach `::SendInput` via
     // DesktopWindowTreeHostWin::StartTouchDrag and could redirect the
     // synthesized click to an overlapping HWND (e.g. a permission bubble).
-    // Require an in-flight touch or mouse button, depending on the event
-    // source, and refuse the drag if requirement is not met.
-    gfx::Point trusted_location = event_info.location;
+    // Require a touch or a left mouse press on the web contents, depending on
+    // the event source, and refuse the drag if the requirement is not met.
+    gfx::Point trusted_location;
     aura::Env* env = aura::Env::GetInstance();
-    if ((event_info.source == ui::mojom::DragEventSource::kTouch &&
-         !env->is_touch_down()) ||
-        (event_info.source == ui::mojom::DragEventSource::kMouse &&
-         !env->IsMouseButtonDown())) {
-      web_contents_->SystemDragEnded(source_rwh);
-      return;
-    }
     if (event_info.source == ui::mojom::DragEventSource::kTouch) {
-      trusted_location =
-          env->GetLastPointerPoint(event_info.source, content_native_view,
-                                   /*fallback=*/event_info.location);
+      // A touch elsewhere (e.g. holding the window caption to move the
+      // window), or a touch that already started a drag and whose release was
+      // consumed by the platform drag loop, must not satisfy this check.
+      std::optional<gfx::Point> touch_location =
+          env->ConsumeTouchForDrag(content_native_view);
+      if (!touch_location) {
+        EndDrag(std::move(source_rwh_weak_ptr), result_op);
+        return;
+      }
+      trusted_location = *touch_location;
     } else {
+      // Likewise, a left button held elsewhere (e.g. on the window caption or
+      // a draggable region of a frameless app window to move the window), or
+      // a press that already started a drag and whose release was consumed by
+      // the platform drag loop or the window manager, must not satisfy this
+      // check.
+      if (event_info.source == ui::mojom::DragEventSource::kMouse &&
+          !env->ConsumeLeftMousePressForDrag(content_native_view)) {
+        EndDrag(std::move(source_rwh_weak_ptr), result_op);
+        return;
+      }
       trusted_location = env->last_mouse_location();
     }
     // Make sure event is within the web contents, and the web contents are
     // visible.
     if (!content_native_view->GetBoundsInScreen().Contains(trusted_location) ||
         !content_native_view->IsVisible()) {
-      web_contents_->SystemDragEnded(source_rwh);
+      EndDrag(std::move(source_rwh_weak_ptr), result_op);
       return;
     }
     base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;

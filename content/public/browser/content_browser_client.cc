@@ -57,6 +57,7 @@
 #include "content/public/browser/webid/native_idp_fetcher.h"
 #include "content/public/common/alternative_error_page_override_info.mojom.h"
 #include "content/public/common/content_features.h"
+#include "content/public/common/url_constants.h"
 #include "content/public/common/url_utils.h"
 #include "media/audio/audio_manager.h"
 #include "media/capture/content/screen_enumerator.h"
@@ -71,6 +72,7 @@
 #include "sandbox/policy/mojom/sandbox.mojom.h"
 #include "sandbox/policy/switches.h"
 #include "services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom.h"
+#include "services/device/public/mojom/geoposition.mojom.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -1709,6 +1711,17 @@ std::optional<bool> ContentBrowserClient::GetOverrideValueForStaticStorageQuota(
     BrowserContext* browser_context) {
   return std::nullopt;
 }
+
+int64_t ContentBrowserClient::GetReportedStorageQuota(
+    BrowserContext* browser_context) {
+  return 0;
+}
+
+device::mojom::GeopositionPtr ContentBrowserClient::GetGeolocationPosition(
+    BrowserContext* browser_context) {
+  return nullptr;
+}
+
 std::string ContentBrowserClient::GetDnsTxtResolverUrlPrefix() {
   return std::string();
 }
@@ -1737,6 +1750,14 @@ bool ContentBrowserClient::OriginSupportsConcreteCrossOriginIsolation(
 
 bool ContentBrowserClient::IsFullscreenAllowedForUnfocusedWebContents(
     content::WebContents* unfocused_web_contents) {
+  return false;
+}
+
+bool ContentBrowserClient::IsExemptFromWindowSizeCheck(const GURL& url) {
+  return url.SchemeIs(kChromeUIScheme) || url.SchemeIs(kChromeDevToolsScheme);
+}
+
+bool ContentBrowserClient::IsNoStatePrefetch(WebContents* web_contents) {
   return false;
 }
 

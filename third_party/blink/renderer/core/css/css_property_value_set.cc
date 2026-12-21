@@ -43,7 +43,8 @@ namespace blink {
 
 static AdditionalBytes
 AdditionalBytesForImmutableCSSPropertyValueSetWithPropertyCount(size_t count) {
-  return AdditionalBytes(sizeof(CSSPropertyValue) * count);
+  return AdditionalBytes(
+      base::checked_cast<uint32_t>(sizeof(CSSPropertyValue) * count));
 }
 
 ImmutableCSSPropertyValueSet* ImmutableCSSPropertyValueSet::Create(
@@ -708,9 +709,10 @@ void MutableCSSPropertyValueSet::MergeAndOverrideOnConflict(
   }
 }
 
-bool CSSPropertyValueSet::HasFailedOrCanceledSubresources() const {
+bool CSSPropertyValueSet::HasFailedOrCanceledSubresources(
+    ResourceFetcher* fetcher) const {
   for (const CSSPropertyValue& property : Properties()) {
-    if (property.Value().HasFailedOrCanceledSubresources()) {
+    if (property.Value().HasFailedOrCanceledSubresources(fetcher)) {
       return true;
     }
   }

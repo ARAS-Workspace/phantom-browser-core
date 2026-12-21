@@ -147,19 +147,6 @@ def get_parts(config):
             options=CodeSignOptions.FULL_HARDENED_RUNTIME_OPTIONS,
             verify_options=verify_options,
         ),
-        'app-mode-app': CodeSignedProduct(
-            '{.framework_dir}/Helpers/app_mode_loader'.format(config),
-            'app_mode_loader',
-            options=CodeSignOptions.FULL_HARDENED_RUNTIME_OPTIONS,
-            verify_options=verify_options,
-        ),
-        'web-app-shortcut-copier': CodeSignedProduct(
-            '{.framework_dir}/Helpers/web_app_shortcut_copier'.format(config),
-            '{}.web_app_shortcut_copier'.format(uncustomized_bundle_id),
-            options=CodeSignOptions.FULL_HARDENED_RUNTIME_OPTIONS,
-            sign_with_identifier=True,
-            verify_options=verify_options,
-        ),
     }
 
     dylibs = [
@@ -255,7 +242,7 @@ async def sign_chrome(paths, config, sign_framework=False):
         # signing the Current version.
         # https://developer.apple.com/library/content/technotes/tn2206/_index.html#//apple_ref/doc/uid/DTS40007919-CH1-TNTAG13
         for name, part in parts.items():
-            if name in ('app', 'framework', 'privileged-helper'):
+            if name in ('app', 'framework'):
                 continue
             signing.sign_part(paths, config, part)
 
@@ -276,10 +263,6 @@ async def sign_chrome(paths, config, sign_framework=False):
                 _PROVISIONPROFILE_DEST,
             ),
         )
-
-    # Sign the privileged helper.
-    if 'privileged-helper' in parts:
-        signing.sign_part(paths, config, parts['privileged-helper'])
 
     # Sign the outer app bundle.
     signing.sign_part(paths, config, parts['app'])

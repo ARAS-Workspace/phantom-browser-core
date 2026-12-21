@@ -1,0 +1,343 @@
+name: Phantom release
+
+# Builds, signs and packages a release.
+#
+#   git push origin vX.Y.Z                             release: all jobs, then a
+#                                                      draft GitHub release
+#   git push --force origin phantom:refs/heads/ci/release
+#                                                      trial: the same jobs and
+#                                                      no GitHub release
+#
+# The two build jobs run on self-hosted machines that are started and stopped by
+# hand. They get no secret: the mac build hands an unsigned app over, and the
+# signing certificate and the notary account are used on a GitHub-hosted runner
+# that is discarded after the job, as in the mac release of phantom-wg. The
+# repository is public, so no pull request event starts this file.
+
+on:
+  push:
+    tags:
+      - "v*"
+    branches:
+      - ci/release
+
+permissions: {}
+
+# A run that is building is not cut short by a newer push.
+concurrency:
+  group: phantom-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      chromium: ${{ steps.read.outputs.chromium }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /phantom/VERSION
+            /chrome/VERSION
+          sparse-checkout-cone-mode: false
+
+      - name: Read the versions and compare them with the tag
+        id: read
+        run: |
+          set -euo pipefail
+          version="$(sed -n -E 's/^(MAJOR|MINOR|PATCH)=//p' phantom/VERSION | paste -sd. -)"
+          chromium="$(sed -n -E 's/^(MAJOR|MINOR|BUILD|PATCH)=//p' chrome/VERSION | paste -sd. -)"
+          echo "Phantom Browser $version on Chromium $chromium"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME and phantom/VERSION reads $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "chromium=$chromium" >> "$GITHUB_OUTPUT"
+
+  # One Apple silicon machine builds both apps, one after the other; x64 is
+  # cross-built.
+  mac-build:
+    needs: version
+    strategy:
+      max-parallel: 1
+      matrix:
+        cpu: [arm64, x64]
+    runs-on: [self-hosted, macOS, ARM64, phantom-browser-mac]
+    timeout-minutes: 1200
+    defaults:
+      run:
+        shell: bash
+        working-directory: /Users/ec2-user/phantom/core
+    env:
+      SHA: ${{ github.sha }}
+      CPU: ${{ matrix.cpu }}
+    steps:
+      - name: Check out the commit
+        run: |
+          set -euo pipefail
+          changed="$(git status --porcelain --untracked-files=no)"
+          [ -z "$changed" ] || { printf '%s\n' "$changed"; echo "::error::tracked files carry local changes"; exit 1; }
+          git fetch --depth=1 origin "$SHA"
+          git checkout --detach "$SHA"
+          git log -1 --format='checked out %h %s'
+
+      - name: Sync the dependencies and generate the build files
+        run: phantom_tools/core-sync.sh --release --cpu "$CPU" verify deps configure
+
+      - name: Build the browser and the signing scripts
+        run: phantom_tools/core-build-mac.sh --release --cpu "$CPU" chrome chrome/installer/mac
+
+      - name: Pack the unsigned app
+        run: phantom_tools/release-pack.sh --cpu "$CPU"
+
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: mac-unsigned-${{ matrix.cpu }}
+          path: /Users/ec2-user/phantom/core/out/${{ matrix.cpu == 'x64' && 'release-x64' || 'release' }}/dist/mac-unsigned.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  mac-sign:
+    needs: [version, mac-build]
+    strategy:
+      matrix:
+        cpu: [arm64, x64]
+    runs-on: xcode-27
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      TEAM_ID: GZUHTM7439
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /phantom_tools/release-sign-mac.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-unsigned-${{ matrix.cpu }}
+          path: ${{ runner.temp }}/unsigned
+
+      - name: Import the certificate and store the notary account
+        env:
+          CERTIFICATE_P12: ${{ secrets.DEVELOPER_ID_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_ID_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          xcrun notarytool store-credentials phantom-notary --apple-id "$APPLE_ID" \
+            --password "$APPLE_ID_PASSWORD" --team-id "$TEAM_ID" --keychain "$keychain"
+          security find-identity -v -p codesigning "$keychain" | grep -F "($TEAM_ID)"
+
+      - name: Sign, notarize and package
+        env:
+          IDENTITY: "Developer ID Application"
+          NOTARY_PROFILE: phantom-notary
+        run: |
+          phantom_tools/release-sign-mac.sh "$RUNNER_TEMP/unsigned/mac-unsigned.tar.gz" \
+            "$VERSION" "$RUNNER_TEMP/dist"
+
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: mac-${{ matrix.cpu }}
+          path: ${{ runner.temp }}/dist/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Delete the keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+  # Each disk image is opened on a machine of its own architecture.
+  mac-check:
+    needs: [version, mac-sign]
+    strategy:
+      matrix:
+        include:
+          - cpu: arm64
+            machine: xcode-27
+          - cpu: x64
+            machine: macos-15-intel
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      CPU: ${{ matrix.cpu }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-${{ matrix.cpu }}
+          path: ${{ runner.temp }}/dist
+
+      - name: Open a page with the signed app
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/image"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" \
+            "$RUNNER_TEMP/dist/PhantomBrowser-$VERSION-mac-$CPU.dmg" > /dev/null
+          cp -R "$RUNNER_TEMP/image/Phantom Browser.app" "$RUNNER_TEMP/"
+          hdiutil detach "$RUNNER_TEMP/image" > /dev/null
+          spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/Phantom Browser.app"
+          perl -e 'alarm 120; exec @ARGV' "$RUNNER_TEMP/Phantom Browser.app/Contents/MacOS/Phantom Browser" \
+            --headless --user-data-dir="$RUNNER_TEMP/profile" --dump-dom \
+            'data:text/html,<script>document.title=6*7;document.write("ok-"+6*7)</script>' | grep -F 'ok-42'
+
+  # One x64 machine builds both packages, one after the other; arm64 is
+  # cross-built, because chromium brings a linux toolchain for x64 hosts only.
+  linux-build:
+    needs: version
+    strategy:
+      max-parallel: 1
+      matrix:
+        cpu: [x64, arm64]
+    runs-on: [self-hosted, Linux, X64, phantom-browser-linux]
+    timeout-minutes: 600
+    defaults:
+      run:
+        shell: bash
+        working-directory: /srv/phantom/core
+    env:
+      SHA: ${{ github.sha }}
+      CPU: ${{ matrix.cpu }}
+    steps:
+      - name: Check out the commit
+        run: |
+          set -euo pipefail
+          changed="$(git status --porcelain --untracked-files=no)"
+          [ -z "$changed" ] || { printf '%s\n' "$changed"; echo "::error::tracked files carry local changes"; exit 1; }
+          git fetch --depth=1 origin "$SHA"
+          git checkout --detach "$SHA"
+          git log -1 --format='checked out %h %s'
+
+      - name: Sync the dependencies and generate the build files
+        run: phantom_tools/core-sync-linux.sh --release --cpu "$CPU" verify deps configure
+
+      - name: Build the package
+        run: phantom_tools/core-build-linux.sh --release --cpu "$CPU" chrome chrome/installer/linux:stable_deb
+
+      - name: Pack the .deb and the archive
+        run: phantom_tools/release-pack.sh --cpu "$CPU"
+
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: linux-${{ matrix.cpu }}
+          path: |
+            /srv/phantom/core/out/${{ matrix.cpu == 'arm64' && 'release-arm64' || 'release' }}/dist/*.deb
+            /srv/phantom/core/out/${{ matrix.cpu == 'arm64' && 'release-arm64' || 'release' }}/dist/*.tar.xz
+          if-no-files-found: error
+          compression-level: 0
+
+  # A fresh machine: the package brings its dependencies, its AppArmor profile
+  # and its sandbox helper, and the browser runs with the sandbox on.
+  linux-check:
+    needs: [version, linux-build]
+    strategy:
+      matrix:
+        include:
+          - cpu: x64
+            machine: ubuntu-26.04
+          - cpu: arm64
+            machine: ubuntu-24.04-arm
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      CPU: ${{ matrix.cpu }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-${{ matrix.cpu }}
+          path: dist
+
+      - name: Install the package and open a page
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y "./dist/PhantomBrowser-$VERSION-linux-$CPU.deb"
+          if ls /etc/apt/sources.list.d | grep -i -E 'chrom|google|phantom'; then
+            echo "::error::the package added a repository"; exit 1
+          fi
+          phantom-browser --version
+          timeout 120 phantom-browser --headless --user-data-dir="$RUNNER_TEMP/profile" --dump-dom \
+            'data:text/html,<script>document.title=6*7;document.write("ok-"+6*7)</script>' | grep -F 'ok-42'
+          sudo apt-get remove -y phantom-browser-stable
+
+      # The archive has no AppArmor profile, so it needs a system that does not
+      # restrict user namespaces. The machine is discarded after the job.
+      - name: Open a page from the archive
+        run: |
+          set -euo pipefail
+          limit=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          if [ -e "$limit" ]; then echo 0 | sudo tee "$limit" > /dev/null; fi
+          name="PhantomBrowser-$VERSION-linux-$CPU"
+          tar -xf "dist/$name.tar.xz" -C "$RUNNER_TEMP"
+          timeout 120 "$RUNNER_TEMP/$name/phantom-browser" --headless \
+            --user-data-dir="$RUNNER_TEMP/archive-profile" --dump-dom \
+            'data:text/html,<script>document.write("ok-"+6*7)</script>' | grep -F 'ok-42'
+
+  release:
+    needs: [version, mac-check, linux-check]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      CHROMIUM: ${{ needs.version.outputs.chromium }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{mac-arm64,mac-x64,linux-x64,linux-arm64}"
+          path: dist
+          merge-multiple: true
+
+      - name: Create the draft release
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum PhantomBrowser-* > SHA256SUMS
+          cat SHA256SUMS
+          {
+            echo "Phantom Browser $VERSION, built on Chromium $CHROMIUM."
+            echo
+            echo "| file | system |"
+            echo "| --- | --- |"
+            echo "| \`PhantomBrowser-$VERSION-mac-arm64.dmg\` | macOS 13 or later, Apple silicon; signed and notarized |"
+            echo "| \`PhantomBrowser-$VERSION-mac-x64.dmg\` | macOS 13 or later, Intel; signed and notarized |"
+            echo "| \`PhantomBrowser-$VERSION-linux-x64.deb\` | Debian and Ubuntu, x86-64 |"
+            echo "| \`PhantomBrowser-$VERSION-linux-x64.tar.xz\` | other x86-64 distributions that allow user namespaces |"
+            echo "| \`PhantomBrowser-$VERSION-linux-arm64.deb\` | Debian and Ubuntu, arm64 |"
+            echo "| \`PhantomBrowser-$VERSION-linux-arm64.tar.xz\` | other arm64 distributions that allow user namespaces |"
+            echo
+            echo "\`SHA256SUMS\` holds the checksums."
+            echo
+            echo "Phantom Browser is under the BSD 3-Clause license. The packages also carry uBlock Origin and NoScript, separate programs under GPL-3.0 or later; their source, licenses and changes are in [third_party/ublock_origin](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/third_party/ublock_origin) and [third_party/noscript](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/third_party/noscript)."
+          } > ../notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Phantom Browser $VERSION" --notes-file ../notes.md PhantomBrowser-* SHA256SUMS

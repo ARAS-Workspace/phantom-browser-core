@@ -24,6 +24,7 @@
 #include "sandbox/policy/mojom/sandbox.mojom.h"
 #include "sandbox/policy/sandbox_type.h"
 #include "sandbox/policy/switches.h"
+#include "services/on_device_model/public/mojom/on_device_model_service.mojom.h"
 
 #if BUILDFLAG(IS_LINUX)
 #include "media/gpu/buildflags.h"
@@ -43,7 +44,7 @@ std::vector<Sandbox> GetSandboxTypesToTest() {
     return types;
   }
 
-  for (Sandbox t = Sandbox::kNoSandbox; t <= Sandbox::kMaxValue;
+  for (Sandbox t = Sandbox::kMinValue; t <= Sandbox::kMaxValue;
        t = static_cast<Sandbox>(static_cast<int>(t) + 1)) {
     // These sandbox types can't be spawned in a utility process.
     if (t == Sandbox::kRenderer || t == Sandbox::kGpu ||
@@ -75,11 +76,18 @@ class UtilityProcessSandboxBrowserTest
     done_closure_ =
         base::BindOnce(&UtilityProcessSandboxBrowserTest::DoneRunning,
                        base::Unretained(this), run_loop.QuitClosure());
+    std::string metrics_name = kTestProcessName;
+    if (GetParam() == Sandbox::kOnDeviceModelExecution) {
+      // Matching the production utility process subtype ensures
+      // `on_device_model::PreSandboxInit` is called on all platforms.
+      metrics_name = on_device_model::mojom::OnDeviceModelService::Name_;
+    }
+
     EXPECT_TRUE(UtilityProcessHost::Start(
         UtilityProcessHost::Options()
             .WithSandboxType(GetParam())
             .WithName(u"SandboxTestProcess")
-            .WithMetricsName(kTestProcessName)
+            .WithMetricsName(metrics_name)
             .WithBoundReceiverOnChildProcessForTesting(
                 service_.BindNewPipeAndPassReceiver())
             .Pass()));
@@ -92,18 +100,19 @@ class UtilityProcessSandboxBrowserTest
   }
 
  private:
-  void OnGotSandboxStatus(int32_t sandbox_status) {
+  void OnGotSandboxStatus(int32_t sandbox_status, bool seccomp_bpf_started) {
     DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
-    // Aside from kNoSandbox, every utility process launched explicitly with a
-    // sandbox type should always end up with a sandbox.
+    if (GetParam() != Sandbox::kNoSandbox) {
+      EXPECT_TRUE(seccomp_bpf_started);
+    }
+
     switch (GetParam()) {
       case Sandbox::kNoSandbox:
         EXPECT_EQ(sandbox_status, 0);
         break;
 
       case Sandbox::kCdm:
-      case Sandbox::kOnDeviceModelExecution:
       case Sandbox::kPrintCompositor:
       case Sandbox::kService:
       case Sandbox::kServiceWithJit:
@@ -127,6 +136,11 @@ class UtilityProcessSandboxBrowserTest
 #endif  // BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
 #endif  // BUILDFLAG(IS_LINUX)
       case Sandbox::kNetwork:
+      // kOnDeviceModelExecution launches from the unsandboxed zygote without
+      // Layer-1 user or PID namespaces, but is protected by Layer-2 Seccomp-BPF
+      // with syscall brokering. Therefore, only partial sandbox flags are
+      // expected.
+      case Sandbox::kOnDeviceModelExecution:
       case Sandbox::kPrintBackend: {
         constexpr int kExpectedPartialSandboxFlags =
             SandboxLinux::kSeccompBPF | SandboxLinux::kYama |

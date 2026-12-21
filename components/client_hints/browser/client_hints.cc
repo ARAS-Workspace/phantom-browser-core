@@ -19,6 +19,9 @@
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/embedder_support/user_agent_utils.h"
+#include "components/phantom_site_info/site_info.h"
+#include "components/prefs/pref_service.h"
+#include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -151,7 +154,25 @@ bool ClientHints::IsJavaScriptAllowed(const GURL& url,
 }
 
 blink::UserAgentMetadata ClientHints::GetUserAgentMetadata() {
-  return embedder_support::GetUserAgentMetadata();
+  blink::UserAgentMetadata metadata = embedder_support::GetUserAgentMetadata();
+  // `pref_service_` is the local state, and these are settings of the profile.
+  const phantom_site_info::Values values =
+      phantom_site_info::GetValues(*user_prefs::UserPrefs::Get(context_));
+  if (!values.os_version.empty()) {
+    metadata.platform_version = values.os_version;
+  }
+  if (!values.architecture.empty()) {
+    metadata.architecture = values.architecture;
+  }
+  return metadata;
+}
+
+content::ClientHintsControllerDelegate::SiteValues
+ClientHints::GetSiteValues() {
+  const phantom_site_info::Values values =
+      phantom_site_info::GetValues(*user_prefs::UserPrefs::Get(context_));
+  return {.device_memory = static_cast<float>(values.device_memory),
+          .connection = values.connection};
 }
 
 void ClientHints::PersistClientHints(

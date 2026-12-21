@@ -16,6 +16,9 @@ bool CompositorAnimationColorCurve::ValidateColorValue(
     const CSSValue* css_value,
     const TypedInterpolationValue* interpolation_value) {
   if (css_value) {
+    if (!element || !element->GetComputedStyle()) {
+      return false;
+    }
     if (css_value->IsIdentifierValue()) {
       CSSValueID value_id = To<CSSIdentifierValue>(css_value)->GetValueID();
       if (StyleColor::IsSystemColorIncludingDeprecated(value_id)) {
@@ -46,7 +49,8 @@ bool CompositorAnimationColorCurve::ValidateColorValue(
         CSSPropertyName(CSSPropertyID::kBackgroundColor);
     const CSSValue* computed_value =
         StyleResolver::ComputeValue(element, property_name, *css_value);
-    return computed_value->IsColorValue();
+    return computed_value && computed_value->IsColorValue() &&
+           element->GetComputedStyle();
   } else if (interpolation_value) {
     const InterpolableValue* interpolable_value =
         interpolation_value->Value().interpolable_value.Get();

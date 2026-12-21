@@ -1832,10 +1832,10 @@ std::vector<bssl::TrustedSubtree> MtcLogBuilder::GetLandmarkSubtreeHashes()
   return result;
 }
 
-std::map<uint16_t, std::vector<bssl::TrustedSubtree>>
+std::vector<bssl::LogTrustedSubtrees>
 MtcLogBuilder::GetPerLogLandmarkSubtreeHashes() const {
-  std::map<uint16_t, std::vector<bssl::TrustedSubtree>> result;
-  result[log_number_] = GetLandmarkSubtreeHashes();
+  std::vector<bssl::LogTrustedSubtrees> result;
+  result.push_back({log_number_, GetLandmarkSubtreeHashes()});
   return result;
 }
 

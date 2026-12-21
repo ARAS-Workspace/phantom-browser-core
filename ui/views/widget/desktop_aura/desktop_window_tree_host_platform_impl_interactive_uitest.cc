@@ -413,6 +413,12 @@ TEST_P(DesktopWindowTreeHostPlatformImplTestWithTouch, HitTest) {
     // Make sure the bounds of the content window are correct.
     EXPECT_EQ(window->GetBoundsInScreen().ToString(), bounds.ToString());
 
+    if (IsNonClientComponent(hittest) && !use_touch_event()) {
+      // The window manager owns the pointer after an interactive move/resize
+      // starts, so aura must not keep reporting the button as held.
+      EXPECT_FALSE(aura::Env::GetInstance()->IsMouseButtonDown());
+    }
+
     // Dispatch mouse/touch release event to release a mouse/touch pressed
     // handler and be able to consume future events.
     if (use_touch_event()) {
@@ -685,6 +691,59 @@ TEST_F(DesktopWindowTreeHostPlatformImplTest, InputMethodFocus) {
   EXPECT_FALSE(widget->IsActive());
   EXPECT_EQ(ui::TEXT_INPUT_TYPE_NONE,
             widget->GetInputMethod()->GetTextInputType());
+}
+
+// Tests that a left button hold on the caption is handed off to the window
+// manager only once the window-drag threshold is reached, and that the button
+// state is cleared at that point.
+TEST_F(DesktopWindowTreeHostPlatformImplTest,
+       CaptionHoldHandsOffMoveAfterThreshold) {
+  std::unique_ptr<Widget> widget(
+      BuildTopLevelDesktopWidget(gfx::Rect(0, 0, 100, 100)));
+  widget->Show();
+
+  auto handler =
+      std::make_unique<FakeWmMoveResizeHandler>(host_->platform_window());
+  handler->set_bounds(widget->GetNativeWindow()->GetBoundsInScreen());
+  host_->DestroyNonClientEventFilter();
+  host_->non_client_window_event_filter_ =
+      std::make_unique<WindowEventFilterLinux>(host_, handler.get());
+
+  auto* frame_view = delegate_->frame_view();
+  ASSERT_TRUE(frame_view);
+  frame_view->set_hit_test_result(HTCAPTION);
+
+  const gfx::Point press_location(10, 10);
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMousePressed, press_location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  EXPECT_TRUE(aura::Env::GetInstance()->IsMouseButtonDown());
+
+  // A drag below the threshold doesn't start a move.
+  gfx::Point small_drag_location(press_location);
+  small_drag_location.Offset(1, 1);
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMouseDragged,
+                                   small_drag_location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  EXPECT_TRUE(aura::Env::GetInstance()->IsMouseButtonDown());
+  EXPECT_FALSE(handler->hittest().has_value());
+
+  // Crossing the threshold hands the move off to the window manager. The
+  // window manager may consume the terminating button release (e.g. X11's
+  // _NET_WM_MOVERESIZE), so the button state is cleared rather than left
+  // reporting the button as held indefinitely.
+  auto* linux_ui = ui::LinuxUi::instance();
+  const int threshold = linux_ui ? linux_ui->GetWindowDragThresholdPx()
+                                 : ui::LinuxUi::kDefaultWindowDragThreshold;
+  gfx::Point drag_location(press_location);
+  drag_location.Offset(threshold, threshold);
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMouseDragged, drag_location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  ASSERT_TRUE(handler->hittest().has_value());
+  EXPECT_EQ(HTCAPTION, *handler->hittest());
+  EXPECT_FALSE(aura::Env::GetInstance()->IsMouseButtonDown());
+
+  handler->set_platform_window(nullptr);
+  widget->CloseNow();
 }
 
 INSTANTIATE_TEST_SUITE_P(,

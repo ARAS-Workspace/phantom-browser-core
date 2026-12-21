@@ -944,12 +944,9 @@ void PeerConnectionDependencyFactory::InitializeSignalingThread(
   }
 
   webrtc::PeerConnectionFactoryDependencies pcf_deps;
-  pcf_deps.worker_thread = GetWorkerThread();
+  // `worker_thread` is left null so WebRTC defaults to `network_thread`.
   pcf_deps.signaling_thread = GetSignalingThread();
   pcf_deps.network_thread = GetNetworkThread();
-  if (pcf_deps.worker_thread == pcf_deps.network_thread) {
-    LOG(INFO) << "Running WebRTC with a combined Network and Worker thread.";
-  }
   pcf_deps.env = WebRtcEnvironment();
   pcf_deps.decode_metronome = StaticDeps().CreateDecodeMetronome();
   pcf_deps.encode_metronome = StaticDeps().MaybeCreateEncodeMetronome();

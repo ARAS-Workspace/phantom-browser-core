@@ -1,0 +1,53 @@
+uBlock Origin in Phantom Browser
+================================
+
+This directory holds uBlock Origin 1.77.4, Copyright (C) 2014-present Raymond
+Hill and contributors, with the changes listed below.
+
+    https://github.com/gorhill/uBlock
+
+uBlock Origin is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. LICENSE.txt holds the license. The changes are Copyright (C) 2026
+R. Emre ARAS and are under the same license.
+
+Phantom Browser, the program that carries this directory, is a separate work
+under the BSD 3-Clause license. It loads uBlock Origin through the extension
+system and runs without it.
+
+Changes
+-------
+
+2026-12-16  js/background.js, js/storage.js
+    Filter lists are updated when the user asks for it on the dashboard. The
+    automatic update is off by default, and the first launch does not select a
+    regional list.
+
+2026-12-18  assets/assets.json, assets/thirdparties/pgl.yoyo.org
+    Peter Lowe's list is left out of the package and is off by default. Its
+    license does not allow redistribution that makes money, which the GNU
+    General Public License allows.
+
+2026-12-18  manifest.json
+    The public key that gives the extension its id is added, and the __MSG_
+    names are replaced with their English text.
+
+Filter lists
+------------
+
+assets/ublock                        uBlockOrigin/uAssets, GPL-3.0
+assets/thirdparties/easylist         EasyList and EasyPrivacy, by The EasyList
+                                     authors (https://easylist.to/), used under
+                                     GPL-3.0 or later
+assets/thirdparties/urlhaus-filter   malware-filter/urlhaus-filter, CC0-1.0
+assets/thirdparties/publicsuffix.org Public Suffix List, MPL-2.0
+
+Source
+------
+
+The files in this directory are the source form, and the .wat files next to the
+.wasm files are their source. The directory and the patches are in
+
+    https://github.com/ARAS-Workspace/phantom-browser-core
+    third_party/ublock_origin

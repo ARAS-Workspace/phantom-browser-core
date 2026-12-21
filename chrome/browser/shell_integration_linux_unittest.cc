@@ -307,7 +307,7 @@ TEST(ShellIntegrationTest, GetDesktopFileContents) {
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
        "Icon=google-chrome\n"
 #else
-       "Icon=chromium-browser\n"
+       "Icon=phantom-browser\n"
 #endif
        "StartupWMClass=gmail.com\n"},
 
@@ -538,7 +538,7 @@ TEST(ShellIntegrationTest, GetDirectoryFileContents) {
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
        "Icon=google-chrome\n"
 #else
-       "Icon=chromium-browser\n"
+       "Icon=phantom-browser\n"
 #endif
       },
   });
@@ -625,6 +625,103 @@ TEST(ShellIntegrationTest, GetMimeTypesRegistrationFileContents) {
       "  <comment>ba&lt;r</comment>\n"
       "  <glob pattern=\"*.bar\"/>\n"
       "  <glob pattern=\"*.baz\"/>\n"
+      " </mime-type>\n"
+      "</mime-info>\n";
+
+  EXPECT_EQ(file_contents, expected_file_contents);
+}
+
+TEST(ShellIntegrationTest,
+     GetMimeTypesRegistrationFileContentsFiltersSchemeHandlers) {
+  apps::FileHandlers file_handlers;
+  {
+    apps::FileHandler file_handler;
+    {
+      apps::FileHandler::AcceptEntry accept_entry;
+      // "x-scheme-handler/*" is a FreeDesktop pseudo-MIME type for URL scheme
+      // handling, not a valid media type for file associations. It should be
+      // ignored during shared MIME-info file registration.
+      accept_entry.mime_type = "x-scheme-handler/mailto";
+      accept_entry.file_extensions.insert(".eml");
+      file_handler.accept.push_back(accept_entry);
+    }
+    {
+      apps::FileHandler::AcceptEntry accept_entry;
+      // Bare "x-scheme-handler" without trailing slash must also be ignored.
+      accept_entry.mime_type = "x-scheme-handler";
+      accept_entry.file_extensions.insert(".bad");
+      file_handler.accept.push_back(accept_entry);
+    }
+    {
+      apps::FileHandler::AcceptEntry accept_entry;
+      // Uppercase pseudo-types must also be ignored case-insensitively.
+      accept_entry.mime_type = "X-Scheme-Handler/custom";
+      accept_entry.file_extensions.insert(".cust");
+      file_handler.accept.push_back(accept_entry);
+    }
+    {
+      apps::FileHandler::AcceptEntry accept_entry;
+      // Uppercase bare "X-Scheme-Handler" must also be ignored.
+      accept_entry.mime_type = "X-Scheme-Handler";
+      accept_entry.file_extensions.insert(".bad2");
+      file_handler.accept.push_back(accept_entry);
+    }
+    {
+      apps::FileHandler::AcceptEntry accept_entry;
+      // FreeDesktop pseudo-MIME types ("x-content/*", "x-directory/*",
+      // "x-special/*") and other "x-*" or non-IANA top-level MIME types must
+      // also be ignored.
+      accept_entry.mime_type = "x-content/image-dcf";
+      accept_entry.file_extensions.insert(".dcf");
+      file_handler.accept.push_back(accept_entry);
+    }
+    {
+      apps::FileHandler::AcceptEntry accept_entry;
+      accept_entry.mime_type = "x-directory/normal";
+      accept_entry.file_extensions.insert(".dir");
+      file_handler.accept.push_back(accept_entry);
+    }
+    {
+      apps::FileHandler::AcceptEntry accept_entry;
+      accept_entry.mime_type = "X-Directory/normal";
+      accept_entry.file_extensions.insert(".dir2");
+      file_handler.accept.push_back(accept_entry);
+    }
+    {
+      apps::FileHandler::AcceptEntry accept_entry;
+      accept_entry.mime_type = "x-special/socket";
+      accept_entry.file_extensions.insert(".sock");
+      file_handler.accept.push_back(accept_entry);
+    }
+    {
+      apps::FileHandler::AcceptEntry accept_entry;
+      accept_entry.mime_type = "x-custom/foo";
+      accept_entry.file_extensions.insert(".custom");
+      file_handler.accept.push_back(accept_entry);
+    }
+    {
+      apps::FileHandler::AcceptEntry accept_entry;
+      accept_entry.mime_type = "inode/directory";
+      accept_entry.file_extensions.insert(".inode");
+      file_handler.accept.push_back(accept_entry);
+    }
+    {
+      apps::FileHandler::AcceptEntry accept_entry;
+      accept_entry.mime_type = "text/plain";
+      accept_entry.file_extensions.insert(".txt");
+      file_handler.accept.push_back(accept_entry);
+    }
+    file_handlers.push_back(file_handler);
+  }
+
+  const std::string file_contents =
+      GetMimeTypesRegistrationFileContents(file_handlers);
+  const std::string expected_file_contents =
+      "<?xml version=\"1.0\"?>\n"
+      "<mime-info "
+      "xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"
+      " <mime-type type=\"text/plain\">\n"
+      "  <glob pattern=\"*.txt\"/>\n"
       " </mime-type>\n"
       "</mime-info>\n";
 

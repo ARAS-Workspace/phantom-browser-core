@@ -3,7 +3,7 @@ URL: http://xmlsoft.org
 Version: 962bd10d01151d29190567e2d15ccf641be55063
 Revision: 962bd10d01151d29190567e2d15ccf641be55063
 Update Mechanism: Manual
-CPEPrefix: cpe:/a:xmlsoft:libxml2:2.14.6
+CPEPrefix: cpe:/a:xmlsoft:libxml2:2.16.0
 License: MIT
 License File: src/Copyright
 Security Critical: yes

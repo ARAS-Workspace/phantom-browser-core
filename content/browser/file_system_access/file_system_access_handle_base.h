@@ -10,6 +10,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
+#include "base/types/expected.h"
 #include "content/browser/file_system_access/file_system_access_error.h"
 #include "content/browser/file_system_access/file_system_access_lock_manager.h"
 #include "content/browser/file_system_access/file_system_access_manager_impl.h"
@@ -47,6 +48,7 @@ class CONTENT_EXPORT FileSystemAccessHandleBase {
   using BindingContext = FileSystemAccessManagerImpl::BindingContext;
   using SharedHandleState = FileSystemAccessManagerImpl::SharedHandleState;
   using PermissionStatus = blink::mojom::PermissionStatus;
+  using HandleType = FileSystemAccessPermissionContext::HandleType;
 
   FileSystemAccessHandleBase(FileSystemAccessManagerImpl* manager,
                              const BindingContext& context,
@@ -55,7 +57,7 @@ class CONTENT_EXPORT FileSystemAccessHandleBase {
   FileSystemAccessHandleBase(const FileSystemAccessHandleBase&) = delete;
   FileSystemAccessHandleBase& operator=(const FileSystemAccessHandleBase&) =
       delete;
-  ~FileSystemAccessHandleBase();
+  virtual ~FileSystemAccessHandleBase();
 
   const storage::FileSystemURL& url() const { return url_; }
   const SharedHandleState& handle_state() const { return handle_state_; }
@@ -75,6 +77,30 @@ class CONTENT_EXPORT FileSystemAccessHandleBase {
   // `GetWritePermissionStatus()` if appropriate. Returns the permission status
   // for reading and writing.
   PermissionStatus GetReadWritePermissionStatus();
+
+  // Checks whether the handle currently allows read operations. Returns
+  // base::ok() if read access is permitted, or an error status on failure.
+  //
+  // Distinction from `GetReadPermissionStatus()`:
+  // - `GetReadPermissionStatus()` queries only whether the underlying
+  //   permission grant is GRANTED, ASK, or DENIED.
+  // - `CheckReadAccess()` is the authorization check for actual read
+  //   operations (e.g. AsBlob, GetEntries). A GRANTED status from
+  //   `GetReadPermissionStatus()` is necessary but not always sufficient: read
+  //   operations may still be blocked by broader context or security
+  //   constraints even when the underlying grant is GRANTED. Callers
+  //   executing read operations should always call `CheckReadAccess()`.
+  // - Use `DoGetPermissionStatus()` to handle the renderer's
+  //   `queryPermission()` API call.
+  base::expected<void, blink::mojom::FileSystemAccessErrorPtr>
+  CheckReadAccess();
+
+  // Checks whether a file system URL and binding context represent a
+  // non-sandboxed file system path bound to a third-party execution context.
+  // Sandboxed file systems (OPFS) are partitioned by storage key and exempt
+  // from third-party restrictions.
+  static bool IsThirdPartyContext(const storage::FileSystemURL& url,
+                                  const BindingContext& context);
   storage::FileSystemURL GetParentURLForTesting() { return GetParentURL(); }
 
   // Implementation for the GetPermissionStatus method in the
@@ -140,6 +166,14 @@ class CONTENT_EXPORT FileSystemAccessHandleBase {
  protected:
   virtual base::WeakPtr<FileSystemAccessHandleBase> AsWeakPtr() = 0;
 
+  // Returns the handle type (`kFile` or `kDirectory`) represented by `this`.
+  virtual HandleType GetHandleType() const = 0;
+
+  // Checks whether the handle represents a non-sandboxed file system path
+  // bound to a third-party execution context. Sandboxed file systems (OPFS)
+  // are partitioned by storage key and exempt from third-party restrictions.
+  bool IsThirdPartyContext() const;
+
   // Returns the effective write permission status.
   // This currently returns permission status for kReadWrite, but will switch to
   // the one for kWrite only when the FileSystemAccessWriteMode feature is fully
@@ -198,6 +232,15 @@ class CONTENT_EXPORT FileSystemAccessHandleBase {
       std::vector<scoped_refptr<FileSystemAccessLockManager::LockHandle>> locks,
       FileSystemAccessPermissionContext::SensitiveEntryResult
           sensitive_entry_result);
+  // Invoked after confirming that the source entry at `url()` still exists and
+  // matches `GetHandleType()` while holding exclusive move `locks`.
+  void DidConfirmSourceExistsForMove(
+      storage::FileSystemURL destination_url,
+      bool has_overwrite_permission,
+      bool has_transient_user_activation,
+      std::vector<scoped_refptr<FileSystemAccessLockManager::LockHandle>> locks,
+      base::OnceCallback<void(blink::mojom::FileSystemAccessErrorPtr)> callback,
+      base::File::Error result);
   // Only called if the move operation is not allowed to overwrite the target.
   void ConfirmMoveWillNotOverwriteDestination(
       const storage::FileSystemURL& destination_url,

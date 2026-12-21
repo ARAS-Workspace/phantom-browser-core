@@ -192,6 +192,14 @@ def _create_pkgbuild_scripts(paths, dist_config):
             '@BRAND_CODE@': dist_config.distribution.branding_code or '',
             '@BUNDLE_ID@': dist_config.base_bundle_id,
             '@FRAMEWORK_DIR@': dist_config.framework_dir,
+            # The value of `dist_config.codesign_requirements_basic` is used by
+            # appending it to an existing requirements value, so it must have a
+            # structure that allows it to be used in such a way (i.e. being an
+            # empty string in the default case, or starting with 'and anchor
+            # ...' for internal configs). Prepending a 'true' allows for its
+            # usage here.
+            '@UPDATER_REQUIREMENT@': 'true '
+            + dist_config.codesign_requirements_basic,
         }
         for key, value in substitutions.items():
             script = script.replace(key, value)
@@ -766,6 +774,20 @@ async def sign_all(
                     _intermediate_work_dir_name(dist_config.distribution),
                 )
                 _staple_chrome(notary_paths.replace_work(dest_dir), dist_config)
+
+        # The notarized apps are in the work directory, which is deleted at the
+        # end.
+        if disable_packaging and config.notarize.should_notarize():
+            for name in sorted(
+                {
+                    _intermediate_work_dir_name(dist_config.distribution)
+                    for dist_config in dist_configs
+                }
+            ):
+                commands.move_file(
+                    os.path.join(notary_paths.work, name),
+                    os.path.join(notary_paths.output, name),
+                )
 
         # After all apps are optionally notarized, package as required.
         if not disable_packaging:

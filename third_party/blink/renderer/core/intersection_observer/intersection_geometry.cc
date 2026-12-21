@@ -233,7 +233,8 @@ static const unsigned kConstructorFlagsMask =
     IntersectionGeometry::kUseOverflowClipEdge |
     IntersectionGeometry::kRespectFilters |
     IntersectionGeometry::kScrollAndVisibilityOnly |
-    IntersectionGeometry::kShouldExposeOccluderNodeId;
+    IntersectionGeometry::kShouldExposeOccluderNodeId |
+    IntersectionGeometry::kStaleGeometry;
 
 }  // namespace
 
@@ -284,6 +285,9 @@ IntersectionGeometry::IntersectionGeometry(
     std::optional<RootGeometry>& root_geometry,
     CachedRects* cached_rects)
     : flags_(flags & kConstructorFlagsMask) {
+  if (flags_ & kStaleGeometry) {
+    return;
+  }
   // Only one of root_margin or target_margin can be specified.
   DCHECK(root_margin.empty() || target_margin.empty());
 

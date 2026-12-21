@@ -131,6 +131,7 @@ source_set("impl") {
     "//components/performance_manager",
     "//components/permissions",
     "//components/personal_context/core:prefs",
+    "//components/phantom_site_info",
     "//components/policy/resources/webui/mojom:mojo_bindings",
     "//components/pref_registry",
     "//components/privacy_sandbox:privacy_sandbox_prefs",

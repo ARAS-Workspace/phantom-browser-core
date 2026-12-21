@@ -1,0 +1,111 @@
+<?xml version="1.0" ?>
+<!DOCTYPE translationbundle>
+<translationbundle lang="nb">
+<translation id="1128042164797692125">Ikke en gyldig adresse: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Angi den skalerte størrelsen, slik som de grå tallene i feltene.</translation>
+<translation id="1147403852086132870">Oppdaget automatisk på dette nettverket</translation>
+<translation id="1201531400148387818">Nettsteder velger funksjoner ut fra disse navnene. Fyll ut både WebGL- og WebGPU-feltene. Det kortet tegner, og grensene det har, endres ikke.</translation>
+<translation id="1351838669648395705">Fyll ut begge feltene, <ph name="MIN" /> til <ph name="MAX" /></translation>
+<translation id="1369556353305398340">Systemversjon</translation>
+<translation id="147982357559798527">Endret</translation>
+<translation id="1881445033931614352">Tastaturoppsett</translation>
+<translation id="189131262425584763">Det du skriver, endres ikke. Tastene du trykker på i et tekstfelt, avslører fortsatt oppsettet ditt. Hvis oppsettet ikke har latinske bokstaver, velger du det latinske oppsettet du har i tillegg.</translation>
+<translation id="1956369588904245736">Velg verdier som passer sammen: En uvanlig kombinasjon gjør deg lettere å gjenkjenne. Disse innstillingene gjør deg ikke usynlig.</translation>
+<translation id="1967417475080096971">Lengdegrad</translation>
+<translation id="1969644121137753059">Hold WebRTC bak proxy-tjeneren</translation>
+<translation id="2004015559943614720">Antall prosessorer</translation>
+<translation id="2059913712424898428">Tidssone</translation>
+<translation id="2090210966621705420">Nettsteder med http:// ville blitt åpnet uten proxy-tjener. Angi en proxy-tjener for HTTP eller en SOCKS-tjener.</translation>
+<translation id="2143778271340628265">Manuell konfigurasjon av proxy-tjener</translation>
+<translation id="2154981873823786706">Adresse for automatisk konfigurasjon</translation>
+<translation id="2236824477549245212">Ingen proxy-tjener</translation>
+<translation id="2270972234627274778">Eksempel: 15.5.0. Sider som er åpne, får versjonen når du laster dem inn på nytt.</translation>
+<translation id="2295089965799112237">Nettsteder ber deg fortsatt om tillatelse. Uten en verdi her får de ingen posisjon.</translation>
+<translation id="2502089770956429811">Nettleservinduet er større enn denne skjermen. Nettsteder oppdager det ut fra størrelsen på siden.</translation>
+<translation id="2503344741188239552">Opptil 256 bokstaver, sifre og symboler fra det engelske tastaturet</translation>
+<translation id="2620436844016719705">System</translation>
+<translation id="2631006050119455616">Lagret</translation>
+<translation id="2743906541916312238">Du kan velge hva nettsteder ser i stedet for de faktiske verdiene. Hvis et felt er tomt, får de den faktiske verdien.</translation>
+<translation id="2766348223261098352">Nettsteder med https:// ville blitt åpnet uten proxy-tjener. Angi en proxy-tjener for HTTPS eller en SOCKS-tjener.</translation>
+<translation id="2787456405556272978">Feltene er fylt ut med opplysningene fra <ph name="FILE" />. Verdiene trer i kraft når du lagrer.</translation>
+<translation id="2805641238887118362">Bruker proxy-tjenerinnstillingene for datamaskinen</translation>
+<translation id="2864738694809993477">Proxy-tjener for HTTPS</translation>
+<translation id="2898231248519671168">Målt av nettleseren</translation>
+<translation id="2959523800415091754">Bruk proxy-tjenerinnstillingene for datamaskinen</translation>
+<translation id="3441653493275994384">Skjerm</translation>
+<translation id="3464574438355050527">Eksportér verdier</translation>
+<translation id="3547954654003013442">Innstillinger for proxy-tjener</translation>
+<translation id="3589721283676262955">Eksempel: .example.org, intranet, 192.168.1.0/24. Denne datamaskinen (localhost, 127.0.0.1, ::1) nås alltid uten proxy-tjeneren.</translation>
+<translation id="3644896802912593514">Bredde</translation>
+<translation id="3797481770205151265">Grafikkort</translation>
+<translation id="3895118392346302707">WebGL-produsent</translation>
+<translation id="3914280198113113871">Angi en adresse som starter med http:// eller https://</translation>
+<translation id="4022162704588805604">Fyll ut begge feltene. Breddegraden er -90 til 90, og lengdegraden er -180 til 180.</translation>
+<translation id="4059798278462901486">Lagringsgrense i MB</translation>
+<translation id="4255540211798886751">Breddegrad</translation>
+<translation id="4275332782077303656"><ph name="MIN" /> til <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Nettleseren kan ikke bruke denne filen. Den er skadet eller av en annen type.</translation>
+<translation id="5001605210539448813">Dette er bare tallet nettsteder ser. Nettleseren går fortsatt ut fra den faktiske ledige plassen.</translation>
+<translation id="5027378039654474573">Angi minst én proxy-tjener</translation>
+<translation id="5049109297521609200">Nedlastingssider velger fil ut fra dette. Noen nettsteder kan finne frem til den faktiske typen.</translation>
+<translation id="508524745428098567">Angi et vertsnavn eller en IP-adresse</translation>
+<translation id="5154917547274118687">Minne</translation>
+<translation id="524341258444014310">WebGPU-produsent</translation>
+<translation id="5285220537801808980">Ikke bruk proxy-tjener for</translation>
+<translation id="5326002934390856126">Åpne innstillingene for datamaskinen</translation>
+<translation id="5331225357376190731">SOCKS v5 sender passordet til tjeneren uten kryptering.</translation>
+<translation id="547506118026638362">Adresse for automatisk konfigurasjon av proxy-tjener</translation>
+<translation id="5490663281875878631">Klokkeslett på nettsteder følger valget ditt, også i kalendere og e-post.</translation>
+<translation id="5493883466032840609">WebGPU-arkitektur</translation>
+<translation id="5576447161885974762">Angre importen</translation>
+<translation id="5646376287012673985">Posisjon</translation>
+<translation id="5814126672212206791">Tilkoblingstype</translation>
+<translation id="5860033963881614850">Av</translation>
+<translation id="6110112964571667195">Denne filen er for en annen type datamaskin: <ph name="OTHER_COMPUTER" />. Denne datamaskinen er av typen: <ph name="THIS_COMPUTER" /></translation>
+<translation id="6136018714429107506">Små bokstaver, sifre og bindestreker, for eksempel metal-3</translation>
+<translation id="6239131942314889619">Nettsteder ser én enkelt skjerm med denne størrelsen. Størrelsen på siden er fortsatt den faktiske. Det kan hende at noen fullskjermsspill ikke passer til skjermen.</translation>
+<translation id="6263743828275173823">Opptil 64 bokstaver, sifre og symboler, med minst ett siffer og uten anførselstegn</translation>
+<translation id="6358908927127562607">Nettsteder starter omtrent så mange oppgaver samtidig. Et høyt tall bruker mer minne, og et lavt tall gjør tunge sider tregere.</translation>
+<translation id="6370129230652761889">Samme som på denne datamaskinen: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Nettleserens egne advarsler og datofelter i skjemaer endres ikke.</translation>
+<translation id="646727171725540434">Proxy-tjener for HTTP</translation>
+<translation id="6501960642674829622">Nettleserspråk: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">En eksportert fil oppgir hvilken type datamaskin dette er, for eksempel macOS ARM, men aldri posisjonen din.</translation>
+<translation id="6657585470893396449">Passord</translation>
+<translation id="6694018692653151375">Nettlesere på Linux sender en tom versjon. En verdi her gjør at du skiller deg ut.</translation>
+<translation id="6818889148537449468">Format for datoer og tall</translation>
+<translation id="6839797387432217952">Nettsteder kan se to forskjellige grafikkort. Fyll ut de andre feltene også.</translation>
+<translation id="6841085514005402428">Bruk denne proxy-tjeneren også for HTTPS</translation>
+<translation id="6935191100461940308">Hva nettsteder ser om denne datamaskinen</translation>
+<translation id="6965648386495488594">Port</translation>
+<translation id="7030154770714062516">Endrede verdier: <ph name="COUNT" /></translation>
+<translation id="7041964446309059643">Manuell</translation>
+<translation id="7047626743808023828">Oppdag proxy-tjenerinnstillingene for dette nettverket automatisk</translation>
+<translation id="7072770701895570330">SOCKS-tjener</translation>
+<translation id="7234522620025253023">Med SOCKS v4 slås nettstedsnavn opp på denne datamaskinen. Nettverket ditt kan se hvilke nettsteder du åpner.</translation>
+<translation id="7376703799607932188">Når du har lagret, får nettsteder igjen den faktiske verdien for: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Importér verdier</translation>
+<translation id="7488498708441521185">Skjermstørrelsen er fra en skjerm med en annen skalering enn denne. Nettsteder kan merke forskjellen.</translation>
+<translation id="7578402376305887656">Ingenting ble importert. Nettleseren godtar ikke verdien for: <ph name="FIELDS" /></translation>
+<translation id="768917650209391873">WebGL-grafikkort</translation>
+<translation id="7737669405230747768">Skjuler IP-adressen din for nettsteder med lyd- og videosamtaler. Det kan hende at noen samtaler ikke kobles til.</translation>
+<translation id="7759809451544302770">Valgfritt</translation>
+<translation id="7799734129104901582">Høyde på systemlinjene</translation>
+<translation id="7870173389894442830">SOCKS v5 tillater maksimalt 255 tegn i hvert felt</translation>
+<translation id="7925250176595237120">Første foretrukne språk: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Listen over språk som nettsteder ser, finner du på Språk-siden.</translation>
+<translation id="7982283708762922719">Høyde</translation>
+<translation id="7982789257301363584">Nettverk</translation>
+<translation id="815305290464913149">Bruk de faktiske verdiene</translation>
+<translation id="8300645172581394368">Tid og språk</translation>
+<translation id="8406809053728864931">Dette systemet har ingen nøkkelring, så passordet beholdes bare frem til du lukker nettleseren.</translation>
+<translation id="8461914792118322307">Proxy-tjener</translation>
+<translation id="8503813439785031346">Brukernavn</translation>
+<translation id="855561808240326393">Prosessortype</translation>
+<translation id="8563499833961767021">Tidssone, system, grafikkort, skjerm, posisjon med mer</translation>
+<translation id="8674080716101255353">Prosessor og minne</translation>
+<translation id="885701979325669005">Lagring</translation>
+<translation id="8918283623107453655">1 til 65535</translation>
+<translation id="9041845219447113893">Samme som på denne datamaskinen</translation>
+<translation id="9213808641768883755">Nettsteder som du gir tillatelse, får posisjonen du har angitt. Hvis du ikke har angitt noen, får de ingen posisjon.</translation>
+<translation id="934607490420551900">Nettsteder velger kvaliteten på videoer og bilder ut fra dette.</translation></translationbundle>

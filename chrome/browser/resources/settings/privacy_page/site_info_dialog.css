@@ -1,0 +1,120 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=../settings_shared_lit.css.js
+ * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
+ * #import=chrome://resources/cr_elements/md_select_lit.css.js
+ * #include=cr-shared-style-lit settings-shared-lit md-select-lit
+ * #css_wrapper_metadata_end */
+
+.group {
+  border-block-start: var(--cr-separator-line);
+  margin-block-start: 12px;
+  min-height: 48px;
+}
+
+.group-title {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.changed {
+  color: var(--google-blue-600);
+  font-size: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .changed {
+    color: var(--google-blue-300);
+  }
+}
+
+.item {
+  margin-block-end: 20px;
+}
+
+.inputs {
+  display: flex;
+  gap: 16px;
+}
+
+cr-input {
+  --cr-input-error-display: none;
+  /* The real value, which a typed one has to stand out from. */
+  --cr-input-placeholder-color:
+      color-mix(in srgb, var(--cr-secondary-text-color) 70%, transparent);
+  flex: 1;
+  min-width: 0;
+}
+
+.md-select {
+  width: 100%;
+}
+
+.note,
+.error {
+  font-size: 12px;
+  line-height: 18px;
+  margin-block-start: 4px;
+}
+
+.note {
+  color: var(--cr-secondary-text-color);
+}
+
+.warning {
+  color: var(--cr-primary-text-color);
+  font-weight: 500;
+}
+
+.error {
+  color: var(--google-red-600);
+}
+
+@media (prefers-color-scheme: dark) {
+  .error {
+    color: var(--google-red-300);
+  }
+}
+
+cr-collapse > .note {
+  margin-block-end: 12px;
+}
+
+a.note {
+  color: var(--cr-link-color);
+  display: block;
+}
+
+#limit {
+  border-block-start: var(--cr-separator-line);
+  margin-block-start: 12px;
+  padding-block-start: 12px;
+}
+
+#importStatus > div,
+#importError > div {
+  /* The name of a file can be long. */
+  overflow-wrap: anywhere;
+  margin-block-start: 8px;
+}
+
+#undoImport {
+  margin-block-start: 8px;
+}
+
+#fileButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+#reset {
+  margin-inline-end: auto;
+}

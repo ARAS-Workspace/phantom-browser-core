@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/idl_types.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/messaging/message_port.h"
 #include "third_party/blink/renderer/modules/peerconnection/rtc_rtp_script_transform.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
@@ -165,6 +166,11 @@ void RTCRtpScriptTransformer::SetUpAudio(
     scoped_refptr<blink::RTCEncodedAudioStreamTransformer::Broker>
         encoded_audio_transformer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ExecutionContext* context =
+      rtc_encoded_underlying_source_->GetExecutionContext();
+  if (!context || context->IsContextDestroyed()) {
+    return;
+  }
   base::UnguessableToken owner_id = base::UnguessableToken::Create();
   rtc_encoded_underlying_source_->CreateAudioUnderlyingSource(
       std::move(disconnect_callback_source), owner_id);
@@ -180,6 +186,11 @@ void RTCRtpScriptTransformer::SetUpVideo(
     scoped_refptr<blink::RTCEncodedVideoStreamTransformer::Broker>
         encoded_video_transformer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ExecutionContext* context =
+      rtc_encoded_underlying_source_->GetExecutionContext();
+  if (!context || context->IsContextDestroyed()) {
+    return;
+  }
   base::UnguessableToken owner_id = base::UnguessableToken::Create();
   rtc_encoded_underlying_source_->CreateVideoUnderlyingSource(
       std::move(disconnect_callback_source), owner_id);

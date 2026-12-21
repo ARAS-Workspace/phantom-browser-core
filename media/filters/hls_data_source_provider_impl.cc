@@ -12,11 +12,21 @@
 #include "base/types/pass_key.h"
 #include "media/base/cross_origin_data_source.h"
 #include "media/formats/hls/types.h"
+#include "net/base/data_url.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
+#include "url/url_constants.h"
+#include "url/url_util.h"
 
 namespace media {
 
 namespace {
+
+bool HasDisallowedLocalScheme(const GURL& uri, const url::Origin& origin) {
+  const auto& local_schemes = url::GetLocalSchemes();
+  return std::ranges::contains(local_schemes, uri.scheme()) ||
+         (!origin.opaque() &&
+          std::ranges::contains(local_schemes, origin.scheme()));
+}
 
 perfetto::NamedTrack GetTracingTrack(
     const HlsDataSourceProviderImpl* provider) {
@@ -95,6 +105,34 @@ void HlsDataSourceProviderImpl::ReadFromExistingStream(
   if (stream->RequiresInit()) {
     auto [new_uri, cache_mode, range_mode, encoding_mode] =
         stream->GetSegmentInfo();
+    if (new_uri.SchemeIs(url::kDataScheme)) {
+      // If the stream points to a data-schemed URL load it directly.
+      std::string mime_type, charset, data;
+      if (!net::DataURL::Parse(new_uri, &mime_type, &charset, &data) ||
+          data.empty()) {
+        std::move(callback).Run(
+            ReadStatus::Codes::kError);
+        return;
+      }
+      base::span<const uint8_t> bytes = base::as_byte_span(data);
+      if (range_mode == DataSource::RangeMode::kRangeRequest) {
+        stream->set_requires_range_request();
+        const size_t start = stream->read_position();
+        const size_t end = stream->max_read_position().value();
+        if (start >= end || end > bytes.size()) {
+          std::move(callback).Run(
+              ReadStatus::Codes::kError);
+          return;
+        }
+        bytes = bytes.subspan(start, end - start);
+      }
+      stream->LockStreamForWriting(bytes.size()).copy_from(bytes);
+      stream->UnlockStreamPostWrite(bytes.size(), true);
+      stream->SetPostRedirectUri(std::move(new_uri));
+      std::move(callback).Run(std::move(stream));
+      return;
+    }
+
     TRACE_EVENT_BEGIN("media", "HLS::CreateDataSource", GetTracingTrack(this),
                       "uri", new_uri);
     data_source_factory_->Create(
@@ -195,10 +233,26 @@ void HlsDataSourceProviderImpl::DataSourceInitialized(
     if (it->second->DidRedirect()) {
       stream->set_did_redirect();
     }
-    const auto& response_uri = it->second->GetUrlAfterRedirects();
+    const auto& response_uri = it->second->GetUrlDataOrigin();
     if (!response_uri.is_empty()) {
       if (!response_uri.SchemeIs("data")) {
         stream->TrackOrigin(url::Origin::Create(response_uri));
+      }
+      if (HasDisallowedLocalScheme(response_uri,
+                                   url::Origin::Create(response_uri))) {
+        // For a base page loaded via a local scheme (such as file://), the
+        // chrome network stack allows media content loaded directly via src=,
+        // but for security reasons does not allow arbitrary reads from other
+        // local URLs (e.g. via JS using `fetch()`). Because `url::Origin`
+        // collapses local URLs of the same scheme/authority into a single tuple
+        // origin, a locally hosted HLS playlist could otherwise reference
+        // arbitrary sibling local files as segments and leak their contents via
+        // buffered ranges. Block all local schemes in HLS.
+        std::move(callback).Run(
+            {ReadStatus::Codes::kError,
+             "HLS content is not allowed over local schemes"});
+        TRACE_EVENT_END("media", GetTracingTrack(this));
+        return;
       }
       stream->SetPostRedirectUri(response_uri);
     } else {

@@ -10,6 +10,7 @@
 #include "base/feature_list.h"
 #include "base/i18n/message_formatter.h"
 #include "base/i18n/number_formatting.h"
+#include "base/i18n/rtl.h"
 #include "base/json/json_writer.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
@@ -46,6 +47,7 @@
 #include "chrome/browser/ui/webui/policy_indicator_localized_strings_provider.h"
 #include "chrome/browser/ui/webui/settings/reset_settings_handler.h"
 #include "chrome/browser/ui/webui/settings/shared_settings_localized_strings_provider.h"
+#include "chrome/browser/ui/webui/settings/site_info_handler.h"
 #include "chrome/browser/ui/webui/version/version_ui.h"
 #include "chrome/common/channel_info.h"
 #include "chrome/common/chrome_switches.h"
@@ -102,6 +104,7 @@
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/webui/webui_util.h"
 
+#include "chrome/browser/ui/webui/settings/proxy_handler.h"
 #include "chrome/browser/ui/webui/settings/system_handler.h"
 
 #if BUILDFLAG(IS_LINUX)
@@ -870,7 +873,8 @@ void AddSyncControlsStrings(content::WebUIDataSource* html_source) {
 void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
   static constexpr webui::LocalizedString kLocalizedStrings[] = {
       // Top level people strings:
-      {"peoplePageTitle", IDS_SETTINGS_PEOPLE},
+      // IDS_SETTINGS_PEOPLE, with the same text, has no translations.
+      {"peoplePageTitle", IDS_SINGLE_PROFILE_DISPLAY_NAME},
       {"syncSettingsSavedToast", IDS_SETTINGS_SYNC_SETTINGS_SAVED_TOAST_LABEL},
       {"syncAndNonPersonalizedServices",
        IDS_SETTINGS_SYNC_SYNC_AND_NON_PERSONALIZED_SERVICES},
@@ -1128,6 +1132,7 @@ void AddPrivacyStrings(content::WebUIDataSource* html_source,
       {"securityJavascriptGuardrailsManageSiteExceptionsDesc",
        IDS_SETTINGS_SECURITY_JAVASCRIPT_GUARDRAILS_MANAGE_SITE_EXCEPTIONS_DESCRIPTION}};
   html_source->AddLocalizedStrings(kLocalizedStrings);
+  SiteInfoHandler::AddStrings(html_source);
 
   // TODO(crbug.com/349860796): Add a learn-more link for HTTPS-First Mode for
   // the new Settings UI, which can be used by the settings-toggle-button.
@@ -2290,6 +2295,7 @@ void AddSystemStrings(content::WebUIDataSource* html_source) {
   // TODO(dbeam): we should probably rename anything involving "localized
   // strings" to "load time data" as all primitive types are used now.
   SystemHandler::AddLoadTimeData(html_source);
+  ProxyHandler::AddStrings(html_source);
 }
 
 void AddExtensionsStrings(content::WebUIDataSource* html_source) {

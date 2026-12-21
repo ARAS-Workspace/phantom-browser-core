@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "base/memory/raw_ptr.h"
 #include "third_party/blink/public/platform/web_connection_type.h"
 #include "third_party/blink/public/platform/web_effective_connection_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/active_script_wrappable.h"
@@ -20,6 +21,7 @@ namespace blink {
 class NavigatorBase;
 class V8ConnectionType;
 class V8EffectiveConnectionType;
+struct SiteConnection;
 
 class NetworkInformation final
     : public EventTarget,
@@ -86,6 +88,10 @@ class NetworkInformation final
 
   const String Host() const;
 
+  // The connection that the user chose for scripts to read, or null for the
+  // measured one.
+  const SiteConnection* ChosenConnection() const;
+
   void MaybeShowWebHoldbackConsoleMsg();
 
   // Touched only on context thread.
@@ -106,6 +112,10 @@ class NetworkInformation final
   // Downlink throughput estimate. Rounded off to the nearest 25 kbps. Touched
   // only on context thread.
   double downlink_mbps_;
+
+  // The chosen connection of the last event, like the values above. It is also
+  // the one of a destroyed context, as scripts can still hold this object.
+  raw_ptr<const SiteConnection> chosen_connection_ = nullptr;
 
   // Whether the data saving mode is enabled.
   bool save_data_;

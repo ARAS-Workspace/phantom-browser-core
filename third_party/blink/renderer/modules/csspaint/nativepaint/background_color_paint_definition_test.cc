@@ -19,6 +19,7 @@
 #include "third_party/blink/renderer/core/animation/string_keyframe.h"
 #include "third_party/blink/renderer/core/animation/timing.h"
 #include "third_party/blink/renderer/core/css/background_color_paint_image_generator.h"
+#include "third_party/blink/renderer/core/css/css_identifier_value.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/dom/dom_token_list.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -1271,6 +1272,19 @@ TEST_F(BackgroundColorPaintDefinitionTest, EnforceCompositingDecision) {
   EXPECT_EQ(element_animations->CompositedBackgroundColorStatus(),
             ElementAnimations::CompositedPaintStatus::kNotComposited);
   EXPECT_FALSE(fade_animation->HasActiveAnimationsOnCompositor());
+}
+
+TEST_F(BackgroundColorPaintDefinitionTest, NoKeyframeValueWithoutStyle) {
+  SetBodyInnerHTML(R"HTML(
+    <div style="display: none"><div id="target"></div></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  Element* element = GetElementById("target");
+  ASSERT_TRUE(element);
+  ASSERT_FALSE(element->GetComputedStyle());
+  EXPECT_FALSE(StyleResolver::ComputeValue(
+      element, CSSPropertyName(CSSPropertyID::kBackgroundColor),
+      *CSSIdentifierValue::Create(CSSValueID::kRed)));
 }
 
 }  // namespace blink

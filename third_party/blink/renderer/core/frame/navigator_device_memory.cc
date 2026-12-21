@@ -8,11 +8,15 @@
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-shared.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/site_info.h"
 
 namespace blink {
 
-float NavigatorDeviceMemory::deviceMemory() const {
-  return ApproximatedDeviceMemory::GetApproximatedDeviceMemory();
+// static
+float NavigatorDeviceMemory::GetForContext(const ExecutionContext* context) {
+  const unsigned chosen = GetSiteInfoFor(context)->data.device_memory;
+  return chosen ? chosen
+                : ApproximatedDeviceMemory::GetApproximatedDeviceMemory();
 }
 
 }  // namespace blink

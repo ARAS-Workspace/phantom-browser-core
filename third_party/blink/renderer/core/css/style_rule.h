@@ -26,6 +26,7 @@
 
 #include "base/bits.h"
 #include "base/compiler_specific.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/types/pass_key.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/css/container_query.h"
@@ -51,6 +52,7 @@ class CSSStyleSheet;
 class MixinParameterBindings;
 class ExecutionContext;
 class NavigationQuery;
+class ResourceFetcher;
 
 class CORE_EXPORT StyleRuleBase : public GarbageCollected<StyleRuleBase> {
  public:
@@ -195,8 +197,8 @@ class CORE_EXPORT StyleRule : public StyleRuleBase {
     constexpr size_t padding_bytes =
         base::bits::AlignUp(sizeof(StyleRule), alignof(CSSSelector)) -
         sizeof(StyleRule);
-    return AdditionalBytes{(sizeof(CSSSelector) * flattened_size) +
-                           padding_bytes};
+    return AdditionalBytes(base::checked_cast<uint32_t>(
+        (sizeof(CSSSelector) * flattened_size) + padding_bytes));
   }
 
  public:
@@ -288,7 +290,7 @@ class CORE_EXPORT StyleRule : public StyleRuleBase {
   static unsigned AverageSizeInBytes();
 
   // Helper function to avoid parsing lazy properties when not needed.
-  bool PropertiesHaveFailedOrCanceledSubresources() const;
+  bool PropertiesHaveFailedOrCanceledSubresources(ResourceFetcher*) const;
 
   void TraceAfterDispatch(blink::Visitor*) const;
 

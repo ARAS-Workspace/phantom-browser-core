@@ -4,6 +4,7 @@
 
 #include "chrome/browser/extensions/component_loader.h"
 
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -17,6 +18,7 @@
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
@@ -76,6 +78,32 @@ ExtensionId GenerateId(const base::DictValue& manifest,
   CHECK(Extension::ParsePEMKeyBytes(*raw_key, &id_input));
   ExtensionId id = crx_file::id_util::GenerateId(id_input);
   return id;
+}
+
+// The directories of the built-in extensions, under the resources directory.
+constexpr base::FilePath::CharType kNoScriptDirectory[] =
+    FILE_PATH_LITERAL("noscript");
+constexpr base::FilePath::CharType kUblockOriginDirectory[] =
+    FILE_PATH_LITERAL("ublock_origin");
+
+// Returns the manifest of the built-in extension in `directory`. The extensions
+// are separate programs under GPL-3.0, so a manifest is read from the directory
+// of its extension and is not part of the browser binary. A file is read once,
+// with the first profile. When it is missing, the browser runs without the
+// extension.
+const std::string& GetBuiltInExtensionManifest(
+    const base::FilePath::CharType* directory) {
+  static base::NoDestructor<std::map<base::FilePath, std::string>> manifests;
+  auto [it, inserted] = manifests->try_emplace(base::FilePath(directory));
+  if (inserted) {
+    base::FilePath path;
+    CHECK(base::PathService::Get(chrome::DIR_RESOURCES, &path));
+    path = path.Append(directory).Append(FILE_PATH_LITERAL("manifest.json"));
+    if (!base::ReadFileToString(path, &it->second)) {
+      LOG(ERROR) << "No manifest at " << path;
+    }
+  }
+  return it->second;
 }
 
 }  // namespace
@@ -344,6 +372,11 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
   if (should_disable_background_extensions) {
     return;
   }
+
+  Add(GetBuiltInExtensionManifest(kUblockOriginDirectory),
+      base::FilePath(kUblockOriginDirectory));
+  Add(GetBuiltInExtensionManifest(kNoScriptDirectory),
+      base::FilePath(kNoScriptDirectory));
 }
 
 void ComponentLoader::

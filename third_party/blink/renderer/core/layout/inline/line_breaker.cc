@@ -992,6 +992,15 @@ void LineBreaker::NextLine(LineInfo* line_info) {
   if (!results.empty() && results.back().IsRubyColumn()) {
     ruby_break_token_ = results.back().ruby_column->end_ruby_break_token;
   }
+#if DCHECK_IS_ON()
+  if (RuntimeEnabledFeatures::RubyHandleOverflowBreakTokenEnabled() &&
+      !results.empty()) {
+    for (wtf_size_t i = 0; i < results.size() - 1; ++i) {
+      DCHECK(!results[i].IsRubyColumn() ||
+             !results[i].ruby_column->end_ruby_break_token);
+    }
+  }
+#endif
   if (mode_ == LineBreakerMode::kContent) {
     line_info->SetBreakToken(CreateBreakToken(*line_info));
   }
@@ -3615,6 +3624,13 @@ InlineItemResult* LineBreaker::AddRubyColumnResult(
 
   column_result->text_offset.end = annotation_line_list[0].EndTextOffset();
   column_result->should_create_line_box = true;
+  if (RuntimeEnabledFeatures::RubyDeferFloatsEnabled() &&
+      (HasUnpositionedFloats(base_line_info.Results()) ||
+       std::ranges::any_of(annotation_line_list, [](const LineInfo& line) {
+         return HasUnpositionedFloats(line.Results());
+       }))) {
+    column_result->has_unpositioned_floats = true;
+  }
   column_result->can_break_after = CanBreakAfterRubyColumn(
       *column_result, annotation_data_list[0].end_item_index);
 
@@ -3764,13 +3780,29 @@ void LineBreaker::HandleFloat(const InlineItem& item,
     return;
   }
 
+  // Defer floats inside ruby sub-lines to InlineLayoutAlgorithm::CreateLine()
+  // because sub-LineBreakers use a temporary ExclusionSpace and sub-LineInfo
+  // whose parallel-flow break tokens are not propagated to the outer line.
+  if (parent_breaker_ && RuntimeEnabledFeatures::RubyDeferFloatsEnabled()) {
+    DCHECK(!float_break_token);
+    item_result->has_unpositioned_floats = true;
+    return;
+  }
+
   // Make sure we populate the positioned_float inside the |item_result|.
-  if (current_.item_index <= leading_floats_.HandledIndex() &&
+  const bool use_leading_float_item_index =
+      RuntimeEnabledFeatures::RubySkipLeadingFloatsEnabled();
+  if ((use_leading_float_item_index
+           ? index_before_float.item_index < leading_floats_.HandledIndex()
+           : current_.item_index <= leading_floats_.HandledIndex()) &&
       !leading_floats_.Empty()) {
     DCHECK_LT(leading_floats_index_, leading_floats_.Count());
 
     const LeadingFloat& leading_float =
         leading_floats_.At(leading_floats_index_++);
+    if (use_leading_float_item_index) {
+      CHECK_EQ(leading_float.item_index, index_before_float.item_index);
+    }
     item_result->positioned_float = leading_float.positioned_float;
     if (leading_float.parallel_flow_break_token) {
       line_info->PropagateParallelFlowBreakToken(
@@ -3880,9 +3912,13 @@ void LineBreaker::RewindFloats(unsigned new_end,
       // Adjust `leading_floats_index_` if this is a leading float. See
       // `HandleFloat` and `PositionLeadingFloats`.
       if (item_index < leading_floats_.HandledIndex()) {
+        const bool use_leading_float_item_index =
+            RuntimeEnabledFeatures::RubySkipLeadingFloatsEnabled();
         for (unsigned i = 0; i < leading_floats_.Count(); ++i) {
-          if (leading_floats_.At(i).positioned_float.layout_result ==
-              item_result.positioned_float->layout_result) {
+          if (use_leading_float_item_index
+                  ? leading_floats_.At(i).item_index == item_index
+                  : leading_floats_.At(i).positioned_float.layout_result ==
+                        item_result.positioned_float->layout_result) {
             leading_floats_index_ = i;
             // Need to restore `exclusion_space_` even if leading floats don't
             // modify `exclusion_space_`, because there may be following
@@ -3892,8 +3928,18 @@ void LineBreaker::RewindFloats(unsigned new_end,
         }
       }
 
-      *exclusion_space_ = item_result.exclusion_space_before_position_float;
-      UpdateLineOpportunity();
+      // Only restore `exclusion_space_` and recompute the line opportunity when
+      // a subsequent float actually modified it. `ScoreLineBreaker` uses a
+      // synthetic `LineLayoutOpportunity` at offset 0, where re-querying an
+      // unchanged exclusion space would overwrite its width or mismatch
+      // offsets.
+      if (*exclusion_space_ !=
+              item_result.exclusion_space_before_position_float ||
+          !RuntimeEnabledFeatures::
+              ScoreLineBreakerUnconsumedLeadingFloatsEnabled()) {
+        *exclusion_space_ = item_result.exclusion_space_before_position_float;
+        UpdateLineOpportunity();
+      }
       break;
     }
   }
@@ -4205,6 +4251,11 @@ void LineBreaker::HandleOverflow(LineInfo* line_info) {
         const auto& rewound_ruby_column = *item_result->ruby_column;
         const LineInfo& base_line = rewound_ruby_column.base_line;
         Rewind(i, line_info);
+        if (RuntimeEnabledFeatures::RubyHandleOverflowBreakTokenEnabled()) {
+          // `Rewind(i)` discards any items after `i`, so an earlier recorded
+          // `break_before` is now stale.
+          break_before = 0;
+        }
         HandleRuby(line_info, base_line.Width());
         const LineInfo& new_base_line =
             line_info->Results().back().ruby_column->base_line;
@@ -4288,6 +4339,17 @@ void LineBreaker::HandleOverflow(LineInfo* line_info) {
   // If there was a break opportunity, the overflow should stop there.
   if (break_before) {
     RewindOverflow(break_before, line_info);
+    return;
+  }
+
+  // If the loop above broke a ruby column at `i > 0` without shortening it and
+  // found no earlier break opportunity, `current_` points into the middle of
+  // the ruby base. Finish the line here so BreakLine() does not continue from
+  // the middle of the base and drop `end_ruby_break_token` in NextLine().
+  if (RuntimeEnabledFeatures::RubyHandleOverflowBreakTokenEnabled() &&
+      !item_results->empty() && item_results->back().IsRubyColumn() &&
+      item_results->back().ruby_column->end_ruby_break_token) {
+    state_ = LineBreakState::kDone;
     return;
   }
 

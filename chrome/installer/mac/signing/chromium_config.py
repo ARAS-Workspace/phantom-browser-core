@@ -15,3 +15,10 @@ class ChromiumCodeSignConfig(BuildPropsCodeSignConfig):
     @property
     def provisioning_profile_basename(self):
         return None
+
+    @property
+    def run_spctl_assess(self):
+        # Gatekeeper refuses an app with a Developer ID until Apple has
+        # notarized it, which comes after this check.
+        # phantom_tools/release-sign-mac.sh assesses the notarized app.
+        return False

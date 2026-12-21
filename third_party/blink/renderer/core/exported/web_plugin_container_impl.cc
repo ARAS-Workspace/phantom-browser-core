@@ -77,6 +77,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
@@ -944,6 +945,8 @@ void WebPluginContainerImpl::HandleDragEvent(MouseEvent& event) {
       data_transfer->GetDataObject()->ToWebDragData(nullptr);
   DragOperationsMask drag_operation_mask = data_transfer->SourceOperation();
   gfx::PointF drag_screen_location(event.screenX(), event.screenY());
+  drag_screen_location -=
+      SiteScreen::GetWindowOffset(*element_->GetDocument().GetFrame());
   gfx::PointF drag_local_location;
   if (RuntimeEnabledFeatures::AvoidEmbeddedContentViewLocationEnabled()) {
     drag_local_location = element_->GetLayoutObject()->AbsoluteToLocalPoint(

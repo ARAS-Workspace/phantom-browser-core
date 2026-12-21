@@ -129,15 +129,21 @@ void WaylandToplevelWindow::DispatchHostWindowDragMovement(
     const gfx::Point& pointer_location_in_px) {
   DCHECK(xdg_toplevel_);
 
-  if (hittest == HTCAPTION)
+  if (hittest == HTCAPTION) {
     xdg_toplevel_->SurfaceMove(connection());
-  else
+  } else {
     xdg_toplevel_->SurfaceResize(connection(), hittest);
+  }
 
   connection()->Flush();
   // TODO(crbug.com/40917147): Revisit to resolve the correct impl.
-  connection()->event_source()->ReleasePressedPointerButtons(this,
-                                                             EventTimeForNow());
+  // `event_source` is owned by the connection, so it outlives this window even
+  // if dispatching the events below destroys it.
+  auto* event_source = connection()->event_source();
+  event_source->ReleasePressedPointerButtons(this, EventTimeForNow());
+  // The compositor now owns any touch sequence that started the move, and need
+  // not send wl_touch.up or wl_touch.cancel for it, so end it here.
+  event_source->CancelActiveTouches(EventTimeForNow());
 }
 
 void WaylandToplevelWindow::Show(bool inactive) {
@@ -166,13 +172,38 @@ void WaylandToplevelWindow::Hide() {
     return;
   }
 
+  auto weak_this = AsWeakPtr();
+  // Reject bubble activation while hiding so that hiding children doesn't
+  // reactivate a bubble or this toplevel. Cleared right before `xdg_toplevel_`
+  // is reset, which every early return below with `this` alive implies.
+  hiding_ = true;
+  ActivateBubble(nullptr);
+  if (!weak_this || !xdg_toplevel_) {
+    return;
+  }
   if (child_popup()) {
     child_popup()->Hide();
+    if (!weak_this || !xdg_toplevel_) {
+      return;
+    }
     set_child_popup(nullptr);
   }
-  for (auto bubble : child_bubbles()) {
-    bubble->Hide();
+  // Bubbles may have active bubbles of their own, so hiding one may still run
+  // delegate code that adds or removes bubbles.
+  std::vector<base::WeakPtr<WaylandWindow>> bubbles;
+  bubbles.reserve(child_bubbles().size());
+  for (WaylandBubble* bubble : child_bubbles()) {
+    bubbles.push_back(bubble->AsWeakPtr());
   }
+  for (const auto& bubble : bubbles) {
+    if (bubble) {
+      bubble->Hide();
+    }
+    if (!weak_this || !xdg_toplevel_) {
+      return;
+    }
+  }
+  hiding_ = false;
 
   // Note that the xdg_toplevel object should be destroyed before we touch
   // anything else in order to provide the compositor a good reference point
@@ -202,8 +233,9 @@ bool WaylandToplevelWindow::IsVisible() const {
 }
 
 void WaylandToplevelWindow::SetTitle(const std::u16string& title) {
-  if (window_title_ == title)
+  if (window_title_ == title) {
     return;
+  }
 
   window_title_ = title;
 
@@ -412,8 +444,9 @@ std::string WaylandToplevelWindow::GetWindowUniqueId() const {
 }
 
 void WaylandToplevelWindow::SetUseNativeFrame(bool use_native_frame) {
-  if (use_native_frame_ == use_native_frame)
+  if (use_native_frame_ == use_native_frame) {
     return;
+  }
   use_native_frame_ = use_native_frame;
   if (xdg_toplevel_) {
     OnDecorationModeChanged();
@@ -563,7 +596,8 @@ void WaylandToplevelWindow::HandleToplevelConfigureWithOrigin(
   bool prev_suspended = is_suspended_;
   is_suspended_ = window_states.is_suspended;
 
-  UpdatePreviouslyMaximized(window_state);
+  UpdatePreviouslyMaximized(last_configured_window_state_, window_state);
+  last_configured_window_state_ = window_state;
 
   // The tiled state affects the window geometry, so apply it here.
   // TODO(crbug.com/414831391): Remove this and notify in
@@ -656,7 +690,13 @@ void WaylandToplevelWindow::OnSequencePoint(int64_t seq) {
     return;
   }
 
+  // `ProcessSequencePoint()` may call `OnStateUpdate()`, which may destroy
+  // `this`.
+  auto weak_this = AsWeakPtr();
   ProcessSequencePoint(seq);
+  if (!weak_this) {
+    return;
+  }
   MaybeApplyLatestStateRequest(/*force=*/false);
 }
 
@@ -768,7 +808,8 @@ void WaylandToplevelWindow::AckConfigure(uint32_t serial) {
   if (pending_configure_activation_token_.has_value()) {
     if (connection()->xdg_activation()) {
       connection()->xdg_activation()->Activate(
-          root_surface()->surface(), pending_configure_activation_token_.value());
+          root_surface()->surface(),
+          pending_configure_activation_token_.value());
     }
     pending_configure_activation_token_.reset();
   }
@@ -821,10 +862,11 @@ bool WaylandToplevelWindow::SupportsPointerLock() {
 }
 void WaylandToplevelWindow::LockPointer(bool enabled) {
   auto* pointer_constraints = connection()->zwp_pointer_constraints();
-  if (enabled)
+  if (enabled) {
     pointer_constraints->LockPointer(root_surface());
-  else
+  } else {
     pointer_constraints->UnlockPointer();
+  }
 }
 
 void WaylandToplevelWindow::SetAppmenu(const std::string& service_name,
@@ -895,6 +937,12 @@ void WaylandToplevelWindow::TriggerStateChanges(
   CHECK(!base::FeatureList::IsEnabled(features::kAsyncFullscreenWindowState));
 
   if (xdg_toplevel_) {
+    // A client-initiated state is in applied_state() before any request
+    // carries it, so check both for the state being left.
+    const auto is_leaving = [&](PlatformWindowState state) {
+      return applied_state().window_state == state ||
+             GetLatestRequestedState().window_state == state;
+    };
     // Call UnSetMaximized only if current state is normal. Otherwise, if the
     // current state is fullscreen and the previous is maximized, calling
     // UnSetMaximized may result in wrong restored window position that clients
@@ -906,17 +954,14 @@ void WaylandToplevelWindow::TriggerStateChanges(
       xdg_toplevel_->SetFullscreen(
           GetWaylandOutputForDisplayId(fullscreen_display_id));
     } else if (window_state == PlatformWindowState::kMaximized) {
-      if (GetLatestRequestedState().window_state ==
-          PlatformWindowState::kFullScreen) {
+      if (is_leaving(PlatformWindowState::kFullScreen)) {
         xdg_toplevel_->UnSetFullscreen();
       }
       xdg_toplevel_->SetMaximized();
     } else if (window_state == PlatformWindowState::kNormal) {
-      if (GetLatestRequestedState().window_state ==
-          PlatformWindowState::kFullScreen) {
+      if (is_leaving(PlatformWindowState::kFullScreen)) {
         xdg_toplevel_->UnSetFullscreen();
-      } else if (GetLatestRequestedState().window_state ==
-                 PlatformWindowState::kMaximized) {
+      } else if (is_leaving(PlatformWindowState::kMaximized)) {
         xdg_toplevel_->UnSetMaximized();
       }
     }
@@ -936,7 +981,7 @@ void WaylandToplevelWindow::SetWindowState(PlatformWindowState window_state,
                                            int64_t target_display_id) {
   CHECK(!base::FeatureList::IsEnabled(features::kAsyncFullscreenWindowState));
   if (ShouldTriggerStateChange(window_state, target_display_id)) {
-    UpdatePreviouslyMaximized(window_state);
+    UpdatePreviouslyMaximized(applied_state().window_state, window_state);
     TriggerStateChanges(window_state, target_display_id);
   }
 }
@@ -962,8 +1007,8 @@ bool WaylandToplevelWindow::ShouldTriggerStateChange(
 }
 
 void WaylandToplevelWindow::UpdatePreviouslyMaximized(
+    PlatformWindowState previous_state,
     PlatformWindowState new_state) {
-  auto previous_state = applied_state().window_state;
   if (previous_state != new_state) {
     previously_maximized_ = previous_state == PlatformWindowState::kMaximized;
   }
@@ -1031,6 +1076,10 @@ void WaylandToplevelWindow::OnDecorationModeChanged() {
   } else {
     xdg_toplevel_->SetDecoration(XdgToplevel::DecorationMode::kClientSide);
   }
+}
+
+bool WaylandToplevelWindow::CanActivateBubble() const {
+  return !hiding_;
 }
 
 void WaylandToplevelWindow::UpdateWindowMask() {

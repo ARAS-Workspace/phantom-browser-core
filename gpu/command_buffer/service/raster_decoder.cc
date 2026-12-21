@@ -750,6 +750,15 @@ class RasterDecoderImpl final : public RasterDecoder,
                                         GLuint v_stride,
                                         const volatile GLbyte* mailbox);
 
+  // Produces the Skia representation of the shared image named by the
+  // client-provided `mailbox`. If there is no such shared image, sets `error`
+  // with `error_message` for `function_name` and returns nullptr.
+  std::unique_ptr<SkiaImageRepresentation> ProduceSkiaFromClientMailbox(
+      const volatile GLbyte* mailbox,
+      const char* function_name,
+      GLenum error,
+      const char* error_message);
+
   void DoLoseContextCHROMIUM(GLenum current, GLenum other);
   void DoBeginRasterCHROMIUM(GLfloat r,
                              GLfloat g,
@@ -782,10 +791,10 @@ class RasterDecoderImpl final : public RasterDecoder,
   void RestoreStateForAttrib(GLuint attrib, bool restore_array_binding);
   void DeletePaintCachePathsINTERNALHelper(
       GLsizei n,
-      const volatile GLuint* paint_cache_ids);
+      const volatile GLuint64* paint_cache_ids);
   void DeletePaintCacheEffectsINTERNALHelper(
       GLsizei n,
-      const volatile GLuint* paint_cache_ids);
+      const volatile GLuint64* paint_cache_ids);
   void DoClearPaintCacheINTERNAL();
 
 #if defined(NDEBUG)
@@ -1845,6 +1854,23 @@ void RasterDecoderImpl::DoCopySharedImageINTERNAL(
   }
 }
 
+std::unique_ptr<SkiaImageRepresentation>
+RasterDecoderImpl::ProduceSkiaFromClientMailbox(const volatile GLbyte* mailbox,
+                                                const char* function_name,
+                                                GLenum error,
+                                                const char* error_message) {
+  Mailbox client_mailbox = Mailbox::FromVolatile(
+      *reinterpret_cast<const volatile Mailbox*>(mailbox));
+  DLOG_IF(ERROR, !client_mailbox.Verify())
+      << function_name << " was passed an invalid mailbox";
+  auto shared_image = shared_image_representation_factory_.ProduceSkia(
+      client_mailbox, shared_context_state_);
+  if (!shared_image) {
+    LOCAL_SET_GL_ERROR(error, function_name, error_message);
+  }
+  return shared_image;
+}
+
 void RasterDecoderImpl::DoWritePixelsINTERNAL(GLint x_offset,
                                               GLint y_offset,
                                               GLuint src_width,
@@ -1868,15 +1894,10 @@ void RasterDecoderImpl::DoWritePixelsINTERNAL(GLint x_offset,
     return;
   }
 
-  Mailbox dest_mailbox = Mailbox::FromVolatile(
-      *reinterpret_cast<const volatile Mailbox*>(mailbox));
-  DLOG_IF(ERROR, !dest_mailbox.Verify())
-      << "WritePixels was passed an invalid mailbox";
-  auto dest_shared_image = shared_image_representation_factory_.ProduceSkia(
-      dest_mailbox, shared_context_state_);
+  auto dest_shared_image = ProduceSkiaFromClientMailbox(
+      mailbox, "glWritePixels", GL_INVALID_OPERATION,
+      "Attempting to write to unknown mailbox.");
   if (!dest_shared_image) {
-    LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glWritePixels",
-                       "Attempting to write to unknown mailbox.");
     return;
   }
 
@@ -1944,6 +1965,15 @@ void RasterDecoderImpl::DoWritePixelsINTERNAL(GLint x_offset,
     return;
   }
 
+  const bool check_gl_upload_errors = !dest_shared_image->IsCleared() &&
+                                      shared_context_state_->GrContextIsGL() &&
+                                      !WasContextLost();
+  gl::GLApi* const gl_api =
+      check_gl_upload_errors ? gl::g_current_gl_context : nullptr;
+  if (gl_api) {
+    DrainGLErrors(gl_api);
+  }
+
   // Try a direct texture upload without using SkSurface.
   if (gfx::Size(src_width, src_height) == dest_shared_image->size() &&
       x_offset == 0 && y_offset == 0 &&
@@ -1955,10 +1985,24 @@ void RasterDecoderImpl::DoWritePixelsINTERNAL(GLint x_offset,
       DoWritePixelsINTERNALDirectTextureUpload(
           dest_shared_image.get(), src_info, pixel_data, row_bytes)) {
     if (!dest_shared_image->IsCleared()) {
-      dest_shared_image->SetClearedRect(
-          gfx::Rect(src_info.width(), src_info.height()));
+      if (gl_api) {
+        GLenum error = DrainGLErrors(gl_api);
+        if (error != GL_NO_ERROR) {
+          LOCAL_SET_GL_ERROR(
+              error, "glWritePixels",
+              "GL driver reported an error during texture upload");
+          return;
+        }
+      }
+      dest_shared_image->SetCleared();
     }
     return;
+  }
+
+  // If direct upload was skipped or failed, drain any errors from the attempt
+  // before proceeding with the SkSurface fallback.
+  if (gl_api) {
+    DrainGLErrors(gl_api);
   }
 
   std::vector<GrBackendSemaphore> begin_semaphores;
@@ -1979,34 +2023,40 @@ void RasterDecoderImpl::DoWritePixelsINTERNAL(GLint x_offset,
   DCHECK(surface);
 
   if (!begin_semaphores.empty()) {
-    bool result =
-        surface->wait(begin_semaphores.size(), begin_semaphores.data(),
-                      /*deleteSemaphoresAfterWait=*/false);
-    if (!result) {
-      LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glWritePixels",
-                         "Unable to obtain write access to dest shared image.");
-      return;
-    }
+    // Wait will only fail if the context is abandoned, in which case it
+    // doesn't matter that it failed.
+    surface->wait(begin_semaphores.size(), begin_semaphores.data(),
+                  /*deleteSemaphoresAfterWait=*/false);
   }
 
   auto* canvas = surface->getCanvas();
-  bool written =
+  bool success =
       canvas->writePixels(src_info, pixel_data, row_bytes, x_offset, y_offset);
-  if (!written) {
+
+  // Always flush and submit, even on write failure, to avoid leaving open work
+  // on the SkSurface.
+  success &= shared_context_state_->FlushWriteAccess(dest_scoped_access.get());
+  success &= shared_context_state_->SubmitIfNecessary(
+      std::move(end_semaphores),
+      dest_scoped_access->NeedGraphiteContextSubmit());
+  if (!success) {
     LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glWritePixels",
                        "Failed to write pixels to SkCanvas");
     return;
-  }
+  } else if (!dest_shared_image->IsCleared()) {
+    if (gl_api) {
+      GLenum error = DrainGLErrors(gl_api);
+      if (error != GL_NO_ERROR) {
+        LOCAL_SET_GL_ERROR(error, "glWritePixels",
+                           "GL driver reported an error during texture upload");
+        return;
+      }
+    }
 
-  bool success =
-      shared_context_state_->FlushWriteAccess(dest_scoped_access.get());
-  shared_context_state_->SubmitIfNecessary(
-      std::move(end_semaphores),
-      dest_scoped_access->NeedGraphiteContextSubmit());
-
-  if (success && !dest_shared_image->IsCleared()) {
-    dest_shared_image->SetClearedRect(
-        gfx::Rect(x_offset, y_offset, src_width, src_height));
+    if (gfx::Rect(x_offset, y_offset, src_width, src_height)
+            .Contains(gfx::Rect(dest_shared_image->size()))) {
+      dest_shared_image->SetCleared();
+    }
   }
 }
 
@@ -2047,15 +2097,10 @@ void RasterDecoderImpl::DoWritePixelsYUVINTERNAL(
     return;
   }
 
-  Mailbox dest_mailbox = Mailbox::FromVolatile(
-      *reinterpret_cast<const volatile Mailbox*>(mailbox));
-  DLOG_IF(ERROR, !dest_mailbox.Verify())
-      << "WritePixelsYUV was passed an invalid mailbox";
-  auto dest_shared_image = shared_image_representation_factory_.ProduceSkia(
-      dest_mailbox, shared_context_state_);
+  auto dest_shared_image = ProduceSkiaFromClientMailbox(
+      mailbox, "glWritePixelsYUV", GL_INVALID_OPERATION,
+      "Attempting to write to unknown mailbox.");
   if (!dest_shared_image) {
-    LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glWritePixelsYUV",
-                       "Attempting to write to unknown mailbox.");
     return;
   }
 
@@ -2253,7 +2298,7 @@ bool RasterDecoderImpl::DoWritePixelsINTERNALDirectTextureUpload(
 
   bool success =
       shared_context_state_->FlushWriteAccess(dest_scoped_access.get());
-  shared_context_state_->SubmitIfNecessary(
+  success &= shared_context_state_->SubmitIfNecessary(
       std::move(end_semaphores),
       dest_scoped_access->NeedGraphiteContextSubmit());
 
@@ -2286,19 +2331,17 @@ void RasterDecoderImpl::DoReadbackARGBImagePixelsINTERNAL(
     return;
   }
 
-  Mailbox source_mailbox = Mailbox::FromVolatile(
-      *reinterpret_cast<const volatile Mailbox*>(mailbox));
-  DLOG_IF(ERROR, !source_mailbox.Verify())
-      << "ReadbackImagePixels was passed an invalid mailbox";
-  auto source_shared_image = shared_image_representation_factory_.ProduceSkia(
-      source_mailbox, shared_context_state_);
-  if (!source_shared_image) {
+  // Legitimate clients (RasterImplementation) always send
+  // SkImageInfo::minRowBytes(). A pitch of >= kMaxReadbackRowBytes is forwarded
+  // by Skia Ganesh-GL as GL_PACK_ROW_LENGTH for a client-memory glReadPixels,
+  // causing known GLES drivers (ARM Mali, Imagination) to overflow signed
+  // 32-bit bit-stride math or crash. Reject it here so both ANGLE and
+  // non-ANGLE configurations are protected.
+  if (row_bytes >= CopySharedImageHelper::kMaxReadbackRowBytes) {
     LOCAL_SET_GL_ERROR(GL_INVALID_VALUE, "glReadbackImagePixels",
-                       "Unknown mailbox");
+                       "row_bytes is too large");
     return;
   }
-
-  viz::SharedImageFormat source_format = source_shared_image->format();
 
   // If present, the color space is serialized into shared memory after the
   // result and before the pixel data.
@@ -2311,13 +2354,6 @@ void RasterDecoderImpl::DoReadbackARGBImagePixelsINTERNAL(
 
   sk_sp<SkColorSpace> dst_color_space;
   if (color_space_size) {
-    // For multiplanar formats readback is per plane, and destination color
-    // space must be nullptr to avoid unexpected color conversions.
-    if (source_format.is_multi_plane()) {
-      LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glReadbackImagePixels",
-                         "Unexpected color space for multiplanar shared image");
-      return;
-    }
     void* color_space_bytes = GetSharedMemoryAs<void*>(
         shm_id, shm_offset + color_space_offset, color_space_size);
     if (!color_space_bytes) {
@@ -2346,7 +2382,7 @@ void RasterDecoderImpl::DoReadbackARGBImagePixelsINTERNAL(
   }
 
   size_t byte_size = dst_info.computeByteSize(row_bytes);
-  if (byte_size > UINT32_MAX) {
+  if (SkImageInfo::ByteSizeOverflowed(byte_size) || byte_size > UINT32_MAX) {
     LOCAL_SET_GL_ERROR(
         GL_INVALID_VALUE, "glReadbackImagePixels",
         "Cannot request a memory chunk larger than UINT32_MAX bytes");
@@ -2370,6 +2406,25 @@ void RasterDecoderImpl::DoReadbackARGBImagePixelsINTERNAL(
     return;
   }
 
+  // Produce the source only after every argument and shared memory check has
+  // passed. Producing a representation can allocate: a CompoundImageBacking
+  // whose contents only live in shared memory allocates a GPU backing. An
+  // invalid readback must fail without that side effect.
+  auto source_shared_image = ProduceSkiaFromClientMailbox(
+      mailbox, "glReadbackImagePixels", GL_INVALID_VALUE, "Unknown mailbox");
+  if (!source_shared_image) {
+    return;
+  }
+
+  viz::SharedImageFormat source_format = source_shared_image->format();
+  if (color_space_size && source_format.is_multi_plane()) {
+    // For multiplanar formats readback is per plane, and destination color
+    // space must be nullptr to avoid unexpected color conversions.
+    LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glReadbackImagePixels",
+                       "Unexpected color space for multiplanar shared image");
+    return;
+  }
+
   if (!source_format.IsValidPlaneIndex(plane_index)) {
     LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glReadbackImagePixels",
                        "Invalid plane_index");
@@ -2385,6 +2440,23 @@ void RasterDecoderImpl::DoReadbackARGBImagePixelsINTERNAL(
   auto helper_result =
       helper.ReadPixels(src_x, src_y, plane_index, row_bytes, dst_info,
                         pixel_address, std::move(source_shared_image));
+  // A device reset that occurs while the readback executes can complete it
+  // without error while the destination was never written on certain GPUs. If
+  // the robustness extension reports a reset, scrub the destination and refuse
+  // to publish the result instead of delivering unwritten allocation
+  // contents. CheckResetStatus() marks the context lost when it returns
+  // true.
+  if (workarounds().check_graphics_reset_status_after_readback &&
+      !WasContextLost() && CheckResetStatus()) {
+    // SAFETY: `pixel_address` was validated against shared memory for
+    // exactly `byte_size` bytes earlier in this function.
+    std::ranges::fill(UNSAFE_BUFFERS(base::span(
+                          static_cast<uint8_t*>(pixel_address), byte_size)),
+                      0);
+    LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glReadbackImagePixels",
+                       "readback aborted: device reset detected");
+    return;
+  }
   if (!helper_result.has_value()) {
     LOCAL_SET_GL_ERROR(helper_result.error().gl_error,
                        helper_result.error().function_name.c_str(),
@@ -2446,18 +2518,6 @@ void RasterDecoderImpl::DoReadbackYUVImagePixelsINTERNAL(
   if (v_stride < ((dst_width + 1) / 2)) {
     LOCAL_SET_GL_ERROR(GL_INVALID_VALUE, "glReadbackImagePixels",
                        "|v_stride| must be >= the width of the u plane.");
-    return;
-  }
-
-  Mailbox source_mailbox = Mailbox::FromVolatile(
-      *reinterpret_cast<const volatile Mailbox*>(mailbox));
-  DLOG_IF(ERROR, !source_mailbox.Verify())
-      << "ReadbackImagePixels was passed an invalid mailbox";
-  auto source_shared_image = shared_image_representation_factory_.ProduceSkia(
-      source_mailbox, shared_context_state_);
-  if (!source_shared_image) {
-    LOCAL_SET_GL_ERROR(GL_INVALID_VALUE, "glReadbackImagePixels",
-                       "Unknown mailbox");
     return;
   }
 
@@ -2534,6 +2594,16 @@ void RasterDecoderImpl::DoReadbackYUVImagePixelsINTERNAL(
   if (!v_out) {
     LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glReadbackYUVImagePixels",
                        "Failed to get memory for v plane output");
+    return;
+  }
+
+  // Produce the source only after every argument and shared memory check has
+  // passed. Producing a representation can allocate: a CompoundImageBacking
+  // whose contents only live in shared memory allocates a GPU backing. An
+  // invalid readback must fail without that side effect.
+  auto source_shared_image = ProduceSkiaFromClientMailbox(
+      mailbox, "glReadbackImagePixels", GL_INVALID_VALUE, "Unknown mailbox");
+  if (!source_shared_image) {
     return;
   }
 
@@ -2652,14 +2722,36 @@ void RasterDecoderImpl::DoReadbackYUVImagePixelsINTERNAL(
     return;
   }
 
+  // Refuse to deliver readback results after a device reset — a reset can fire
+  // the async-read completion over never-written buffers. The plane
+  // destinations have not been written yet on this path, so there is nothing to
+  // scrub; the shm result stays 0. CheckResetStatus() marks the context lost
+  // when it returns true.
+  if (workarounds().check_graphics_reset_status_after_readback &&
+      !WasContextLost() && CheckResetStatus()) {
+    LOCAL_SET_GL_ERROR(GL_INVALID_OPERATION, "glReadbackYUVImagePixels",
+                       "readback aborted: device reset detected");
+    return;
+  }
+
+  // For a single-row plane readback, inter-row stride is unused; normalize to
+  // tight width so large strides cannot overflow signed stride parameters in
+  // downstream libyuv helpers.
+  const GLuint uv_width = (dst_width + 1) / 2;
+  const GLuint uv_height = (dst_height + 1) / 2;
+  const GLuint effective_y_stride = dst_height <= 1 ? dst_width : y_stride;
+  const GLuint effective_u_stride = uv_height <= 1 ? uv_width : u_stride;
+  const GLuint effective_v_stride = uv_height <= 1 ? uv_width : v_stride;
+
   auto& async_result = yuv_result.async_result;
   libyuv::I420Copy(static_cast<const uint8_t*>(async_result->data(0)),
                    async_result->rowBytes(0),
                    static_cast<const uint8_t*>(async_result->data(1)),
                    async_result->rowBytes(1),
                    static_cast<const uint8_t*>(async_result->data(2)),
-                   async_result->rowBytes(2), y_out, y_stride, u_out, u_stride,
-                   v_out, v_stride, dst_width, dst_height);
+                   async_result->rowBytes(2), y_out, effective_y_stride, u_out,
+                   effective_u_stride, v_out, effective_v_stride, dst_width,
+                   dst_height);
 
   *result = 1;
 }
@@ -2689,7 +2781,7 @@ class TransferCacheDeserializeHelperImpl final
   ~TransferCacheDeserializeHelperImpl() override = default;
 
   void CreateLocalEntry(
-      uint32_t id,
+      uint64_t id,
       std::unique_ptr<cc::ServiceTransferCacheEntry> entry) override {
     auto type = entry->Type();
     transfer_cache_->CreateLocalEntry(
@@ -2700,7 +2792,7 @@ class TransferCacheDeserializeHelperImpl final
  private:
   cc::ServiceTransferCacheEntry* GetEntryInternal(
       cc::TransferCacheEntryType entry_type,
-      uint32_t entry_id) override {
+      uint64_t entry_id) override {
     return transfer_cache_->GetEntry(ServiceTransferCache::EntryKey(
         raster_decoder_id_, entry_type, entry_id));
   }
@@ -2713,13 +2805,13 @@ class TransferCacheDeserializeHelperImpl final
 
 void RasterDecoderImpl::DeletePaintCachePathsINTERNALHelper(
     GLsizei n,
-    const volatile GLuint* paint_cache_ids) {
+    const volatile GLuint64* paint_cache_ids) {
   paint_cache_->Purge(cc::PaintCacheDataType::kPath, n, paint_cache_ids);
 }
 
 void RasterDecoderImpl::DeletePaintCacheEffectsINTERNALHelper(
     GLsizei n,
-    const volatile GLuint* paint_cache_ids) {
+    const volatile GLuint64* paint_cache_ids) {
   paint_cache_->Purge(cc::PaintCacheDataType::kSkRuntimeEffect, n,
                       paint_cache_ids);
 }
@@ -2886,7 +2978,7 @@ void RasterDecoderImpl::DoBeginRasterCHROMIUM(GLfloat r,
 
   paint_op_shared_image_provider_ = std::make_unique<SharedImageProviderImpl>(
       &shared_image_representation_factory_, shared_context_state_, sk_surface_,
-      &end_semaphores_, error_state_.get(), mailbox);
+      &end_semaphores_, error_state_.get(), shared_image_->mailbox());
 
   // All or nothing clearing, as no way to validate the client's input on what
   // is the "used" part of the texture.  A separate |needs_clear| flag is needed
@@ -2898,13 +2990,10 @@ void RasterDecoderImpl::DoBeginRasterCHROMIUM(GLfloat r,
   // incorrect.
   if (needs_clear) {
     raster_canvas_->drawColor(sk_color_4f, SkBlendMode::kSrc);
-    if (graphite_shared_context()) {
-      should_clear_shared_image_ = true;
-    } else {
-      shared_image_->SetCleared();
-    }
+    // Remember that we can mark the shared image as cleared if the deferred
+    // GPU work is flushed successfully.
+    should_clear_shared_image_ = true;
   }
-  DCHECK(graphite_shared_context() || shared_image_->IsCleared());
 }
 
 scoped_refptr<Buffer> RasterDecoderImpl::GetShmBuffer(uint32_t shm_id) {
@@ -2932,16 +3021,16 @@ void RasterDecoderImpl::DoRasterCHROMIUM(GLuint raster_shm_id,
   }
   DCHECK(transfer_cache());
 
-  auto paint_buffer_opt =
-      GetSharedMemoryAsSpan(raster_shm_id, raster_shm_offset, raster_shm_size);
+  auto paint_buffer_opt = GetSharedMemoryAsSpan<volatile uint8_t>(
+      raster_shm_id, raster_shm_offset, raster_shm_size);
   if (paint_buffer_opt.value_or({}).empty()) {
     LOCAL_SET_GL_ERROR(GL_INVALID_VALUE, "glRasterCHROMIUM",
                        "Can not read paint buffer.");
     return;
   }
-  base::span<uint8_t> paint_buffer = *paint_buffer_opt;
+  base::span<volatile uint8_t> paint_buffer = *paint_buffer_opt;
 
-  if (!base::IsAligned(paint_buffer.data(), 16u)) {
+  if (!base::IsAligned(reinterpret_cast<uintptr_t>(paint_buffer.data()), 16u)) {
     LOCAL_SET_GL_ERROR(GL_INVALID_VALUE, "glRasterCHROMIUM",
                        "Buffer is not aligned with 16 bytes.");
     return;
@@ -3056,8 +3145,8 @@ void RasterDecoderImpl::DoEndRasterCHROMIUM() {
       bool need_graphite_submit =
           paint_op_shared_image_provider_->NeedGraphiteContextSubmit() ||
           scoped_shared_image_write_->NeedGraphiteContextSubmit();
-      shared_context_state_->SubmitIfNecessary(std::move(end_semaphores_),
-                                               need_graphite_submit);
+      success &= shared_context_state_->SubmitIfNecessary(
+          std::move(end_semaphores_), need_graphite_submit);
       if (success && should_clear_shared_image_) {
         shared_image_->SetCleared();
       }
@@ -3168,15 +3257,10 @@ void RasterDecoderImpl::DoCreateTransferCacheEntryINTERNAL(
   ServiceDiscardableHandle handle(std::move(handle_buffer), handle_shm_offset,
                                   handle_shm_id);
 
-  // If the entry is going to use skia during deserialization, make sure we
-  // mark the context state dirty.
-  bool use_gpu = cc::ServiceTransferCacheEntry::UsesGpuContext(entry_type);
   if (!transfer_cache()->CreateLockedEntry(
           ServiceTransferCache::EntryKey(raster_decoder_id_, entry_type,
                                          entry_id),
-          handle, use_gpu ? gr_context() : nullptr,
-          use_gpu ? graphite_recorder() : nullptr,
-          UNSAFE_TODO(base::span(data_memory, data_size)))) {
+          handle, UNSAFE_TODO(base::span(data_memory, data_size)))) {
     LOCAL_SET_GL_ERROR(GL_INVALID_VALUE, "glCreateTransferCacheEntryINTERNAL",
                        "Failure to deserialize transfer cache entry.");
     return;
@@ -3185,7 +3269,7 @@ void RasterDecoderImpl::DoCreateTransferCacheEntryINTERNAL(
   // The only entry using the GrContext are image transfer cache entries for
   // image uploads. Since this tends to a slow operation, yield to allow the
   // decoder to be pre-empted.
-  if (use_gpu) {
+  if (cc::ServiceTransferCacheEntry::UsesGpuContext(entry_type)) {
     ExitCommandProcessingEarly();
   }
 }

@@ -11,6 +11,7 @@ import './clear_browsing_data_dialog/clear_browsing_data_dialog.js';
 import './clear_browsing_data_dialog/clear_browsing_data_time_picker.js';
 import './privacy_page/cookies_page.js';
 import './privacy_page/security/security_page_v2.js';
+import './privacy_page/site_info_dialog.js';
 import './search_page/search_engines_page.js';
 import './simple_confirmation_dialog.js';
 import './site_settings/all_sites.js';
@@ -152,6 +153,9 @@ export {SecureDnsInputElement} from './privacy_page/security/secure_dns_input.js
 export {SecureDnsV2ResolverType, SettingsSecureDnsV2Element} from './privacy_page/security/secure_dns_v2.js';
 export {SecurityPageFeatureRowElement} from './privacy_page/security/security_page_feature_row.js';
 export {HttpsFirstModeSetting, SettingsSecurityPageV2Element} from './privacy_page/security/security_page_v2.js';
+export {SiteInfoBrowserProxyImpl} from './privacy_page/site_info_browser_proxy.js';
+export type {SiteInfo, SiteInfoBrowserProxy, SiteInfoField, SiteInfoList, SiteInfoOption} from './privacy_page/site_info_browser_proxy.js';
+export {SettingsSiteInfoDialogElement} from './privacy_page/site_info_dialog.js';
 export {SettingsResetPageElement} from './reset_page/reset_page.js';
 export {SettingsResetProfileDialogElement} from './reset_page/reset_profile_dialog.js';
 export {SettingsOmniboxExtensionEntryElement} from './search_page/omnibox_extension_entry.js';
@@ -204,8 +208,10 @@ export {WebsiteUsageBrowserProxyImpl} from './site_settings/website_usage_browse
 export type {WebsiteUsageBrowserProxy} from './site_settings/website_usage_browser_proxy.js';
 export {ZoomLevelsElement} from './site_settings/zoom_levels.js';
 // <if expr="not is_chromeos">
+export {SettingsProxyDialogElement} from './system_page/proxy_dialog.js';
+export {SettingsProxyServerInputElement} from './system_page/proxy_server_input.js';
 export {SettingsSystemPageElement} from './system_page/system_page.js';
 export {SystemPageBrowserProxyImpl} from './system_page/system_page_browser_proxy.js';
-export type {SystemPageBrowserProxy} from './system_page/system_page_browser_proxy.js';
+export type {ProxyMode, ProxyServer, ProxySettings, ProxySettingsError, SystemPageBrowserProxy} from './system_page/system_page_browser_proxy.js';
 
 // </if>

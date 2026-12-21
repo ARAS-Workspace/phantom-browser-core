@@ -259,10 +259,25 @@ void Event::preventDefault() {
 }
 
 EventTarget* Event::target() const {
-  DCHECK(!target_ || !target_->ToNode() ||
-         !target_->ToNode()->IsPseudoElement())
-      << "Event target should not be a pseudo-element, but got "
-      << target_->ToNode()->DebugName();
+  // Pseudo-elements must never be exposed to script, but `target_` can be one
+  // while script can observe this event. For example, while default event
+  // handlers run, `target_` is a pseudo-element with activation behavior (see
+  // EventDispatcher::DispatchEventPostProcess()), and script run from there
+  // (e.g. a DOMActivate listener) can read the target of an event it kept.
+  // Also, the targets of coalesced and predicted pointer events are set to the
+  // raw dispatch node. Expose the originating element instead, or null if the
+  // pseudo-element is no longer connected (e.g. it has been disposed).
+  Node* node = target_ ? target_->ToNode() : nullptr;
+  if (auto* pseudo_element = DynamicTo<PseudoElement>(node)) {
+    if (!pseudo_element->isConnected()) {
+      return nullptr;
+    }
+    Element* originating_element =
+        &pseudo_element->UltimateOriginatingElement();
+    DCHECK(!originating_element->IsPseudoElement());
+    return originating_element;
+  }
+  DCHECK(!node || !node->IsPseudoElement());
   return target_.Get();
 }
 
@@ -288,6 +303,19 @@ Element* Event::Retarget(Element* element) const {
   }
   // retarget against the topmost TreeScope if there isn't a current target.
   return &element->GetDocument().Retarget(*element);
+}
+
+Node* Event::Retarget(Node* node) const {
+  if (!node) {
+    return nullptr;
+  }
+  if (EventTarget* current_target = currentTarget()) {
+    if (auto* current_target_node = current_target->ToNode()) {
+      return &current_target_node->GetTreeScope().Retarget(*node);
+    }
+  }
+  // retarget against the topmost TreeScope if there isn't a current target.
+  return &node->GetDocument().Retarget(*node);
 }
 
 void Event::SetUnderlyingEvent(const Event* ue) {

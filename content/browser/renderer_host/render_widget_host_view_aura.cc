@@ -448,6 +448,13 @@ RenderFrameHostImpl* RenderWidgetHostViewAura::GetFocusedFrame() const {
 }
 
 void RenderWidgetHostViewAura::HandleBoundsInRootChanged() {
+  const gfx::Rect bounds_in_root = window_->GetBoundsInRootWindow();
+  // `bounds_in_root` can be empty when the window has empty bounds, or when it
+  // has been removed from the window tree (or is in a transient state during
+  // reparenting across root windows before its layer is attached).
+  if (bounds_in_root.IsEmpty()) {
+    return;
+  }
   if (!in_shutdown_) {
     // Send screen rects through the delegate if there is one. Not every
     // RenderWidgetHost has a delegate (for example, drop-down widgets).
@@ -499,7 +506,7 @@ void RenderWidgetHostViewAura::Focus() {
 }
 
 bool RenderWidgetHostViewAura::HasFocus() {
-  return window_->HasFocus();
+  return has_focus_for_testing_.value_or(window_->HasFocus());
 }
 
 bool RenderWidgetHostViewAura::IsSurfaceAvailableForCopy() {
@@ -508,7 +515,8 @@ bool RenderWidgetHostViewAura::IsSurfaceAvailableForCopy() {
 }
 
 bool RenderWidgetHostViewAura::IsShowing() {
-  return window_->IsVisible();
+  // window_ may be null for popup widgets during initialization.
+  return window_ && window_->IsVisible();
 }
 
 void RenderWidgetHostViewAura::ShowImpl(PageVisibilityState page_visibility) {
@@ -894,6 +902,28 @@ void RenderWidgetHostViewAura::UpdateTooltip(
 void RenderWidgetHostViewAura::UpdateTooltipFromKeyboard(
     const std::u16string& tooltip_text,
     const gfx::Rect& bounds) {
+  if (!window_) {
+    return;
+  }
+
+  if (tooltip_text.empty()) {
+    ClearKeyboardTriggeredTooltip();
+    return;
+  }
+
+  gfx::Rect visible_bounds = bounds;
+  gfx::Size view_size = GetVisibleViewportSize();
+  if (view_size.IsEmpty()) {
+    view_size = window_->bounds().size();
+  }
+  if (!view_size.IsEmpty()) {
+    visible_bounds.Intersect(gfx::Rect(view_size));
+  }
+  if (visible_bounds.IsEmpty()) {
+    ClearKeyboardTriggeredTooltip();
+    return;
+  }
+
   SetTooltipText(tooltip_text);
 
   wm::TooltipClient* tooltip_client =
@@ -901,7 +931,7 @@ void RenderWidgetHostViewAura::UpdateTooltipFromKeyboard(
   if (tooltip_client) {
     // Content tooltips should be visible indefinitely.
     tooltip_client->SetHideTooltipTimeout(window_, {});
-    tooltip_client->UpdateTooltipFromKeyboard(bounds, window_);
+    tooltip_client->UpdateTooltipFromKeyboard(visible_bounds, window_);
   }
 }
 
@@ -911,11 +941,14 @@ void RenderWidgetHostViewAura::ClearKeyboardTriggeredTooltip() {
 
   wm::TooltipClient* tooltip_client =
       wm::GetTooltipClient(window_->GetRootWindow());
-  if (!tooltip_client || !tooltip_client->IsTooltipSetFromKeyboard(window_))
+  if (tooltip_client && !tooltip_client->IsTooltipSetFromKeyboard(window_)) {
     return;
+  }
 
   SetTooltipText(std::u16string());
-  tooltip_client->UpdateTooltipFromKeyboard(gfx::Rect(), window_);
+  if (tooltip_client) {
+    tooltip_client->UpdateTooltipFromKeyboard(gfx::Rect(), window_);
+  }
 }
 
 void RenderWidgetHostViewAura::CopyFromSurface(
@@ -2547,15 +2580,33 @@ void RenderWidgetHostViewAura::OnUpdateTextInputStateCalled(
     bool did_update_state) {
   CHECK_EQ(text_input_manager_, text_input_manager);
 
-  if (!GetInputMethod())
+  if (!GetInputMethod()) {
     return;
+  }
 
   auto weak_this = weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<RenderWidgetHostViewBase> weak_updated_view =
+      updated_view ? updated_view->GetWeakPtr() : nullptr;
 
-  if (did_update_state) {
+  auto check_alive = [&]() -> bool {
+    if (!weak_this || !weak_updated_view || !text_input_manager_ ||
+        !text_input_manager_->IsRegistered(updated_view)) {
+      // `this` or `updated_view` may have been deleted inside the IME callout.
+      return false;
+    }
+    return true;
+  };
+
+  const bool is_active_view =
+      text_input_manager->GetActiveWidget() &&
+      text_input_manager->GetActiveWidget()->GetView() == updated_view;
+
+  const ui::TextInputType current_type = GetTextInputType();
+  if (did_update_state &&
+      (is_active_view || current_type != last_text_input_type_)) {
+    last_text_input_type_ = current_type;
     GetInputMethod()->OnTextInputTypeChanged(this);
-    if (!weak_this) {
-      // `this` may have been deleted inside the IME callout.
+    if (!check_alive()) {
       return;
     }
   }
@@ -2564,30 +2615,38 @@ void RenderWidgetHostViewAura::OnUpdateTextInputStateCalled(
       text_input_manager_->GetTextInputState();
 
   // Show the virtual keyboard if needed.
-  if (state && state->type != ui::TEXT_INPUT_TYPE_NONE &&
+  if (is_active_view && state && state->type != ui::TEXT_INPUT_TYPE_NONE &&
       state->mode != ui::TEXT_INPUT_MODE_NONE) {
     if (state->show_ime_if_needed &&
         GetInputMethod()->GetTextInputClient() == this) {
       GetInputMethod()->SetVirtualKeyboardVisibilityIfEnabled(true);
+      if (!check_alive()) {
+        return;
+      }
+      // The IME callout may have re-entrantly updated or unregistered the
+      // active view's state, freeing the object `state` points to.
+      state = text_input_manager_->GetTextInputState();
     }
 // TODO(crbug.com/40110609): Remove this once TSF fix for input pane policy
 // is serviced
   }
 
   // Ensure that selection bounds changes are sent to the IME.
-  if (state && state->type != ui::TEXT_INPUT_TYPE_NONE) {
+  if (is_active_view && state && state->type != ui::TEXT_INPUT_TYPE_NONE) {
     text_input_manager->NotifySelectionBoundsChanged(updated_view);
-    if (!weak_this) {
-      // `this` may have been deleted inside the IME callout.
+    if (!check_alive()) {
       return;
     }
+    // The IME callout may have re-entrantly updated or unregistered the
+    // active view's state, freeing the object `state` points to.
+    state = text_input_manager_->GetTextInputState();
   }
 
   if (auto* render_widget_host = updated_view->host()) {
     // Monitor the composition information if there is a focused editable node.
     render_widget_host->RequestCompositionUpdates(
         false /* immediate_request */,
-        state &&
+        is_active_view && state &&
             (state->type != ui::TEXT_INPUT_TYPE_NONE) /* monitor_updates */);
   }
 }

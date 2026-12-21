@@ -19,6 +19,11 @@ class LocaleController {
 
   String SetLocaleOverride(const String& locale, bool is_claiming_override);
 
+  // Sets the locale that the user chose for sites. It takes the place of the
+  // locale of the embedder, below an override. An empty locale brings the one
+  // of the embedder back.
+  void SetSiteLocale(const String& locale);
+
  private:
   LocaleController();
   ~LocaleController() = default;
@@ -27,7 +32,11 @@ class LocaleController {
 
   base::Lock lock_;
 
-  String embedder_locale_;
+  // The locale without an override.
+  const String& BaseLocale() const EXCLUSIVE_LOCKS_REQUIRED(lock_);
+
+  const String embedder_locale_;
+  String site_locale_ GUARDED_BY(lock_);
   String locale_override_ GUARDED_BY(lock_);
 };
 

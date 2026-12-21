@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import asyncio
+import subprocess
 import unittest
 from unittest import mock
 
@@ -146,6 +148,54 @@ architecture arm64
             ),
         )
         run_command_output.assert_called_once()
+
+
+@mock.patch('signing.commands.run_command')
+@mock.patch('signing.commands.run_command_all_output_async')
+class TestValidateApp(unittest.TestCase):
+    def validate(self, config_class, run_all_output, refused):
+        async def run(args):
+            refuse = args[0] == refused
+            return (str(args), 3 if refuse else 0, b'', b'rejected')
+
+        run_all_output.side_effect = run
+        asyncio.run(
+            signing.validate_app(
+                model.Paths('/$I', '/$O', '/$W'),
+                config_class(),
+                model.CodeSignedProduct('Test.app', 'test.signing.app'),
+            )
+        )
+        return [call.args[0][0] for call in run_all_output.call_args_list]
+
+    def test_valid(self, run_all_output, run_command):
+        self.assertEqual(
+            ['codesign', 'spctl'],
+            self.validate(test_config.TestConfig, run_all_output, None),
+        )
+
+    def test_refused(self, run_all_output, run_command):
+        for refused in ('codesign', 'spctl'):
+            with self.assertRaises(subprocess.CalledProcessError) as context:
+                self.validate(test_config.TestConfig, run_all_output, refused)
+            self.assertEqual(3, context.exception.returncode)
+            self.assertEqual(b'rejected', context.exception.stderr)
+
+    def test_before_notarization(self, run_all_output, run_command):
+        # The app of Phantom Browser is not notarized yet. The build writes
+        # build_props_config.py.
+        build_props_config = mock.Mock(BuildPropsCodeSignConfig=object)
+        with mock.patch.dict(
+            'sys.modules', {'signing.build_props_config': build_props_config}
+        ):
+            from signing.chromium_config import ChromiumCodeSignConfig
+
+        class Config(test_config.TestConfig):
+            run_spctl_assess = ChromiumCodeSignConfig.run_spctl_assess
+
+        self.assertEqual(
+            ['codesign'], self.validate(Config, run_all_output, 'spctl')
+        )
 
 
 @mock.patch('signing.commands.run_command')

@@ -1270,6 +1270,7 @@ source_set("unit_tests") {
     "api/chrome_extensions_api_client_unittest.cc",
     "api/cookies/cookies_helpers_unittest.cc",
     "api/cookies/cookies_unittest.cc",
+    "api/declarative/declarative_api_unittest.cc",
     "api/declarative/rules_registry_service_unittest.cc",
     "api/declarative/rules_registry_with_cache_unittest.cc",
     "api/declarative_content/chrome_content_rules_registry_unittest.cc",
@@ -1290,6 +1291,7 @@ source_set("unit_tests") {
     "api/developer_private/developer_private_api_unittest.cc",
     "api/developer_private/extension_info_generator_unittest.cc",
     "api/extension_action/extension_action_api_unittest.cc",
+    "api/font_settings/font_settings_api_unittest.cc",
     "api/identity/extension_token_key_unittest.cc",
     "api/identity/identity_api_unittest.cc",
     "api/identity/identity_mint_queue_unittest.cc",
@@ -1585,6 +1587,7 @@ source_set("browser_tests") {
     "api/user_scripts/user_scripts_apitest.h",
     "api/web_navigation/web_navigation_apitest.cc",
     "api/web_request/web_request_apitest.cc",
+    "api/web_request/web_request_proxying_url_loader_factory_browsertest.cc",
     "back_forward_cache_browsertest.cc",
     "background_color_provider_browsertest.cc",
     "background_header_browsertest.cc",
@@ -1645,6 +1648,7 @@ source_set("browser_tests") {
     "manifest_v3_browsertest.cc",
     "mutation_observers_apitest.cc",
     "navigation_extension_enabler_browsertest.cc",
+    "noscript_browsertest.cc",
     "offscreen_document_browsertest.cc",
     "options_page_apitest.cc",
     "pack_extension_browsertest.cc",
@@ -1668,6 +1672,7 @@ source_set("browser_tests") {
     "system_cpu_apitest.cc",
     "system_memory_apitest.cc",
     "test_resources_browsertest.cc",
+    "ublock_origin_browsertest.cc",
     "unpacked_installer_browsertest.cc",
     "user_host_restrictions_browsertest.cc",
     "user_script_csp_browsertest.cc",
@@ -2116,6 +2121,10 @@ source_set("interactive_ui_tests") {
 
     if (use_ozone) {
       deps += [ "//ui/ozone" ]
+    }
+
+    if (toolkit_views) {
+      deps += [ "//chrome/browser/ui/views/extensions:extensions_views_utils" ]
     }
   }
 }

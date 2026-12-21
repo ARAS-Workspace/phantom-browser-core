@@ -5,10 +5,15 @@
 #include "net/socket/socks_connect_job.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
+#include <variant>
 
 #include "base/functional/bind.h"
+#include "net/base/auth.h"
+#include "net/base/host_port_pair.h"
 #include "net/base/net_errors.h"
+#include "net/http/http_auth_cache.h"
 #include "net/log/net_log_source_type.h"
 #include "net/log/net_log_with_source.h"
 #include "net/socket/client_socket_factory.h"
@@ -176,9 +181,17 @@ int SOCKSConnectJob::DoSOCKSConnect() {
 
   // Add a SOCKS connection on top of the tcp socket.
   if (socks_params_->is_socks_v5()) {
+    std::optional<AuthCredentials> credentials;
+    const HostPortPair* proxy_server = std::get_if<HostPortPair>(
+        &socks_params_->transport_params()->destination());
+    if (proxy_server && common_connect_job_params()->http_auth_cache) {
+      credentials =
+          common_connect_job_params()
+              ->http_auth_cache->GetSocks5ProxyCredentials(*proxy_server);
+    }
     socket_ = std::make_unique<SOCKS5ClientSocket>(
         transport_connect_job_->PassSocket(), socks_params_->destination(),
-        socks_params_->traffic_annotation());
+        std::move(credentials), socks_params_->traffic_annotation());
   } else {
     auto socks_socket = std::make_unique<SOCKSClientSocket>(
         transport_connect_job_->PassSocket(), socks_params_->destination(),

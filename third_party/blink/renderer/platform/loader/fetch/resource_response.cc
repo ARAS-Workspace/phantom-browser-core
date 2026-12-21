@@ -167,7 +167,10 @@ bool ResourceResponse::HasMatchingServiceWorkerUrl() const {
 }
 
 bool ResourceResponse::IsServiceWorkerPassThrough() const {
-  return cache_storage_cache_name_.empty() && HasMatchingServiceWorkerUrl();
+  return service_worker_response_source_ !=
+             network::mojom::FetchResponseSource::kCacheStorage &&
+         !cache_storage_side_data_writer_->data.is_valid() &&
+         HasMatchingServiceWorkerUrl();
 }
 
 const AtomicString& ResourceResponse::MimeType() const {
@@ -537,9 +540,9 @@ ResourceResponse::GetCrossOriginEmbedderPolicy() const {
   if (!item || item->item.Type() != Item::kTokenType) {
     return network::mojom::CrossOriginEmbedderPolicyValue::kNone;
   }
-  if (item->item.GetString() == "require-corp") {
+  if (item->item.GetToken() == "require-corp") {
     return network::mojom::CrossOriginEmbedderPolicyValue::kRequireCorp;
-  } else if (item->item.GetString() == "credentialless") {
+  } else if (item->item.GetToken() == "credentialless") {
     return network::mojom::CrossOriginEmbedderPolicyValue::kCredentialless;
   } else {
     return network::mojom::CrossOriginEmbedderPolicyValue::kNone;

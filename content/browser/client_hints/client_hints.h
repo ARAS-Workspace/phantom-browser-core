@@ -14,6 +14,7 @@
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/parsed_headers.mojom-forward.h"
+#include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
 #include "url/gurl.h"
 
 namespace net {
@@ -48,6 +49,12 @@ CONTENT_EXPORT bool ShouldAddClientHints(
     FrameTreeNode* frame_tree_node,
     ClientHintsControllerDelegate* delegate,
     const std::optional<GURL> maybe_request_url = std::nullopt);
+
+// Returns the user agent metadata for the workers of `browser_context`. The
+// delegate has the settings of the profile. ContentBrowserClient, which has
+// none, is for a context without a delegate.
+blink::UserAgentMetadata GetUserAgentMetadataForWorkers(
+    BrowserContext* browser_context);
 
 // Returns |rtt| after adding host-specific random noise, and rounding it as
 // per the NetInfo spec to improve privacy.
@@ -138,13 +145,9 @@ CONTENT_EXPORT void AddPrefetchNavigationRequestClientHintsHeaders(
 // processes, but here, we just pass the HttpRequestHeaders to the
 // TrialTokenValidator library.  There is precedent for calling the
 // TrialTokenValidator from the browser process, see crrev.com/c/2142580.
-//
-// `ssl_info` is used to check for certificate errors. If there are any errors,
-// hints are not written or read.
 CONTENT_EXPORT std::optional<std::vector<network::mojom::WebClientHintsType>>
 ParseAndPersistAcceptCHForNavigation(
     const url::Origin& origin,
-    const std::optional<net::SSLInfo> ssl_info,
     const network::mojom::ParsedHeadersPtr& parsed_headers,
     const net::HttpResponseHeaders* response_headers,
     BrowserContext* context,

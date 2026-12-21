@@ -12,6 +12,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/webid/account_selection_view.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/page_user_data.h"
@@ -165,6 +166,8 @@ class IdentityDialogController
   // Wheter we invoked any show methods. UI may be shown be not invoked in cases
   // such as an active actor task.
   bool did_invoke_show_ui_ = false;
+
+  base::WeakPtrFactory<IdentityDialogController> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_WEBID_IDENTITY_DIALOG_CONTROLLER_H_

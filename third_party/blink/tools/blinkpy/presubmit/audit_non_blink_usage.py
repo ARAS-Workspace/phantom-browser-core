@@ -563,6 +563,7 @@ _CONFIG = [
             'base::ToLowerASCII',
             'network::cors::IsCorsSafelistedResponseHeaderName',
             'network::mojom::FetchResponseType',
+            'network::ParseUnencodedDigestsFromHeaders',
         ],
     },
     {
@@ -1570,6 +1571,17 @@ _CONFIG = [
             # Blink code shouldn't need to be qualified with the Blink namespace,
             # but there are exceptions, e.g. traits for Mojo.
             'blink::.+',
+        ],
+    },
+    {
+        'paths': [
+            'third_party/blink/common/manifest/',
+        ],
+        'allowed': [
+            'base::CompareCase',
+            'base::StartsWith',
+            'net::IsValidTopLevelMimeType',
+            'net::ParseMimeTypeWithoutParameter',
         ],
     },
     {

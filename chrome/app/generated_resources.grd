@@ -17837,11 +17837,36 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <message name="IDS_LINK_COPIED_TO_HIGHLIGHT_TOAST_BODY" desc="Text on a toast notification that is shown when a link to highlight is successfully copied.">
         Link copied to highlight
       </message>
-      <message name="IDS_DICTATION_ERROR_TOAST" desc="Text shown in a toast notification when a voice typing/dictation session fails due to an error.">
+      <message name="IDS_DICTATION_ERROR_TOAST" desc="Text shown in a toast notification when a dictation session fails due to an error.">
         Something went wrong. Try again later
       </message>
-      <message name="IDS_DICTATION_STOPPED_TOAST" desc="Text shown in a toast notification when a voice typing/dictation session is stopped.">
-        Voice typing stopped
+      <if expr="is_win">
+        <message name="IDS_DICTATION_NO_MIC_ERROR_TOAST" translateable="false" desc="Text shown in a toast notification when a voice typing/dictation session fails because no microphone was found.">
+          Can't detect microphone. Make sure it's plugged in or check your Windows settings
+        </message>
+      </if>
+      <if expr="is_macosx">
+        <message name="IDS_DICTATION_NO_MIC_ERROR_TOAST" translateable="false" desc="Text shown in a toast notification when a voice typing/dictation session fails because no microphone was found.">
+          Can't detect microphone. Make sure it's plugged in or check your Mac settings
+        </message>
+      </if>
+      <if expr="is_chromeos">
+        <message name="IDS_DICTATION_NO_MIC_ERROR_TOAST" translateable="false" desc="Text shown in a toast notification when a voice typing/dictation session fails because no microphone was found.">
+          Can't detect microphone. Make sure it's plugged in or check your ChromeOS settings
+        </message>
+      </if>
+      <if expr="is_linux">
+        <message name="IDS_DICTATION_NO_MIC_ERROR_TOAST" translateable="false" desc="Text shown in a toast notification when a voice typing/dictation session fails because no microphone was found.">
+          Can't detect microphone. Make sure it's plugged in or check your Linux settings
+        </message>
+      </if>
+      <if expr="not is_win and not is_macosx and not is_chromeos and not is_linux">
+        <message name="IDS_DICTATION_NO_MIC_ERROR_TOAST" translateable="false" desc="Text shown in a toast notification when a voice typing/dictation session fails because no microphone was found.">
+          Can't detect microphone. Make sure it's plugged in or check your system settings
+        </message>
+      </if>
+      <message name="IDS_DICTATION_STOPPED_TOAST" translateable="false" desc="Text shown in a toast notification when a dictation session is stopped.">
+        Listening stopped
       </message>
       <message name="IDS_READING_LIST_TOAST_BODY" desc="Text on a toast notification that is shown when one or more items are added to the reading list [ICU Syntax]">
         {PAGES, plural, =1 {Page added to reading list} other {Pages added to reading list}}
@@ -17895,7 +17920,7 @@ Please help our engineers fix this problem. Tell us what happened right before y
       </message>
       <!-- Dictation strings -->
       <message name="IDS_DICTATION_ONBOARDING_BULLET_DATA_SHARING" desc="The second paragraph in the onboarding dialog describing data sharing with Google servers." translateable="false">
-        The content and URL of the page you're on will be sent to Google to generate text based on your spoken audio and the page context.
+        The content and URL of the page you're on will be sent to Google to generate text based on your spoken audio and the page context
       </message>
       <message name="IDS_DICTATION_ONBOARDING_BUTTON_ACCEPT" desc="Button label on the onboarding dialog to confirm the provided information and use the feature." translateable="false">
         Allow

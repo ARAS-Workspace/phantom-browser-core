@@ -193,6 +193,10 @@ Tier GetTier() {
   return GetCpuInfoState().tier;
 }
 
+Tier GetTierForCores(int cores) {
+  return GetTierFromCpuInfo(GetModel(), cores);
+}
+
 std::string GetModel() {
   base::AutoLock auto_lock(GetCpuInfoState().lock);
   return GetCpuInfoState().model;

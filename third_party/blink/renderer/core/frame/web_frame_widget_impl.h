@@ -499,6 +499,8 @@ class CORE_EXPORT WebFrameWidgetImpl
   const display::ScreenInfo& GetOriginalScreenInfo() override;
   const display::ScreenInfos& GetOriginalScreenInfos() override;
   gfx::Rect WindowRect() override;
+  // The window as the browser sent it, without what the page asked for since.
+  const gfx::Rect& CommittedWindowRect() const;
   gfx::Rect ViewRect() override;
   void SetScreenRects(const gfx::Rect& widget_screen_rect,
                       const gfx::Rect& window_screen_rect) override;

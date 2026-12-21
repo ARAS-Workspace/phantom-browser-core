@@ -22,6 +22,12 @@
 #include "v8/include/v8-microtask-queue.h"
 #include "v8/include/v8-persistent-handle.h"
 
+// V8 154 and later always allocate v8::MicrotaskQueue on the cppgc heap and no
+// longer define this macro themselves.
+#ifndef V8_CPPGC_MICROTASK_QUEUE
+#define V8_CPPGC_MICROTASK_QUEUE
+#endif
+
 namespace blink {
 
 class Agent;

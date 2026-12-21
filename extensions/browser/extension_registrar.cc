@@ -39,6 +39,7 @@
 #include "extensions/browser/renderer_startup_helper.h"
 #include "extensions/browser/service_worker/service_worker_task_queue.h"
 #include "extensions/browser/task_queue_util.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/manifest_handlers/background_info.h"
 #include "extensions/common/manifest_handlers/shared_module_info.h"
@@ -560,6 +561,13 @@ base::flat_set<int> ExtensionRegistrar::GetDisableReasonsOnInstalled(
 }
 
 void ExtensionRegistrar::AddComponentExtension(const Extension* extension) {
+  // This runs before anything else writes prefs for the extension, so it is
+  // the first time that this profile has it.
+  if (extension_misc::IsOffByDefaultComponentExtension(extension->id()) &&
+      !extension_prefs_->HasPrefForExtension(extension->id())) {
+    extension_prefs_->AddDisableReason(extension->id(),
+                                       disable_reason::DISABLE_USER_ACTION);
+  }
   extension_prefs_->ClearInapplicableDisableReasonsForComponentExtension(
       extension->id());
   const std::string old_version_string(
@@ -998,6 +1006,12 @@ void ExtensionRegistrar::OnUnpackedExtensionReloadFailed(
 
 void ExtensionRegistrar::GrantPermissionsAndEnableExtension(
     const Extension& extension) {
+  // Only proceed when the requested input extension still matches the installed
+  // version; otherwise, reject early.
+  const Extension* installed = registry_->GetInstalledExtension(extension.id());
+  if (!installed || installed->version() != extension.version()) {
+    return;
+  }
   delegate_->GrantActivePermissions(&extension);
   EnableExtension(extension.id());
 }

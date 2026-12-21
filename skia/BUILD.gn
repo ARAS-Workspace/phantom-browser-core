@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//base/allocator/partition_allocator/partition_alloc.gni")
 import("//build/buildflag_header.gni")
 import("//build/config/avx512.gni")
 import("//build/config/compiler/compiler.gni")
@@ -416,11 +417,15 @@ component("skia") {
     ":skia_opts",
     ":skia_switches",
     "//base",
+    "//base/allocator/partition_allocator:buildflags",
     "//base/allocator/partition_allocator:raw_ptr",
     "//third_party/libwebp",
     "//third_party/libwebp:libwebp_webp",
     "//ui/base:features",
   ]
+  if (use_partition_alloc_as_malloc) {
+    deps += [ "//base/allocator/partition_allocator:partition_alloc" ]
+  }
   public_deps = [
     ":buildflags",
     ":rust_bmp_ffi",
@@ -637,7 +642,13 @@ source_set("rust_bmp_ffi_cpp") {
     ":skia_core_public_headers",
     "//build/rust:cxx_cppdeps",
   ]
-  deps = [ ":rust_bmp_ffi_cxx_generated_gen" ]
+
+  # Compiles private Skia files that include raw_ptr.h. ":skia" depends on
+  # partition_alloc privately, so this needs the dep directly.
+  deps = [
+    ":rust_bmp_ffi_cxx_generated_gen",
+    "//base/allocator/partition_allocator:raw_ptr",
+  ]
   check_includes =
       false  # Logically part of skia, but split out for build reasons
   configs -= [ "//build/config/compiler:chromium_code" ]
@@ -734,7 +745,13 @@ source_set("rust_jpeg_ffi_cpp") {
     ":skia_core_public_headers",
     "//build/rust:cxx_cppdeps",
   ]
-  deps = [ ":rust_jpeg_ffi_cxx_generated_gen" ]
+
+  # Compiles private Skia files that include raw_ptr.h. ":skia" depends on
+  # partition_alloc privately, so this needs the dep directly.
+  deps = [
+    ":rust_jpeg_ffi_cxx_generated_gen",
+    "//base/allocator/partition_allocator:raw_ptr",
+  ]
   check_includes =
       false  # Logically part of skia, but split out for build reasons
   configs -= [ "//build/config/compiler:chromium_code" ]
@@ -1173,6 +1190,7 @@ test("skia_unittests") {
   sources = [
     "ext/codec_utils_unittest.cc",
     "ext/convolver_unittest.cc",
+    "ext/font_utils_unittest.cc",
     "ext/geometry_unittest.cc",
     "ext/image_operations_unittest.cc",
     "ext/platform_canvas_unittest.cc",
@@ -1183,7 +1201,10 @@ test("skia_unittests") {
     "ext/skia_utils_base_unittest.cc",
   ]
   if (is_mac) {
-    sources += [ "ext/skia_utils_mac_unittest.mm" ]
+    sources += [
+      "ext/font_utils_mac_unittest.mm",
+      "ext/skia_utils_mac_unittest.mm",
+    ]
   }
 
   sources -= [ "ext/platform_canvas_unittest.cc" ]
@@ -1203,6 +1224,7 @@ test("skia_unittests") {
     "//ui/gfx/geometry",
   ]
 
+  data = [ "//third_party/test_fonts/test_fonts/Ahem.ttf" ]
   data_deps = [ "//testing/buildbot/filters:skia_unittests_filters" ]
 
   sources += [ "public/mojom/test/mojom_traits_unittest.cc" ]

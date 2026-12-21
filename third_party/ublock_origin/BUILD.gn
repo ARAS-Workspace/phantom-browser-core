@@ -1,0 +1,14 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//phantom/builtin_extension.gni")
+import("//third_party/ublock_origin/ublock_origin_files.gni")
+
+# uBlock Origin is a separate program under GPL-3.0 (MODIFICATIONS.txt). The id
+# that the key gives it is kUblockOriginExtensionId
+# (extensions/common/constants.h).
+builtin_extension("ublock_origin") {
+  files = ublock_origin_files
+  key = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq7yJr5vMaC5Dq5B27v4yEuRUjaJGeFCVK4dADRPxmQ/tL4HBG40NolBnGHeq/dTCD1rI3cMgNZuDHEsIeScdH0X7ZRZXlNIl+voOw9SmlpB1Fa1k6KGIBYNC3n+E6onIxUXz8k10GaC1ZLXNN1m7YIKduV8ubvPjpdFVT3PqCYQX0D5KP7tnfACYm7FJaOFQHJmZjswAao5oHGqiISSt6lU9cBzuPdx+VSySMEL961Y8c+l6tyhK0tSoStnSaICnXJzDNCSyVtPEOHCue42lGPEvybE/GAYHLpn/Tu5E2ocNITSk7TdlNFyyNWEmgUq7K5Ebb32IdIAwjNpHaEU0qwIDAQAB"
+}

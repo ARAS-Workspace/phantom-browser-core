@@ -54,6 +54,8 @@ class FaviconSource : public content::URLDataSource {
   std::string GetMimeType(const GURL&) override;
   bool AllowCaching() override;
   bool ShouldReplaceExistingSource() override;
+  std::string GetAccessControlAllowOriginForOrigin(
+      const std::string& origin) override;
 
  protected:
   // Exposed for testing.

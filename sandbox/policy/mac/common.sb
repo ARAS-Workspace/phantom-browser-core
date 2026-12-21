@@ -31,6 +31,9 @@
 ; See https://crbug.com/513454805.
 (define enable-distributed-notifications "ENABLE_DISTRIBUTED_NOTIFICATIONS")
 
+; Allows the renderer process to query process-info-pidinfo for other processes.
+(define allow-renderer-pidinfo "ALLOW_RENDERER_PIDINFO")
+
 ; Sandboxed processes which use Metal may need to disable the shader cache.
 (define disable-metal-shader-cache "DISABLE_METAL_SHADER_CACHE")
 

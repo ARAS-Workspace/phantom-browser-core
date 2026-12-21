@@ -60,8 +60,9 @@ export function getHtml(this: SettingsSystemPageElement) {
       ?actionable="${this.isProxyDefault_}">
     <div id="proxy-single-source-container"
         ?hidden="${this.isProxyEnforcedByMultipleSources_}">
-      <div class="flex cr-row-text" ?hidden="${!this.isProxyDefault_}">
-        $i18n{proxySettingsLabel}
+      <div class="flex cr-padded-text" ?hidden="${!this.isProxyDefault_}">
+        <div>$i18n{proxyTitle}</div>
+        <div id="proxyStatus" class="secondary">${this.getProxyStatus_()}</div>
       </div>
       <div class="flex cr-row-text"
           ?hidden="${!this.proxyPref_?.extensionId}">
@@ -71,9 +72,9 @@ export function getHtml(this: SettingsSystemPageElement) {
           ?hidden="${!this.isProxyEnforcedByPolicy_}">
         $i18n{proxySettingsPolicyLabel}
       </div>
-      <cr-icon-button class="icon-external"
+      <cr-icon-button class="subpage-arrow"
           ?hidden="${!this.isProxyDefault_}"
-          aria-label="$i18n{proxySettingsLabel}"></cr-icon-button>
+          aria-label="$i18n{proxyDialogTitle}"></cr-icon-button>
       ${this.isProxyEnforcedByPolicy_ ? html`
         <cr-policy-pref-indicator .pref="${this.proxyPref_}"
             icon-aria-label="$i18n{proxySettingsLabel}">
@@ -128,6 +129,11 @@ export function getHtml(this: SettingsSystemPageElement) {
           @disable-extension-click="${this.onDisableExtensionClick_}">
       </extension-controlled-indicator>
     </div>
+  ` : ''}
+
+  ${this.showProxyDialog_ ? html`
+    <settings-proxy-dialog @close="${this.onProxyDialogClose_}">
+    </settings-proxy-dialog>
   ` : ''}
 
   ${this.shouldShowRelaunchDialog ? html`

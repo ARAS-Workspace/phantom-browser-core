@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/memory/ptr_util.h"
 #include "build/build_config.h"
 #include "ui/accessibility/platform/ax_platform_node_base.h"
 #include "ui/native_theme/native_theme.h"
@@ -75,23 +76,22 @@ bool MenuRunnerImpl::IsRunning() const {
 }
 
 void MenuRunnerImpl::Release() {
+  // Swap in a different delegate. That way we know the original MenuDelegate
+  // won't be notified later on (when it's likely already been deleted).
+  if (!empty_delegate_) {
+    empty_delegate_ = std::make_unique<MenuDelegate>();
+    menu_->set_delegate(empty_delegate_.get());
+    for (MenuItemView* sibling_menu : sibling_menus_) {
+      sibling_menu->set_delegate(empty_delegate_.get());
+    }
+  }
+
   if (running_) {
     if (delete_after_run_) {
       return;  // We already canceled.
     }
 
-    // The menu is running a nested run loop, we can't delete it now
-    // otherwise the stack would be in a really bad state (many frames would
-    // have deleted objects on them). Instead cancel the menu, when it returns
-    // Holder will delete itself.
     delete_after_run_ = true;
-
-    // Swap in a different delegate. That way we know the original MenuDelegate
-    // won't be notified later on (when it's likely already been deleted).
-    if (!empty_delegate_.get()) {
-      empty_delegate_ = std::make_unique<MenuDelegate>();
-    }
-    menu_->set_delegate(empty_delegate_.get());
 
     // Verify that the MenuController is still active. It may have been
     // destroyed out of order.
@@ -102,6 +102,15 @@ void MenuRunnerImpl::Release() {
       controller_->Cancel(MenuController::ExitType::kDestroyed);
       return;
     }
+  }
+
+  if (controller_ && controller_->IsStackActive()) {
+    // Invalidate the menu runner's weakptrs now because the menu runner is
+    // considered deleted at this point.
+    weak_factory_.InvalidateWeakPtrs();
+    // Transfer ownership to controller.
+    controller_->DeferMenuRunnerDestruction(base::WrapUnique(this));
+    return;
   }
 
   delete this;
@@ -214,6 +223,12 @@ base::TimeTicks MenuRunnerImpl::GetClosingEventTime() const {
   return closing_event_time_;
 }
 
+void MenuRunnerImpl::TakeOwnershipOfDelegate(
+    std::unique_ptr<MenuDelegate> delegate) {
+  CHECK(!owned_delegate_);
+  owned_delegate_ = std::move(delegate);
+}
+
 void MenuRunnerImpl::OnMenuClosed(NotifyType type,
                                   MenuItemView* menu,
                                   int mouse_event_flags) {
@@ -227,19 +242,23 @@ void MenuRunnerImpl::OnMenuClosed(NotifyType type,
   }
 
   menu_->set_controller(nullptr);
+  for (MenuItemView* sibling_menu : sibling_menus_) {
+    sibling_menu->set_controller(nullptr);
+  }
 
   if (owns_controller_ && controller_) {
     // We created the controller and need to delete it.
-    delete controller_.get();
+    controller_->Destroy();
     owns_controller_ = false;
   }
-  controller_ = nullptr;
   // Make sure all the windows we created to show the menus have been
   // destroyed.
   menu_->DestroyAllMenuHosts();
+
   if (delete_after_run_) {
     FireFocusAfterMenuClose(parent_widget);
-    delete this;
+    running_ = false;
+    Release();
     return;
   }
   running_ = false;

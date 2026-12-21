@@ -1,0 +1,111 @@
+<?xml version="1.0" ?>
+<!DOCTYPE translationbundle>
+<translationbundle lang="sk">
+<translation id="1128042164797692125">Neplatná adresa: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Zadajte veľkosť po zmene mierky, tak ako pri sivých číslach v poliach.</translation>
+<translation id="1147403852086132870">Automaticky zistené v tejto sieti</translation>
+<translation id="1201531400148387818">Weby podľa týchto názvov vyberajú funkcie. Polia WebGL vyplňte spolu s poľami WebGPU. Vykresľovanie aj limity karty zostávajú skutočné.</translation>
+<translation id="1351838669648395705">Vyplňte obe polia, <ph name="MIN" /> až <ph name="MAX" /></translation>
+<translation id="1369556353305398340">Verzia systému</translation>
+<translation id="147982357559798527">Zmenené</translation>
+<translation id="1881445033931614352">Rozloženie klávesnice</translation>
+<translation id="189131262425584763">Na písaní sa nič nezmení. Klávesy, ktoré stlačíte v textovom poli, naďalej prezrádzajú vaše rozloženie. Ak používate rozloženie bez písmen latinky, vyberte rozloženie s latinkou, ktoré máte popri ňom.</translation>
+<translation id="1956369588904245736">Vyberte hodnoty, ktoré sa k sebe hodia: pri nezvyčajnej kombinácii vás možno ľahšie rozpoznať. Tieto nastavenia vás nezneviditeľnia.</translation>
+<translation id="1967417475080096971">Zemepisná dĺžka</translation>
+<translation id="1969644121137753059">Používať WebRTC iba cez server proxy</translation>
+<translation id="2004015559943614720">Počet procesorov</translation>
+<translation id="2059913712424898428">Časové pásmo</translation>
+<translation id="2090210966621705420">Weby http:// by sa otvárali bez servera proxy. Zadajte server proxy HTTP alebo server SOCKS.</translation>
+<translation id="2143778271340628265">Ručná konfigurácia servera proxy</translation>
+<translation id="2154981873823786706">Adresa automatickej konfigurácie</translation>
+<translation id="2236824477549245212">Bez servera proxy</translation>
+<translation id="2270972234627274778">Príklad: 15.5.0. Otvorené stránky dostanú túto verziu, keď ich znova načítate.</translation>
+<translation id="2295089965799112237">Weby vás budú naďalej žiadať o povolenie. Ak tu nezadáte hodnotu, nedostanú žiadnu polohu.</translation>
+<translation id="2502089770956429811">Okno prehliadača je väčšie ako táto obrazovka. Weby to zistia podľa veľkosti stránky.</translation>
+<translation id="2503344741188239552">Maximálne 256 písmen, číslic a symbolov anglickej klávesnice</translation>
+<translation id="2620436844016719705">Systém</translation>
+<translation id="2631006050119455616">Uložené</translation>
+<translation id="2743906541916312238">Môžete určiť, čo weby uvidia namiesto skutočných hodnôt. Ak pole necháte prázdne, uvidia skutočnú hodnotu.</translation>
+<translation id="2766348223261098352">Weby https:// by sa otvárali bez servera proxy. Zadajte server proxy HTTPS alebo server SOCKS.</translation>
+<translation id="2787456405556272978">Polia boli vyplnené údajmi zo súboru <ph name="FILE" />. Hodnoty sa prejavia, keď ich uložíte.</translation>
+<translation id="2805641238887118362">Používajú sa nastavenia servera proxy z počítača</translation>
+<translation id="2864738694809993477">Server proxy HTTPS</translation>
+<translation id="2898231248519671168">Podľa merania prehliadača</translation>
+<translation id="2959523800415091754">Používať nastavenia servera proxy z počítača</translation>
+<translation id="3441653493275994384">Obrazovka</translation>
+<translation id="3464574438355050527">Exportovať hodnoty</translation>
+<translation id="3547954654003013442">Nastavenia servera proxy</translation>
+<translation id="3589721283676262955">Príklad: .example.org, intranet, 192.168.1.0/24. K tomuto počítaču (localhost, 127.0.0.1, ::1) sa vždy pristupuje bez servera proxy.</translation>
+<translation id="3644896802912593514">Šírka</translation>
+<translation id="3797481770205151265">Grafická karta</translation>
+<translation id="3895118392346302707">Výrobca (WebGL)</translation>
+<translation id="3914280198113113871">Zadajte adresu, ktorá sa začína reťazcom http:// alebo https://</translation>
+<translation id="4022162704588805604">Vyplňte obe polia. Zemepisná šírka je -90 až 90, zemepisná dĺžka je -180 až 180.</translation>
+<translation id="4059798278462901486">Limit úložiska v MB</translation>
+<translation id="4255540211798886751">Zemepisná šírka</translation>
+<translation id="4275332782077303656"><ph name="MIN" /> až <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Prehliadač nemôže použiť tento súbor. Súbor je poškodený alebo je iného druhu.</translation>
+<translation id="5001605210539448813">Je to iba číslo, ktoré vidia weby. Prehliadač sa naďalej riadi skutočným voľným miestom.</translation>
+<translation id="5027378039654474573">Zadajte aspoň jeden server proxy</translation>
+<translation id="5049109297521609200">Stránky na sťahovanie podľa neho vyberajú súbor. Niektoré weby môžu zistiť skutočný typ.</translation>
+<translation id="508524745428098567">Zadajte názov hostiteľa alebo adresu IP</translation>
+<translation id="5154917547274118687">Pamäť</translation>
+<translation id="524341258444014310">Výrobca (WebGPU)</translation>
+<translation id="5285220537801808980">Nepoužívať server proxy pre</translation>
+<translation id="5326002934390856126">Otvoriť nastavenia počítača</translation>
+<translation id="5331225357376190731">SOCKS v5 odosiela heslo na server bez šifrovania.</translation>
+<translation id="547506118026638362">Adresa automatickej konfigurácie servera proxy</translation>
+<translation id="5490663281875878631">Časy na weboch vrátane kalendárov a pošty sa riadia vaším výberom.</translation>
+<translation id="5493883466032840609">Architektúra (WebGPU)</translation>
+<translation id="5576447161885974762">Vrátiť import späť</translation>
+<translation id="5646376287012673985">Poloha</translation>
+<translation id="5814126672212206791">Typ pripojenia</translation>
+<translation id="5860033963881614850">Vypnuté</translation>
+<translation id="6110112964571667195">Tento súbor je určený pre iný typ počítača: <ph name="OTHER_COMPUTER" />. Typ tohto počítača: <ph name="THIS_COMPUTER" /></translation>
+<translation id="6136018714429107506">Malé písmená, číslice a spojovníky, napríklad metal-3</translation>
+<translation id="6239131942314889619">Weby vidia iba jednu obrazovku tejto veľkosti. Veľkosť stránky zostáva skutočná. Niektoré hry v režime celej obrazovky nemusia mať správnu veľkosť.</translation>
+<translation id="6263743828275173823">Maximálne 64 písmen, číslic a symbolov, aspoň jedna číslica a žiadne úvodzovky</translation>
+<translation id="6358908927127562607">Weby spúšťajú naraz približne toľko úloh. Vysoké číslo zvyšuje využitie pamäte, nízke spomaľuje náročné stránky.</translation>
+<translation id="6370129230652761889">Podľa tohto počítača: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Vlastné upozornenia prehliadača a polia dátumu vo formulároch sa nezmenia.</translation>
+<translation id="646727171725540434">Server proxy HTTP</translation>
+<translation id="6501960642674829622">Jazyk prehliadača: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Exportovaný súbor obsahuje typ tohto počítača, napríklad macOS ARM, ale nikdy neobsahuje vašu polohu.</translation>
+<translation id="6657585470893396449">Heslo</translation>
+<translation id="6694018692653151375">Prehliadače v systéme Linux odosielajú prázdnu verziu. Hodnota v tomto poli vás odlíši od ostatných.</translation>
+<translation id="6818889148537449468">Formát dátumov a čísel</translation>
+<translation id="6839797387432217952">Weby môžu vidieť dve rôzne grafické karty. Vyplňte aj ostatné polia.</translation>
+<translation id="6841085514005402428">Používať tento server proxy aj pre HTTPS</translation>
+<translation id="6935191100461940308">Aké údaje o tomto počítači vidia weby</translation>
+<translation id="6965648386495488594">Port</translation>
+<translation id="7030154770714062516">Zmenené hodnoty: <ph name="COUNT" /></translation>
+<translation id="7041964446309059643">Ručná konfigurácia</translation>
+<translation id="7047626743808023828">Automaticky zisťovať nastavenia servera proxy pre túto sieť</translation>
+<translation id="7072770701895570330">Server SOCKS</translation>
+<translation id="7234522620025253023">Pri SOCKS v4 vyhľadáva adresy IP webov tento počítač. Vaša sieť môže vidieť, ktoré weby otvárate.</translation>
+<translation id="7376703799607932188">Po uložení weby znova uvidia skutočnú hodnotu týchto dát: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Importovať hodnoty</translation>
+<translation id="7488498708441521185">Veľkosť obrazovky pochádza z displeja s inou mierkou, než má táto obrazovka. Weby si môžu rozdiel všimnúť.</translation>
+<translation id="7578402376305887656">Nič sa neimportovalo. Prehliadač neprijíma hodnotu týchto dát: <ph name="FIELDS" /></translation>
+<translation id="768917650209391873">Grafická karta (WebGL)</translation>
+<translation id="7737669405230747768">Skryje vašu adresu IP pred webmi s hlasovými hovormi a videohovormi. Niektoré hovory sa nemusia spojiť.</translation>
+<translation id="7759809451544302770">Voliteľné</translation>
+<translation id="7799734129104901582">Výška systémových panelov</translation>
+<translation id="7870173389894442830">SOCKS v5 povoľuje v každom poli maximálne 255 znakov</translation>
+<translation id="7925250176595237120">Prvý preferovaný jazyk: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Zoznam jazykov, ktoré vidia weby, je na stránke Jazyky.</translation>
+<translation id="7982283708762922719">Výška</translation>
+<translation id="7982789257301363584">Sieť</translation>
+<translation id="815305290464913149">Použiť skutočné hodnoty</translation>
+<translation id="8300645172581394368">Čas a jazyk</translation>
+<translation id="8406809053728864931">Tento systém nemá kľúčenku, preto sa heslo uchová iba dovtedy, kým nezavriete prehliadač.</translation>
+<translation id="8461914792118322307">Server proxy</translation>
+<translation id="8503813439785031346">Meno používateľa</translation>
+<translation id="855561808240326393">Typ procesora</translation>
+<translation id="8563499833961767021">Časové pásmo, systém, grafická karta, obrazovka, poloha a ďalšie údaje</translation>
+<translation id="8674080716101255353">Procesor a pamäť</translation>
+<translation id="885701979325669005">Úložisko</translation>
+<translation id="8918283623107453655">1 až 65535</translation>
+<translation id="9041845219447113893">Podľa tohto počítača</translation>
+<translation id="9213808641768883755">Weby, ktorým to povolíte, dostanú polohu, ktorú ste zadali. Ak ju nezadáte, nedostanú žiadnu polohu.</translation>
+<translation id="934607490420551900">Weby podľa neho vyberajú kvalitu videí a obrázkov.</translation></translationbundle>

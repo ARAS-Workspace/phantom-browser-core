@@ -146,7 +146,7 @@ void OffscreenCanvasRenderingContext2D::FinalizeFrame(FlushReason reason) {
 
 // BaseRenderingContext2D implementation
 bool OffscreenCanvasRenderingContext2D::OriginClean() const {
-  return Host()->OriginClean();
+  return Host() ? Host()->OriginClean() : true;
 }
 
 void OffscreenCanvasRenderingContext2D::SetOriginTainted() {

@@ -88,7 +88,9 @@ class MockSharedWorkerFactory : public blink::mojom::SharedWorkerFactory {
       const std::vector<network::mojom::ContentSecurityPolicyPtr>&
           expected_content_security_policies,
       mojo::Remote<blink::mojom::SharedWorkerHost>* host,
-      mojo::PendingReceiver<blink::mojom::SharedWorker>* receiver);
+      mojo::PendingReceiver<blink::mojom::SharedWorker>* receiver,
+      blink::mojom::WorkerMainScriptLoadParamsPtr* main_script_load_params =
+          nullptr);
 
   void Disconnect();
 
@@ -137,6 +139,7 @@ class MockSharedWorkerFactory : public blink::mojom::SharedWorkerFactory {
     bool pause_on_start;
     mojo::PendingRemote<blink::mojom::WorkerContentSettingsProxy>
         content_settings;
+    blink::mojom::WorkerMainScriptLoadParamsPtr main_script_load_params;
     mojo::PendingRemote<blink::mojom::SharedWorkerHost> host;
     mojo::PendingReceiver<blink::mojom::SharedWorker> receiver;
     ukm::SourceId ukm_source_id;
@@ -171,6 +174,7 @@ class MockSharedWorkerClient : public blink::mojom::SharedWorkerClient {
   // Resets the receiver, allowing the caller to simulate losing the connection
   // with the client.
   void ResetReceiver();
+  bool IsDisconnected() const { return is_disconnected_; }
 
   void SetOnReportExceptionCallback(base::OnceClosure callback);
 
@@ -185,6 +189,8 @@ class MockSharedWorkerClient : public blink::mojom::SharedWorkerClient {
   void OnReportException(
       blink::mojom::SharedWorkerExceptionDetailsPtr details) override;
 
+  void OnDisconnect();
+
   mojo::Receiver<blink::mojom::SharedWorkerClient> receiver_{this};
   bool on_created_received_ = false;
   bool on_connected_received_ = false;
@@ -194,6 +200,7 @@ class MockSharedWorkerClient : public blink::mojom::SharedWorkerClient {
       blink::mojom::WebFeature();
   bool on_script_load_failed_ = false;
   bool on_report_exception_received_ = false;
+  bool is_disconnected_ = false;
   blink::mojom::SharedWorkerExceptionDetailsPtr received_details_;
   base::OnceClosure on_report_exception_callback_;
 };

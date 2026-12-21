@@ -32,6 +32,7 @@
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -685,6 +686,7 @@ class CacheStorageManagerTest : public testing::Test {
         net::HttpRequestHeaders::kGetMethod, std::move(blob),
         blink::mojom::ServiceWorkerResponseError::kUnknown, base::Time(),
         /*cache_storage_cache_name=*/std::string(),
+        /*cache_storage_side_data_writer=*/mojo::NullRemote(),
         /*cors_exposed_header_names=*/std::vector<std::string>(),
         /*side_data_blob=*/nullptr,
         /*side_data_blob_for_cache_put=*/nullptr,
@@ -1146,6 +1148,30 @@ TEST_P(CacheStorageManagerTestP, StorageMatchEntryExists) {
       CachePut(callback_cache_handle_.value(), GURL("http://example.com/foo")));
   EXPECT_TRUE(
       StorageMatch(bucket_locator1_, u"foo", GURL("http://example.com/foo")));
+}
+
+TEST_P(CacheStorageManagerTestP, StorageMatchPopulatesSideDataWriterRemote) {
+  EXPECT_TRUE(Open(bucket_locator1_, u"foo"));
+  EXPECT_TRUE(
+      CachePut(callback_cache_handle_.value(), GURL("http://example.com/foo")));
+  EXPECT_TRUE(
+      StorageMatch(bucket_locator1_, u"foo", GURL("http://example.com/foo")));
+  ASSERT_TRUE(callback_cache_handle_response_);
+  EXPECT_TRUE(callback_cache_handle_response_->cache_storage_side_data_writer
+                  .is_valid());
+}
+
+TEST_P(CacheStorageManagerTestP, StorageMatchAllPopulatesSideDataWriterRemote) {
+  const std::string kBucketName = "custom-bucket";
+  ASSERT_OK_AND_ASSIGN(auto bucket_locator,
+                       GetOrCreateBucket(storage_key1_, kBucketName));
+  EXPECT_TRUE(Open(bucket_locator, u"foo"));
+  EXPECT_TRUE(
+      CachePut(callback_cache_handle_.value(), GURL("http://example.com/foo")));
+  EXPECT_TRUE(StorageMatchAll(bucket_locator, GURL("http://example.com/foo")));
+  ASSERT_TRUE(callback_cache_handle_response_);
+  EXPECT_TRUE(callback_cache_handle_response_->cache_storage_side_data_writer
+                  .is_valid());
 }
 
 TEST_P(CacheStorageManagerTestP, StorageMatchNoEntry) {
@@ -1674,6 +1700,92 @@ TEST_F(CacheStorageManagerTest, CacheSizePaddedAfterReopen) {
   EXPECT_EQ(0, quota_manager_proxy_->notify_bucket_modified_count());
 
   EXPECT_EQ(cache_size_before_close, Size(bucket_locator1_));
+}
+
+// Check that an index entry missing `cache_dir` is treated as invalid so
+// `CacheStorage` starts fresh rather than migrating a legacy directory name.
+TEST_F(CacheStorageManagerTest, IndexMissingCacheDirStartsFresh) {
+  const std::u16string kCacheName = u"foo";
+  const GURL kFooURL = storage_key1_.origin().GetURL().Resolve("foo");
+
+  ASSERT_TRUE(Open(bucket_locator1_, kCacheName));
+  ASSERT_TRUE(CachePut(callback_cache_handle_.value(), kFooURL));
+  const base::FilePath cache_path =
+      CacheStorageCache::From(callback_cache_handle_)->path();
+  const base::FilePath storage_dir = cache_path.DirName();
+  const base::FilePath index_path =
+      storage_dir.AppendASCII(CacheStorage::kIndexFileName);
+  ASSERT_TRUE(FlushCacheStorageIndex(bucket_locator1_));
+  DestroyStorageManager();
+  disk_cache::FlushCacheThreadForTesting();
+
+  // Move the cache directory to the legacy SHA-1 hex path for "foo" and clear
+  // `cache_dir` from the index entry.
+  const base::FilePath legacy_cache_path =
+      storage_dir.AppendASCII("0beec7b5ea3f0fdbc95d0dd47f3c5bc275da8a33");
+  ASSERT_TRUE(base::Move(cache_path, legacy_cache_path));
+
+  std::string serialized_index;
+  proto::CacheStorageIndex index;
+  ASSERT_TRUE(base::ReadFileToString(index_path, &serialized_index));
+  ASSERT_TRUE(index.ParseFromString(serialized_index));
+  ASSERT_EQ(1, index.cache_size());
+  ASSERT_TRUE(index.cache(0).has_cache_dir());
+  index.mutable_cache(0)->clear_cache_dir();
+  ASSERT_TRUE(index.SerializeToString(&serialized_index));
+  ASSERT_TRUE(base::WriteFile(index_path, serialized_index));
+
+  // Reopen the manager and verify `CacheStorage` starts fresh and cleans up the
+  // unreferenced legacy directory.
+  CreateStorageManager();
+  EXPECT_EQ(0u, Keys(bucket_locator1_));
+  EXPECT_FALSE(Has(bucket_locator1_, kCacheName));
+  disk_cache::FlushCacheThreadForTesting();
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !base::PathExists(legacy_cache_path); }));
+}
+
+// Check that an index entry whose `cache_dir` is not a lowercase UUID (e.g. a
+// path traversal string) is rejected so `CacheStorage` starts fresh without
+// deleting directories outside the origin storage directory.
+TEST_F(CacheStorageManagerTest, IndexInvalidCacheDirStartsFresh) {
+  const std::u16string kCacheName = u"foo";
+  const GURL kFooURL = storage_key1_.origin().GetURL().Resolve("foo");
+
+  ASSERT_TRUE(Open(bucket_locator1_, kCacheName));
+  ASSERT_TRUE(CachePut(callback_cache_handle_.value(), kFooURL));
+  const base::FilePath cache_path =
+      CacheStorageCache::From(callback_cache_handle_)->path();
+  const base::FilePath storage_dir = cache_path.DirName();
+  const base::FilePath index_path =
+      storage_dir.AppendASCII(CacheStorage::kIndexFileName);
+  ASSERT_TRUE(FlushCacheStorageIndex(bucket_locator1_));
+  DestroyStorageManager();
+  disk_cache::FlushCacheThreadForTesting();
+
+  const base::FilePath victim_dir =
+      storage_dir.DirName().AppendASCII("victim_dir");
+  ASSERT_TRUE(base::CreateDirectory(victim_dir));
+  const base::FilePath victim_file = victim_dir.AppendASCII("file.txt");
+  ASSERT_TRUE(base::WriteFile(victim_file, "secret"));
+
+  std::string serialized_index;
+  proto::CacheStorageIndex index;
+  ASSERT_TRUE(base::ReadFileToString(index_path, &serialized_index));
+  ASSERT_TRUE(index.ParseFromString(serialized_index));
+  ASSERT_EQ(1, index.cache_size());
+  index.mutable_cache(0)->set_cache_dir("../victim_dir");
+  ASSERT_TRUE(index.SerializeToString(&serialized_index));
+  ASSERT_TRUE(base::WriteFile(index_path, serialized_index));
+
+  CreateStorageManager();
+  EXPECT_EQ(0u, Keys(bucket_locator1_));
+  EXPECT_FALSE(Has(bucket_locator1_, kCacheName));
+  EXPECT_FALSE(Delete(bucket_locator1_, kCacheName));
+  disk_cache::FlushCacheThreadForTesting();
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return !base::PathExists(cache_path); }));
+  EXPECT_TRUE(base::PathExists(victim_file));
 }
 
 TEST_F(CacheStorageManagerTest, QuotaCorrectAfterReopen) {

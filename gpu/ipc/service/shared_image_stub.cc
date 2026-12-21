@@ -37,6 +37,16 @@ namespace {
 constexpr char kSICreationFailureError[] =
     "SharedImageStub: Unable to create shared image";
 
+bool ValidateClientUsage(gpu::SharedImageUsageSet usage) {
+  if (!gpu::IsValidClientUsage(usage)) {
+    LOG(ERROR) << "SharedImageStub: Invalid client usage: "
+               << static_cast<uint32_t>(usage);
+    return false;
+  }
+
+  return true;
+}
+
 }  // namespace
 
 namespace gpu {
@@ -190,6 +200,11 @@ void SharedImageStub::OnCreateSharedImage(
   TRACE_EVENT2("gpu", "SharedImageStub::OnCreateSharedImage", "width",
                params->si_info->meta.size.width(), "height",
                params->si_info->meta.size.height());
+  if (!ValidateClientUsage(params->si_info->meta.usage)) {
+    OnError();
+    return;
+  }
+
   bool needs_gl = HasGLES2ReadOrWriteUsage(params->si_info->meta.usage);
   if (!MakeContextCurrent(needs_gl)) {
     OnError();
@@ -214,6 +229,10 @@ void SharedImageStub::OnCreateSharedImageWithData(
                params->si_info->meta.size.height());
 
   auto& metadata = params->si_info->meta;
+  if (!ValidateClientUsage(metadata.usage)) {
+    OnError();
+    return;
+  }
 
   bool needs_gl = HasGLES2ReadOrWriteUsage(metadata.usage);
   if (!MakeContextCurrent(needs_gl)) {
@@ -315,6 +334,11 @@ bool SharedImageStub::CreateSharedImage(
     std::optional<SharedImagePoolId> pool_id) {
   TRACE_EVENT2("gpu", "SharedImageStub::CreateSharedImage", "width",
                info.size.width(), "height", info.size.height());
+  if (!ValidateClientUsage(info.usage)) {
+    OnError();
+    return false;
+  }
+
 #if BUILDFLAG(IS_APPLE)
   if (info.format.PrefersExternalSampler()) {
     LOG(ERROR) << "SharedImageStub: Incompatible format.";

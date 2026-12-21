@@ -1,0 +1,111 @@
+<?xml version="1.0" ?>
+<!DOCTYPE translationbundle>
+<translationbundle lang="ur">
+<translation id="1128042164797692125">پتہ درست نہیں ہے: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">اسکیل شدہ سائز درج کریں، جیسے فیلڈز میں موجود خاکستری نمبرز۔</translation>
+<translation id="1147403852086132870">اس نیٹ ورک پر خودکار طور پر پتا لگایا گیا</translation>
+<translation id="1201531400148387818">سائٹس ان ناموں کی بنیاد پر خصوصیات منتخب کرتی ہیں۔ WebGL اور WebGPU کی فیلڈز ایک ساتھ پُر کریں۔ کارڈ جو کچھ بناتا ہے وہ اور اس کی حدود اب بھی اصل ہی رہتی ہیں۔</translation>
+<translation id="1351838669648395705">دونوں پُر کریں، <ph name="MIN" /> سے <ph name="MAX" /> تک</translation>
+<translation id="1369556353305398340">سسٹم کا ورژن</translation>
+<translation id="147982357559798527">تبدیل شدہ</translation>
+<translation id="1881445033931614352">کی بورڈ لے آؤٹ</translation>
+<translation id="189131262425584763">آپ کی ٹائپنگ ویسی ہی رہتی ہے۔ آپ ٹیکسٹ فیلڈ میں جو کلیدیں دباتے ہیں، ان سے اب بھی آپ کا لے آؤٹ ظاہر ہوتا ہے۔ اگر لے آؤٹ میں لاطینی حروف نہیں ہیں تو اس کے ساتھ والا لاطینی لے آؤٹ منتخب کریں۔</translation>
+<translation id="1956369588904245736">ایسی اقدار منتخب کریں جو ایک دوسرے سے میل کھاتی ہوں: بے میل امتزاج سے آپ کو پہچاننا آسان ہو جاتا ہے۔ یہ ترتیبات آپ کو غیر مرئی نہیں بناتیں۔</translation>
+<translation id="1967417475080096971">طول بلد</translation>
+<translation id="1969644121137753059">WebRTC کو پراکسی کے پیچھے رکھیں</translation>
+<translation id="2004015559943614720">پروسیسرز کی تعداد</translation>
+<translation id="2059913712424898428">ٹائم زون</translation>
+<translation id="2090210966621705420">http://‎ والی سائٹس پراکسی کے بغیر کھلیں گی۔ HTTP پراکسی یا SOCKS سرور درج کریں۔</translation>
+<translation id="2143778271340628265">دستی پراکسی کنفیگریشن</translation>
+<translation id="2154981873823786706">خودکار کنفیگریشن کا پتہ</translation>
+<translation id="2236824477549245212">کوئی پراکسی نہیں</translation>
+<translation id="2270972234627274778">مثال: 15.5.0۔ کھلے ہوئے صفحات کو یہ ورژن تب ملتا ہے جب آپ انہیں دوبارہ لوڈ کرتے ہیں۔</translation>
+<translation id="2295089965799112237">سائٹس اب بھی آپ سے اجازت طلب کرتی ہیں۔ یہاں کوئی قدر نہ ہونے پر انہیں کوئی مقام نہیں ملتا۔</translation>
+<translation id="2502089770956429811">براؤزر کی ونڈو اس اسکرین سے بڑی ہے۔ سائٹس کو صفحہ کے سائز سے اس کا پتا چل جاتا ہے۔</translation>
+<translation id="2503344741188239552">انگریزی کی بورڈ کے زیادہ سے زیادہ 256 حروف، ہندسے اور علامات</translation>
+<translation id="2620436844016719705">سسٹم</translation>
+<translation id="2631006050119455616">محفوظ کردہ</translation>
+<translation id="2743906541916312238">آپ منتخب کر سکتے ہیں کہ سائٹس اصل اقدار کی جگہ کیا دیکھیں۔ فیلڈ خالی ہونے پر سائٹس کو اصل قدر ملتی ہے۔</translation>
+<translation id="2766348223261098352">https://‎ والی سائٹس پراکسی کے بغیر کھلیں گی۔ HTTPS پراکسی یا SOCKS سرور درج کریں۔</translation>
+<translation id="2787456405556272978">فیلڈز کو <ph name="FILE" /> سے پُر کر دیا گیا ہے۔ محفوظ کرنے پر یہ اقدار لاگو ہو جائیں گی۔</translation>
+<translation id="2805641238887118362">آپ کے کمپیوٹر کی پراکسی ترتیبات استعمال ہو رہی ہیں</translation>
+<translation id="2864738694809993477">HTTPS پراکسی</translation>
+<translation id="2898231248519671168">براؤزر کی پیمائش کے مطابق</translation>
+<translation id="2959523800415091754">اپنے کمپیوٹر کی پراکسی ترتیبات استعمال کریں</translation>
+<translation id="3441653493275994384">اسکرین</translation>
+<translation id="3464574438355050527">اقدار برآمد کریں</translation>
+<translation id="3547954654003013442">پراکسی ترتیبات</translation>
+<translation id="3589721283676262955">مثال: intranet, .example.org, 192.168.1.0/24۔ اس کمپیوٹر (localhost, 127.0.0.1, ::1) تک رسائی ہمیشہ پراکسی کے بغیر ہوتی ہے۔</translation>
+<translation id="3644896802912593514">چوڑائی</translation>
+<translation id="3797481770205151265">گرافکس کارڈ</translation>
+<translation id="3895118392346302707">WebGL وینڈر</translation>
+<translation id="3914280198113113871">ایسا پتہ درج کریں جو http://‎ یا https://‎ سے شروع ہوتا ہو</translation>
+<translation id="4022162704588805604">دونوں پُر کریں۔ عرض بلد ‎-90 سے 90 تک اور طول بلد ‎-180 سے 180 تک ہوتا ہے۔</translation>
+<translation id="4059798278462901486">اسٹوریج کی حد (MB)</translation>
+<translation id="4255540211798886751">عرض بلد</translation>
+<translation id="4275332782077303656"><ph name="MIN" /> سے <ph name="MAX" /> تک</translation>
+<translation id="4512671416583568968">براؤزر یہ فائل استعمال نہیں کر سکتا۔ یہ خراب ہے یا کسی اور قسم کی ہے۔</translation>
+<translation id="5001605210539448813">یہ صرف وہ نمبر ہے جو سائٹس دیکھتی ہیں۔ براؤزر اب بھی اصل خالی جگہ کے مطابق ہی کام کرتا ہے۔</translation>
+<translation id="5027378039654474573">کم از کم ایک پراکسی درج کریں</translation>
+<translation id="5049109297521609200">ڈاؤن لوڈ کے صفحات اسی کی بنیاد پر فائل منتخب کرتے ہیں۔ کچھ سائٹس اصل قسم کا پتا لگا سکتی ہیں۔</translation>
+<translation id="508524745428098567">میزبان نام یا IP پتہ درج کریں</translation>
+<translation id="5154917547274118687">میموری</translation>
+<translation id="524341258444014310">WebGPU وینڈر</translation>
+<translation id="5285220537801808980">ان پتوں کے لیے پراکسی نہیں</translation>
+<translation id="5326002934390856126">اپنے کمپیوٹر کی ترتیبات کھولیں</translation>
+<translation id="5331225357376190731">SOCKS v5 پاس ورڈ کو مرموز کاری کے بغیر سرور پر بھیجتا ہے۔</translation>
+<translation id="547506118026638362">خودکار پراکسی کنفیگریشن کا پتہ</translation>
+<translation id="5490663281875878631">سائٹس پر وقت آپ کے انتخاب کے مطابق ہوتا ہے، کیلنڈر اور ای میل میں بھی۔</translation>
+<translation id="5493883466032840609">WebGPU آرکیٹیکچر</translation>
+<translation id="5576447161885974762">درآمد کو کالعدم کریں</translation>
+<translation id="5646376287012673985">مقام</translation>
+<translation id="5814126672212206791">کنکشن کی قسم</translation>
+<translation id="5860033963881614850">آف</translation>
+<translation id="6110112964571667195">یہ فائل کسی اور قسم کے کمپیوٹر کے لیے ہے: <ph name="OTHER_COMPUTER" />۔ اس کمپیوٹر کی قسم: <ph name="THIS_COMPUTER" /></translation>
+<translation id="6136018714429107506">چھوٹے حروف، ہندسے اور ہائفن، مثلاً metal-3</translation>
+<translation id="6239131942314889619">سائٹس اس سائز کی صرف ایک اسکرین دیکھتی ہیں۔ صفحہ کا سائز اب بھی اصل ہی رہتا ہے۔ ہو سکتا ہے کہ پوری اسکرین والی کچھ گیمز اسکرین پر فٹ نہ ہوں۔</translation>
+<translation id="6263743828275173823">زیادہ سے زیادہ 64 حروف، ہندسے اور علامات، جن میں کم از کم ایک ہندسہ ہو اور علامات اقتباس نہ ہوں</translation>
+<translation id="6358908927127562607">سائٹس ایک ساتھ تقریباً اتنے ہی ٹاسکس شروع کرتی ہیں۔ زیادہ تعداد سے زیادہ میموری استعمال ہوتی ہے، کم تعداد سے بھاری صفحات مزید سست ہو جاتے ہیں۔</translation>
+<translation id="6370129230652761889">اس کمپیوٹر کے مطابق: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">فارمز میں براؤزر کی اپنی وارننگز اور تاریخ کی فیلڈز تبدیل نہیں ہوتیں۔</translation>
+<translation id="646727171725540434">HTTP پراکسی</translation>
+<translation id="6501960642674829622">براؤزر کی زبان: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">برآمد کردہ فائل میں اس کمپیوٹر کی قسم، جیسے macOS ARM، شامل ہوتی ہے، لیکن آپ کا مقام کبھی شامل نہیں ہوتا۔</translation>
+<translation id="6657585470893396449">پاس ورڈ</translation>
+<translation id="6694018692653151375">Linux پر براؤزرز خالی ورژن بھیجتے ہیں۔ یہاں کوئی قدر درج کرنے سے آپ دوسروں سے الگ نظر آتے ہیں۔</translation>
+<translation id="6818889148537449468">تاریخوں اور نمبرز کا فارمیٹ</translation>
+<translation id="6839797387432217952">سائٹس دو مختلف گرافکس کارڈز دیکھ سکتی ہیں۔ باقی فیلڈز بھی پُر کریں۔</translation>
+<translation id="6841085514005402428">اس پراکسی کو HTTPS کے لیے بھی استعمال کریں</translation>
+<translation id="6935191100461940308">سائٹس اس کمپیوٹر کے بارے میں کیا دیکھتی ہیں</translation>
+<translation id="6965648386495488594">پورٹ</translation>
+<translation id="7030154770714062516">تبدیل شدہ اقدار: <ph name="COUNT" /></translation>
+<translation id="7041964446309059643">دستی</translation>
+<translation id="7047626743808023828">اس نیٹ ورک کے لیے پراکسی ترتیبات کا خودکار طور پر پتا لگائیں</translation>
+<translation id="7072770701895570330">SOCKS سرور</translation>
+<translation id="7234522620025253023">SOCKS v4 سائٹس کے نام اسی کمپیوٹر پر تلاش کرتا ہے۔ آپ کا نیٹ ورک دیکھ سکتا ہے کہ آپ کون سی سائٹس کھولتے ہیں۔</translation>
+<translation id="7376703799607932188">محفوظ کرنے کے بعد سائٹس کو درج ذیل کی اصل قدر دوبارہ ملے گی: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">اقدار درآمد کریں</translation>
+<translation id="7488498708441521185">اسکرین کا سائز ایسے ڈسپلے کا ہے جس کی اسکیلنگ اس ڈسپلے سے مختلف ہے۔ سائٹس کو اس فرق کا پتا چل سکتا ہے۔</translation>
+<translation id="7578402376305887656">کچھ بھی درآمد نہیں ہوا۔ براؤزر درج ذیل کی قدر قبول نہیں کرتا: <ph name="FIELDS" /></translation>
+<translation id="768917650209391873">WebGL گرافکس کارڈ</translation>
+<translation id="7737669405230747768">آڈیو اور ویڈیو کالز والی سائٹس سے آپ کا IP پتہ چھپاتا ہے۔ ہو سکتا ہے کہ کچھ کالز منسلک نہ ہوں۔</translation>
+<translation id="7759809451544302770">اختیاری</translation>
+<translation id="7799734129104901582">سسٹم بارز کی اونچائی</translation>
+<translation id="7870173389894442830">SOCKS v5 میں ہر ایک کے لیے زیادہ سے زیادہ 255 حروف کی اجازت ہے</translation>
+<translation id="7925250176595237120">پہلی ترجیحی زبان: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">زبانوں کی جو فہرست سائٹس دیکھتی ہیں وہ "زبانیں" صفحہ پر ہے۔</translation>
+<translation id="7982283708762922719">اونچائی</translation>
+<translation id="7982789257301363584">نیٹ ورک</translation>
+<translation id="815305290464913149">اصل اقدار استعمال کریں</translation>
+<translation id="8300645172581394368">وقت اور زبان</translation>
+<translation id="8406809053728864931">اس سسٹم میں کوئی keyring نہیں ہے، اس لیے پاس ورڈ صرف اس وقت تک رکھا جاتا ہے جب تک آپ براؤزر بند نہیں کر دیتے۔</translation>
+<translation id="8461914792118322307">پراکسی</translation>
+<translation id="8503813439785031346">صارف کا نام</translation>
+<translation id="855561808240326393">پروسیسر کی قسم</translation>
+<translation id="8563499833961767021">ٹائم زون، سسٹم، گرافکس کارڈ، اسکرین، مقام اور مزید</translation>
+<translation id="8674080716101255353">پروسیسر اور میموری</translation>
+<translation id="885701979325669005">اسٹوریج</translation>
+<translation id="8918283623107453655">1 سے 65535 تک</translation>
+<translation id="9041845219447113893">اس کمپیوٹر کے مطابق</translation>
+<translation id="9213808641768883755">جن سائٹس کو آپ اجازت دیتے ہیں، انہیں وہ مقام ملتا ہے جو آپ نے درج کیا ہے۔ مقام درج نہ ہونے پر انہیں کوئی مقام نہیں ملتا۔</translation>
+<translation id="934607490420551900">سائٹس اسی کی بنیاد پر ویڈیوز اور تصاویر کا معیار منتخب کرتی ہیں۔</translation></translationbundle>

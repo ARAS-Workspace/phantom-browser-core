@@ -473,6 +473,10 @@ class SettingsSystemPageTest : public SettingsBrowserTest {
  private:
 };
 
+IN_PROC_BROWSER_TEST_F(SettingsSystemPageTest, ProxyDialog) {
+  RunTest("settings/proxy_dialog_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsSystemPageTest, SystemPage) {
   RunTest("settings/system_page_test.js", "mocha.run()");
 }
@@ -628,6 +632,10 @@ IN_PROC_BROWSER_TEST_F(SettingsPrivacyPageTest,
                        CookiesSubpageRedesignDisabled) {
   RunTest("settings/privacy_page_test.js",
           "runMochaSuite('CookiesSubpageRedesignDisabled')");
+}
+
+IN_PROC_BROWSER_TEST_F(SettingsPrivacyPageTest, SiteInfoDialog) {
+  RunTest("settings/site_info_dialog_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(SettingsPrivacyPageTest, CookiesSubpage) {

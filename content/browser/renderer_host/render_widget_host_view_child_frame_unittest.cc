@@ -17,9 +17,13 @@
 #include "build/build_config.h"
 #include "cc/trees/render_frame_metadata.h"
 #include "components/input/child_frame_input_helper.h"
+#include "components/viz/common/hit_test/hit_test_query.h"
 #include "components/viz/common/surfaces/parent_local_surface_id_allocator.h"
+#include "components/viz/host/host_frame_sink_manager.h"
 #include "components/viz/test/begin_frame_args_test.h"
 #include "components/viz/test/fake_external_begin_frame_source.h"
+#include "components/viz/test/host_frame_sink_manager_test_api.h"
+#include "content/browser/compositor/surface_utils.h"
 #include "content/browser/gpu/compositor_util.h"
 #include "content/browser/renderer_host/cross_process_frame_connector.h"
 #include "content/browser/renderer_host/frame_token_message_queue.h"
@@ -229,8 +233,34 @@ class MockRenderWidgetHostView : public TestRenderWidgetHostView {
     return &selection_manager_;
   }
 
+  void UpdateTooltipFromKeyboard(const std::u16string& tooltip_text,
+                                 const gfx::Rect& bounds) override {
+    last_tooltip_text_ = tooltip_text;
+    last_tooltip_bounds_ = bounds;
+  }
+
+  void ClearKeyboardTriggeredTooltip() override {
+    last_tooltip_text_.clear();
+    last_tooltip_bounds_ = gfx::Rect();
+    tooltip_cleared_ = true;
+  }
+
+  const viz::FrameSinkId& GetFrameSinkId() const override {
+    return frame_sink_id_;
+  }
+  viz::FrameSinkId GetRootFrameSinkId() override { return frame_sink_id_; }
+
+  const std::u16string& last_tooltip_text() const { return last_tooltip_text_; }
+  const gfx::Rect& last_tooltip_bounds() const { return last_tooltip_bounds_; }
+  bool tooltip_cleared() const { return tooltip_cleared_; }
+  void reset_tooltip_cleared() { tooltip_cleared_ = false; }
+
  private:
+  viz::FrameSinkId frame_sink_id_{999, 999};
   TestTouchSelectionControllerClientManager selection_manager_;
+  std::u16string last_tooltip_text_;
+  gfx::Rect last_tooltip_bounds_;
+  bool tooltip_cleared_ = false;
 };
 
 class RenderWidgetHostViewChildFrameTest

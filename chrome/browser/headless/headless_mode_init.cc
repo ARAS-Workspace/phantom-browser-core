@@ -22,11 +22,12 @@
 #include "chrome/browser/headless/headless_mode_switches.h"
 #include "chrome/common/chrome_paths_internal.h"
 #include "chrome/common/chrome_switches.h"
+#include "components/headless/gpu_util/headless_gpu_util.h"  // nogncheck
 #include "content/public/common/content_switches.h"
+#include "ui/gl/gl_switches.h"                               // nogncheck
+#include "ui/ozone/public/ozone_switches.h"                  // nogncheck
 
 #if BUILDFLAG(IS_LINUX)
-#include "ui/gl/gl_switches.h"               // nogncheck
-#include "ui/ozone/public/ozone_switches.h"  // nogncheck
 #endif
 
 namespace headless {
@@ -104,8 +105,7 @@ class HeadlessModeHandleImpl : public HeadlessModeHandle {
     if (!command_line.HasSwitch(switches::kUseGL) &&
         !command_line.HasSwitch(switches::kUseANGLE) &&
         !command_line.HasSwitch(switches::kEnableGPU)) {
-      command_line.AppendSwitchASCII(
-          switches::kUseANGLE, gl::kANGLEImplementationSwiftShaderForWebGLName);
+      ConfigureHeadlessSwiftShaderCommandLine(command_line);
     }
 #endif  // BUILDFLAG(IS_LINUX)
 

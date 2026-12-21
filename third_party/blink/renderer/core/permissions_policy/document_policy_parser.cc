@@ -54,7 +54,7 @@ std::optional<PolicyValue> ItemToPolicyValue(
         return std::nullopt;
       }
       std::optional<int32_t> enum_value =
-          DocumentPolicyEnumTokenToValue(feature, item.GetString());
+          DocumentPolicyEnumTokenToValue(feature, item.GetToken());
       if (!enum_value) {
         return std::nullopt;
       }
@@ -69,7 +69,7 @@ std::optional<std::string> ItemToString(
     const net::structured_headers::Item& item) {
   if (item.Type() != net::structured_headers::Item::ItemType::kTokenType)
     return std::nullopt;
-  return item.GetString();
+  return item.GetToken();
 }
 
 struct ParsedFeature {

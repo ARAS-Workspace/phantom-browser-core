@@ -6,7 +6,10 @@
 
 #include <stddef.h>
 
+#include <algorithm>
+#include <memory>
 #include <ranges>
+#include <tuple>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
@@ -14,6 +17,7 @@
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_glitch_info.h"
 #include "media/base/audio_parameters.h"
@@ -45,6 +49,15 @@ std::vector<base::span<float>> GetChannelSpans(media::AudioBus* bus) {
     channel_spans.push_back(channel);
   }
   return channel_spans;
+}
+
+// Returns true if every frame at or after `start_frame` is zero.
+bool AreTrailingFramesZero(const media::AudioBus* bus, int start_frame) {
+  return std::ranges::all_of(bus->AllChannels(), [start_frame](auto channel) {
+    return std::ranges::all_of(
+        channel.subspan(static_cast<size_t>(start_frame)),
+        [](float sample) { return sample == 0.0f; });
+  });
 }
 
 }  // namespace
@@ -355,6 +368,36 @@ TEST_F(WebAudioSourceProviderImplTest, CopyAudioCBTainted) {
   testing::Mock::VerifyAndClear(mock_sink_.get());
 }
 
+// Verify that frames past those written by the renderer are zeroed, both in
+// the bus passed to CopyAudioCB and in the rendered bus.
+TEST_F(WebAudioSourceProviderImplTest, CopyAudioCBZeroesUnrenderedFrames) {
+  constexpr float kStaleSampleValue = 1.0f;
+
+  wasp_impl_->Initialize(params_, &fake_callback_);
+
+  base::test::TestFuture<std::unique_ptr<media::AudioBus>, uint32_t, int>
+      copy_future;
+  wasp_impl_->SetCopyAudioCallback(copy_future.GetRepeatingCallback());
+
+  // Simulate a bus that still contains samples from another source.
+  const auto bus = media::AudioBus::Create(params_);
+  for (auto channel : bus->AllChannels()) {
+    std::ranges::fill(channel, kStaleSampleValue);
+  }
+
+  fake_callback_.set_half_fill(true);
+  const int frames_rendered = Render(bus.get());
+  ASSERT_EQ(frames_rendered, bus->frames() / 2);
+
+  std::unique_ptr<media::AudioBus> bus_copy = std::get<0>(copy_future.Take());
+  ASSERT_TRUE(bus_copy);
+  EXPECT_TRUE(AreTrailingFramesZero(bus_copy.get(), frames_rendered));
+  EXPECT_TRUE(AreTrailingFramesZero(bus.get(), frames_rendered));
+
+  wasp_impl_->ClearCopyAudioCallback();
+  testing::Mock::VerifyAndClear(mock_sink_.get());
+}
+
 TEST_F(WebAudioSourceProviderImplTest, MultipleInitializeWithSetClient) {
   // setClient() with a nullptr client should do nothing if no client is set.
   wasp_impl_->SetClient(nullptr);
@@ -464,5 +507,31 @@ TEST_F(WebAudioSourceProviderImplTest, SetClientCallback) {
   wasp_impl_->SetClient(this);
   base::RunLoop().RunUntilIdle();
   ::testing::Mock::VerifyAndClearExpectations(this);
+}
+
+TEST_F(WebAudioSourceProviderImplTest, ProvideInputAfterClientCleared) {
+  SetClient(this, /*expect_format=*/false);
+  EXPECT_CALL(*this, SetFormat(params_.channels(), params_.sample_rate()));
+  wasp_impl_->Initialize(params_, &fake_callback_);
+  base::RunLoop().RunUntilIdle();
+
+  wasp_impl_->Start();
+  wasp_impl_->Play();
+
+  // Disconnect the client while `state_` is still `kPlaying` (e.g. during
+  // media element teardown before player shutdown completes).
+  wasp_impl_->SetClient(nullptr);
+
+  auto bus = media::AudioBus::Create(params_);
+  for (auto channel : bus->AllChannels()) {
+    std::ranges::fill(channel, 1.0f);
+  }
+  std::vector<base::span<float>> audio_data = GetChannelSpans(bus.get());
+
+  auto zero_bus = media::AudioBus::Create(params_);
+  zero_bus->Zero();
+
+  wasp_impl_->ProvideInput(audio_data, params_.frames_per_buffer());
+  EXPECT_TRUE(CompareBusses(bus.get(), zero_bus.get()));
 }
 }  // namespace blink

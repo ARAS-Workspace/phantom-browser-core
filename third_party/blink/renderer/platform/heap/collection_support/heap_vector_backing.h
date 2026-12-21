@@ -9,6 +9,7 @@
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/utils.h"
 #include "third_party/blink/renderer/platform/heap/custom_spaces.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -78,7 +79,8 @@ class alignas(T) HeapVectorBacking final
     static_assert(sizeof(ClassType) == alignof(ClassType),
                   "Class declaration changed");
     DCHECK_GE(wanted_array_size, sizeof(ClassType));
-    return cppgc::AdditionalBytes{wanted_array_size - sizeof(ClassType)};
+    return cppgc::AdditionalBytes{
+        base::checked_cast<uint32_t>(wanted_array_size - sizeof(ClassType))};
   }
 };
 

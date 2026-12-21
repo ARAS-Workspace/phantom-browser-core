@@ -132,9 +132,6 @@ BASE_FEATURE(kV8ShortBuiltinCalls, kFeatureDefaultStateControlledByV8);
 // Enables fast API calls in TurboFan.
 BASE_FEATURE(kV8TurboFastApiCalls, kFeatureDefaultStateControlledByV8);
 
-// Enables faster DOM methods for megamorphic ICs
-BASE_FEATURE(kV8MegaDomIC, kFeatureDefaultStateControlledByV8);
-
 // Faster object cloning
 BASE_FEATURE(kV8SideStepTransitions, kFeatureDefaultStateControlledByV8);
 

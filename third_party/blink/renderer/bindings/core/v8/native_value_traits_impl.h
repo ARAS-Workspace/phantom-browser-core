@@ -254,13 +254,12 @@ class CORE_EXPORT NativeValueTraitsStringAdapter {
   NativeValueTraitsStringAdapter(const NativeValueTraitsStringAdapter&) =
       delete;
   NativeValueTraitsStringAdapter(NativeValueTraitsStringAdapter&&) = default;
-  explicit NativeValueTraitsStringAdapter(v8::Isolate* isolate,
-                                          v8::Local<v8::String> value)
+  NativeValueTraitsStringAdapter(v8::Isolate* isolate,
+                                 v8::Local<v8::String> value)
       : v8_string_(value), isolate_(isolate) {}
-  explicit NativeValueTraitsStringAdapter(v8::Isolate* isolate,
-                                          const String& value)
+  NativeValueTraitsStringAdapter(v8::Isolate* isolate, const String& value)
       : isolate_(isolate), wtf_string_(value) {}
-  explicit NativeValueTraitsStringAdapter(v8::Isolate* isolate, int32_t value)
+  NativeValueTraitsStringAdapter(v8::Isolate* isolate, int32_t value)
       : isolate_(isolate), wtf_string_(ToBlinkString(value)) {}
 
   NativeValueTraitsStringAdapter& operator=(
@@ -298,20 +297,14 @@ class CORE_EXPORT NativeValueTraitsStringAdapter {
     return StringType(wtf_string_);
   }
 
-  StringView ToStringView() const& {
-    if (!v8_string_.IsEmpty()) [[likely]] {
-      return ToBlinkStringView(isolate_, v8_string_, string_view_backing_store_,
-                               kExternalize);
-    }
-    return wtf_string_;
-  }
+  StringView ToStringView() const&;
 
   // Careful here, ordering some of the members here (mainly the isolate) may
   // be important in the hot path. Having the isolate the second member showed
   // a performance gain on MacOS arm (see crbug.com/1482549).
   v8::Local<v8::String> v8_string_;
   v8::Isolate* isolate_ = nullptr;
-  String wtf_string_;
+  mutable String wtf_string_;
   mutable StringView::StackBackingStore string_view_backing_store_;
 };
 
@@ -1648,11 +1641,8 @@ template <>
 struct NativeValueTraits<IDLNullable<IDLOnErrorEventHandler>>;
 
 namespace bindings {
-bool CORE_EXPORT ThrowIfResizable(v8::Local<v8::ArrayBuffer> array_buffer,
+bool CORE_EXPORT ThrowIfResizable(v8::Local<v8::ArrayBufferBase> array_buffer,
                                   ExceptionState& exception_state);
-bool CORE_EXPORT
-ThrowIfResizable(v8::Local<v8::SharedArrayBuffer> shared_array_buffer,
-                 ExceptionState& exception_state);
 }  // namespace bindings
 
 template <typename T>
@@ -1692,13 +1682,12 @@ struct NativeValueTraits<T> : public NativeValueTraitsBase<T> {
     if (value->IsArrayBufferView()) {
       v8::Local<v8::ArrayBufferView> view = value.As<v8::ArrayBufferView>();
       if (view->HasBuffer()) {
-        v8::Local<v8::ArrayBuffer> array_buffer = view->Buffer();
+        v8::Local<v8::ArrayBufferBase> array_buffer = view->GetBuffer();
         if (!bindings::ThrowIfResizable(array_buffer, exception_state))
             [[unlikely]] {
           return result;
         }
-        if (!T::allow_shared && array_buffer->GetBackingStore()->IsShared())
-            [[unlikely]] {
+        if (!T::allow_shared && array_buffer->IsShared()) [[unlikely]] {
           exception_state.ThrowTypeError(
               "The provided ArrayBufferView value must not be shared.");
           return result;
@@ -1732,13 +1721,12 @@ struct NativeValueTraits<T> : public NativeValueTraitsBase<T> {
     if (Traits::IsViewOfType(value)) [[likely]] {
       v8::Local<v8::ArrayBufferView> view = value.As<v8::ArrayBufferView>();
       if (view->HasBuffer()) {
-        v8::Local<v8::ArrayBuffer> array_buffer = view->Buffer();
+        v8::Local<v8::ArrayBufferBase> array_buffer = view->GetBuffer();
         if (!bindings::ThrowIfResizable(array_buffer, exception_state))
             [[unlikely]] {
           return result;
         }
-        if (!T::allow_shared && array_buffer->GetBackingStore()->IsShared())
-            [[unlikely]] {
+        if (!T::allow_shared && array_buffer->IsShared()) [[unlikely]] {
           exception_state.ThrowTypeError(
               "The provided ArrayBufferView value must not be shared.");
           return result;

@@ -867,12 +867,13 @@ void GLES2DecoderTestBase::SetupExpectationsForFramebufferClearing(
     GLint restore_scissor_x,
     GLint restore_scissor_y,
     GLsizei restore_scissor_width,
-    GLsizei restore_scissor_height) {
+    GLsizei restore_scissor_height,
+    GLenum clear_error) {
   SetupExpectationsForFramebufferClearingMulti(
       0, 0, target, clear_bits, restore_red, restore_green, restore_blue,
       restore_alpha, restore_stencil, restore_depth, restore_scissor_test,
       restore_scissor_x, restore_scissor_y, restore_scissor_width,
-      restore_scissor_height);
+      restore_scissor_height, clear_error);
 }
 
 void GLES2DecoderTestBase::SetupExpectationsForRestoreClearState(
@@ -924,7 +925,8 @@ void GLES2DecoderTestBase::SetupExpectationsForFramebufferClearingMulti(
     GLint restore_scissor_x,
     GLint restore_scissor_y,
     GLsizei restore_scissor_width,
-    GLsizei restore_scissor_height) {
+    GLsizei restore_scissor_height,
+    GLenum clear_error) {
   // TODO(gman): Figure out why InSequence stopped working.
   // InSequence sequence;
   EXPECT_CALL(*gl_, CheckFramebufferStatusEXT(target))
@@ -961,6 +963,13 @@ void GLES2DecoderTestBase::SetupExpectationsForFramebufferClearingMulti(
         .Times(1)
         .RetiresOnSaturation();
   }
+  // ClearUnclearedAttachments() drains pre-existing driver errors before the
+  // clear and peeks afterwards, so that a clear that failed is not committed
+  // as "cleared".
+  EXPECT_CALL(*gl_, GetError())
+      .WillOnce(Return(GL_NO_ERROR))
+      .WillOnce(Return(clear_error))
+      .RetiresOnSaturation();
   EXPECT_CALL(*gl_, Clear(clear_bits))
       .Times(1)
       .RetiresOnSaturation();
@@ -2320,7 +2329,8 @@ void GLES2DecoderPassthroughTestBase::SetUp() {
   // Ensure we're running with Null Backend.
   ASSERT_EQ(gl::GetANGLEImplementation(), gl::ANGLEImplementation::kNull);
 
-  scoped_refptr<gles2::FeatureInfo> feature_info = new gles2::FeatureInfo();
+  scoped_refptr<gles2::FeatureInfo> feature_info =
+      new gles2::FeatureInfo(workarounds_for_test_, GpuFeatureInfo());
   group_ = MakeRefCounted<gles2::ContextGroup>(
       gpu_preferences_, /*memory_tracker=*/nullptr, &shader_translator_cache_,
       &framebuffer_completeness_cache_, feature_info,

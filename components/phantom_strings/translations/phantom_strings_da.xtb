@@ -1,0 +1,111 @@
+<?xml version="1.0" ?>
+<!DOCTYPE translationbundle>
+<translationbundle lang="da">
+<translation id="1128042164797692125">Ikke en gyldig adresse: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Angiv den skalerede størrelse, ligesom de grå tal i felterne.</translation>
+<translation id="1147403852086132870">Registreret automatisk på dette netværk</translation>
+<translation id="1201531400148387818">Websites vælger funktioner ud fra disse navne. Udfyld både WebGL- og WebGPU-felterne. Websites ser stadig, hvad kortet faktisk tegner, og hvilke grænser det har.</translation>
+<translation id="1351838669648395705">Udfyld begge felter, <ph name="MIN" /> til <ph name="MAX" /></translation>
+<translation id="1369556353305398340">Systemversion</translation>
+<translation id="147982357559798527">Ændret</translation>
+<translation id="1881445033931614352">Tastaturlayout</translation>
+<translation id="189131262425584763">Du skriver som før. De taster, du trykker på i et tekstfelt, afslører stadig dit layout. Hvis et layout ikke har latinske bogstaver, skal du vælge det latinske layout, der bruges sammen med det.</translation>
+<translation id="1956369588904245736">Vælg værdier, der passer sammen: En usædvanlig blanding gør dig lettere at genkende. Disse indstillinger gør dig ikke usynlig.</translation>
+<translation id="1967417475080096971">Længdegrad</translation>
+<translation id="1969644121137753059">Send WebRTC via proxyen</translation>
+<translation id="2004015559943614720">Antal processorer</translation>
+<translation id="2059913712424898428">Tidszone</translation>
+<translation id="2090210966621705420">Websites med http:// vil blive åbnet uden proxy. Angiv en HTTP-proxy eller en SOCKS-server.</translation>
+<translation id="2143778271340628265">Manuel proxykonfiguration</translation>
+<translation id="2154981873823786706">Adresse til automatisk konfiguration</translation>
+<translation id="2236824477549245212">Ingen proxy</translation>
+<translation id="2270972234627274778">Eksempel: 15.5.0. Åbne sider får versionen, når du genindlæser dem.</translation>
+<translation id="2295089965799112237">Websites anmoder stadig om din tilladelse. Uden en værdi her får de ingen placering.</translation>
+<translation id="2502089770956429811">Browservinduet er større end denne skærm. Websites kan se det på sidens størrelse.</translation>
+<translation id="2503344741188239552">Højst 256 bogstaver, cifre og symboler fra det engelske tastatur</translation>
+<translation id="2620436844016719705">System</translation>
+<translation id="2631006050119455616">Gemt</translation>
+<translation id="2743906541916312238">Du kan vælge, hvad websites ser i stedet for de faktiske værdier. Hvis et felt er tomt, får de den faktiske værdi.</translation>
+<translation id="2766348223261098352">Websites med https:// vil blive åbnet uden proxy. Angiv en HTTPS-proxy eller en SOCKS-server.</translation>
+<translation id="2787456405556272978">Felterne er udfyldt med oplysningerne fra <ph name="FILE" />. Værdierne træder i kraft, når du gemmer.</translation>
+<translation id="2805641238887118362">Bruger computerens proxyindstillinger</translation>
+<translation id="2864738694809993477">HTTPS-proxy</translation>
+<translation id="2898231248519671168">Målt af browseren</translation>
+<translation id="2959523800415091754">Brug computerens proxyindstillinger</translation>
+<translation id="3441653493275994384">Skærm</translation>
+<translation id="3464574438355050527">Eksportér værdier</translation>
+<translation id="3547954654003013442">Proxyindstillinger</translation>
+<translation id="3589721283676262955">Eksempel: .example.org, intranet, 192.168.1.0/24. Der oprettes altid forbindelse til denne computer (localhost, 127.0.0.1, ::1) uden om proxyen.</translation>
+<translation id="3644896802912593514">Bredde</translation>
+<translation id="3797481770205151265">Grafikkort</translation>
+<translation id="3895118392346302707">WebGL-producent</translation>
+<translation id="3914280198113113871">Angiv en adresse, der starter med http:// eller https://</translation>
+<translation id="4022162704588805604">Udfyld begge felter. Breddegraden skal være fra -90 til 90 og længdegraden fra -180 til 180.</translation>
+<translation id="4059798278462901486">Grænse for lagerplads i MB</translation>
+<translation id="4255540211798886751">Breddegrad</translation>
+<translation id="4275332782077303656"><ph name="MIN" /> til <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Browseren kan ikke bruge denne fil. Den er beskadiget eller af en anden type.</translation>
+<translation id="5001605210539448813">Dette er kun det tal, som websites ser. Browseren retter sig stadig efter den faktiske ledige plads.</translation>
+<translation id="5027378039654474573">Angiv mindst én proxy</translation>
+<translation id="5049109297521609200">Downloadsider vælger en fil ud fra dette. Nogle websites kan finde frem til den faktiske type.</translation>
+<translation id="508524745428098567">Angiv et hostname eller en IP-adresse</translation>
+<translation id="5154917547274118687">Hukommelse</translation>
+<translation id="524341258444014310">WebGPU-producent</translation>
+<translation id="5285220537801808980">Ingen proxy til</translation>
+<translation id="5326002934390856126">Åbn computerens indstillinger</translation>
+<translation id="5331225357376190731">SOCKS v5 sender adgangskoden til serveren uden kryptering.</translation>
+<translation id="547506118026638362">Adresse til automatisk proxykonfiguration</translation>
+<translation id="5490663281875878631">Klokkeslæt på websites følger dit valg, også i kalendere og mails.</translation>
+<translation id="5493883466032840609">WebGPU-arkitektur</translation>
+<translation id="5576447161885974762">Fortryd importen</translation>
+<translation id="5646376287012673985">Placering</translation>
+<translation id="5814126672212206791">Forbindelsestype</translation>
+<translation id="5860033963881614850">Fra</translation>
+<translation id="6110112964571667195">Denne fil er til en anden type computer: <ph name="OTHER_COMPUTER" />. Denne computers type: <ph name="THIS_COMPUTER" /></translation>
+<translation id="6136018714429107506">Små bogstaver, cifre og bindestreger, f.eks. metal-3</translation>
+<translation id="6239131942314889619">Websites ser en enkelt skærm i denne størrelse. Sidens størrelse er stadig den faktiske. Nogle spil i fuld skærm passer muligvis ikke til skærmen.</translation>
+<translation id="6263743828275173823">Højst 64 bogstaver, cifre og symboler, heraf mindst ét ciffer og ingen citationstegn</translation>
+<translation id="6358908927127562607">Websites starter cirka så mange opgaver på én gang. Et højt antal bruger mere hukommelse, og et lavt antal gør tunge sider langsommere.</translation>
+<translation id="6370129230652761889">Samme som på denne computer: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Browserens egne advarsler og datofelter i formularer ændres ikke.</translation>
+<translation id="646727171725540434">HTTP-proxy</translation>
+<translation id="6501960642674829622">Browserens sprog: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">En eksporteret fil indeholder denne computers type, f.eks. macOS ARM, men aldrig din placering.</translation>
+<translation id="6657585470893396449">Adgangskode</translation>
+<translation id="6694018692653151375">Browsere på Linux sender en tom version. En værdi her får dig til at skille dig ud.</translation>
+<translation id="6818889148537449468">Dato- og talformat</translation>
+<translation id="6839797387432217952">Websites kan se to forskellige grafikkort. Udfyld også de andre felter.</translation>
+<translation id="6841085514005402428">Brug også denne proxy til HTTPS</translation>
+<translation id="6935191100461940308">Hvad websites kan se om denne computer</translation>
+<translation id="6965648386495488594">Port</translation>
+<translation id="7030154770714062516">Ændrede værdier: <ph name="COUNT" /></translation>
+<translation id="7041964446309059643">Manuel</translation>
+<translation id="7047626743808023828">Registrer automatisk proxyindstillinger for dette netværk</translation>
+<translation id="7072770701895570330">SOCKS-server</translation>
+<translation id="7234522620025253023">SOCKS v4 slår websitenavne op på denne computer. Dit netværk kan se, hvilke websites du åbner.</translation>
+<translation id="7376703799607932188">Når du har gemt, får websites igen den faktiske værdi for: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Importér værdier</translation>
+<translation id="7488498708441521185">Skærmstørrelsen kommer fra en skærm med en anden skalering end denne. Websites kan bemærke forskellen.</translation>
+<translation id="7578402376305887656">Intet blev importeret. Browseren accepterer ikke værdien for: <ph name="FIELDS" /></translation>
+<translation id="768917650209391873">WebGL-grafikkort</translation>
+<translation id="7737669405230747768">Skjuler din IP-adresse over for websites med lyd- og videoopkald. Nogle opkald kan muligvis ikke gennemføres.</translation>
+<translation id="7759809451544302770">Valgfrit</translation>
+<translation id="7799734129104901582">Systemlinjernes højde</translation>
+<translation id="7870173389894442830">SOCKS v5 tillader højst 255 tegn i hvert felt</translation>
+<translation id="7925250176595237120">Første foretrukne sprog: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Listen over de sprog, som websites ser, findes på siden Sprog.</translation>
+<translation id="7982283708762922719">Højde</translation>
+<translation id="7982789257301363584">Netværk</translation>
+<translation id="815305290464913149">Brug de faktiske værdier</translation>
+<translation id="8300645172581394368">Tid og sprog</translation>
+<translation id="8406809053728864931">Dette system har ingen nøglering, så adgangskoden gemmes kun, indtil du lukker browseren.</translation>
+<translation id="8461914792118322307">Proxy</translation>
+<translation id="8503813439785031346">Brugernavn</translation>
+<translation id="855561808240326393">Processortype</translation>
+<translation id="8563499833961767021">Tidszone, system, grafikkort, skærm, placering m.m.</translation>
+<translation id="8674080716101255353">Processor og hukommelse</translation>
+<translation id="885701979325669005">Lagerplads</translation>
+<translation id="8918283623107453655">1 til 65535</translation>
+<translation id="9041845219447113893">Samme som på denne computer</translation>
+<translation id="9213808641768883755">Websites, som du giver tilladelse, får den placering, du har angivet. Hvis du ikke har angivet en, får de ingen placering.</translation>
+<translation id="934607490420551900">Websites vælger kvaliteten af videoer og billeder ud fra dette.</translation></translationbundle>

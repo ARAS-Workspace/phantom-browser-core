@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keeps the Linux CI tree standing on an x86-64 Ubuntu host. core-sync.sh does
 # the same for the mac development tree; this one serves the CI machine, which
-# builds and tests linux x64 natively.
+# builds and tests linux x64 natively and cross-builds the arm64 release.
 set -euo pipefail
 
 STAGES="verify deps configure"
@@ -12,16 +12,20 @@ DEPS_DIR="$TOOLS/.deps"                                    # gclient runs from h
 STAGING="$DEPS_DIR/staging"
 FLAGS="$TOOLS/flags-ci-linux.gn"
 OUT_NAME="ci"
-SYSROOT="$ROOT/build/linux/debian_bullseye_amd64-sysroot"
+RELEASE=0
+TARGET_CPU="x64"
+SYSROOTS="debian_bullseye_amd64-sysroot debian_bullseye_arm64-sysroot"   # under build/linux
 
 # Chromium's DEPS writes its paths with a src/ prefix and does not set
 # use_relative_paths, so gclient's solution name has to be "src". This checkout
 # sits under a different directory name, so .deps/src is a symlink to the root of
 # this tree and gclient works through it. Same arrangement as core-sync.sh.
 usage() {
-    echo "usage: core-sync-linux.sh [stage...]"
+    echo "usage: core-sync-linux.sh [--release [--cpu x64|arm64]] [stage...]"
     echo "stages: $STAGES"
     echo "no stage runs them all, in order"
+    echo "--release works on out/release with flags-release-linux.gn"
+    echo "--cpu arm64 cross-builds the release in out/release-arm64"
 }
 
 die() { echo "core-sync-linux: $*" >&2; exit 1; }
@@ -62,9 +66,13 @@ toolchain_present() {
 }
 
 # printing/BUILD.gn runs cups-config out of the sysroot, so the directory being
-# there is not enough; the same test core-gate-linux.sh makes on the arm64 one.
-sysroot_present() {
-    [ -x "$SYSROOT/usr/bin/cups-config" ]
+# there is not enough; the same test core-gate-linux.sh makes on the mac.
+sysroots_present() {
+    local name
+    for name in $SYSROOTS; do
+        [ -x "$ROOT/build/linux/$name/usr/bin/cups-config" ] || return 1
+    done
+    return 0
 }
 
 stage_verify() {
@@ -93,7 +101,7 @@ stage_deps() {
     head="$(git -C "$ROOT" rev-parse HEAD)"
 
     if [ -f "$marker" ] && [ "$(cat "$marker")" = "$head" ] && deps_paths_present \
-        && toolchain_present && sysroot_present; then
+        && toolchain_present && sysroots_present; then
         say "deps already synced for $head, nothing to do"
         return 0
     fi
@@ -140,16 +148,17 @@ solutions = [
     "custom_deps": {},
     "custom_vars": {
       "checkout_configuration": "small",
-      # flags-ci-linux.gn sets chrome_pgo_phase = 0, so nothing reads a profile.
-      "checkout_pgo_profiles": False,
+      # out/release reads the profiles; out/ci sets chrome_pgo_phase = 0.
+      "checkout_pgo_profiles": True,
     },
   },
 ];
-# The CI machine builds linux x64 and nothing else, so gclient brings the linux
-# entries of DEPS and the amd64 debian sysroot, and no other os or cpu.
+# The CI machine builds linux x64, and linux arm64 for a release, so gclient
+# brings the linux entries of DEPS and the amd64 and arm64 debian sysroots, and
+# no other os or cpu.
 target_os = ['linux'];
 target_os_only = True;
-target_cpu = ['x64'];
+target_cpu = ['x64', 'arm64'];
 target_cpu_only = True;
 EOF
 
@@ -168,8 +177,8 @@ EOF
 
     deps_paths_present || die "gclient finished but a dependency tree is missing or empty ($DEPS_PATHS)"
     toolchain_present || die "gclient finished but gn or ninja is missing"
-    sysroot_present || die "gclient finished but there is no debian sysroot at ${SYSROOT#"$ROOT"/}"
-    say "dependency trees in place: $DEPS_PATHS, and ${SYSROOT#"$ROOT"/}"
+    sysroots_present || die "gclient finished but a debian sysroot is missing in build/linux ($SYSROOTS)"
+    say "dependency trees in place: $DEPS_PATHS, and $SYSROOTS"
 
     printf '%s' "$head" > "$marker"
     report deps "$started"
@@ -182,11 +191,12 @@ stage_configure() {
     local desired="$out/.args.desired" previous="$out/.args.previous"
 
     [ -x "$gn" ] || die "no gn at $gn, the deps stage has not finished"
-    [ -f "$FLAGS" ] || die "no CI flags at $FLAGS"
-    sysroot_present || die "no debian sysroot at ${SYSROOT#"$ROOT"/}, the deps stage has not finished"
+    [ -f "$FLAGS" ] || die "no flags at $FLAGS"
+    sysroots_present || die "a debian sysroot is missing in build/linux ($SYSROOTS), the deps stage has not finished"
 
     mkdir -p "$out"
     cp "$FLAGS" "$desired"
+    if [ "$RELEASE" = "1" ]; then echo "target_cpu = \"$TARGET_CPU\"" >> "$desired"; fi
 
     # gn gen runs on every configure, as in core-sync.sh: ninja regenerates
     # build.ninja on its own when a gn file changes, but the rule it uses does
@@ -228,11 +238,26 @@ run_stage() {
 }
 
 main() {
-    local stages="$STAGES"
-    if [ $# -gt 0 ]; then
-        case "$1" in -h|--help) usage; exit 0 ;; esac
-        stages="$*"
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -h|--help) usage; exit 0 ;;
+            --release) RELEASE=1 ;;
+            --cpu) shift; [ $# -gt 0 ] || die "--cpu needs x64 or arm64"; TARGET_CPU="$1" ;;
+            -*) die "unknown option: $1" ;;
+            *) break ;;
+        esac
+        shift
+    done
+    case "$TARGET_CPU" in x64|arm64) ;; *) die "--cpu is x64 or arm64, got: $TARGET_CPU" ;; esac
+    if [ "$RELEASE" = "1" ]; then
+        FLAGS="$TOOLS/flags-release-linux.gn"
+        OUT_NAME="release"
+        if [ "$TARGET_CPU" = "arm64" ]; then OUT_NAME="release-arm64"; fi
+    elif [ "$TARGET_CPU" != "x64" ]; then
+        die "--cpu $TARGET_CPU goes with --release, out/ci is x64"
     fi
+    local stages="$STAGES"
+    if [ $# -gt 0 ]; then stages="$*"; fi
     local stage
     for stage in $stages; do run_stage "$stage"; done
 }

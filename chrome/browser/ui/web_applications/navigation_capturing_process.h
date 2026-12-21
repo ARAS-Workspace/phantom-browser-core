@@ -11,6 +11,7 @@
 #include <tuple>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/ui/web_applications/web_app_launch_navigation_handle_user_data.h"
@@ -283,7 +284,7 @@ class NavigationCapturingProcess
   const std::optional<webapps::AppId> source_tab_app_id_;
   const GURL navigation_params_url_;
   const WindowOpenDisposition disposition_;
-  const raw_ptr<BrowserWindowInterface> navigation_params_browser_;
+  const base::WeakPtr<BrowserWindowInterface> navigation_params_browser_;
   std::optional<webapps::AppId> first_navigation_app_id_;
   std::optional<blink::mojom::DisplayMode> first_navigation_app_display_mode_;
 
@@ -322,6 +323,8 @@ class NavigationCapturingProcess
   // Stores the exact time when the navigation capturing process starts
   // "handling" the current navigation when asked from Navigate().
   base::TimeTicks time_navigation_started_{base::TimeTicks::Now()};
+
+  base::WeakPtrFactory<NavigationCapturingProcess> weak_ptr_factory_{this};
 
   NAVIGATION_HANDLE_USER_DATA_KEY_DECL();
 };

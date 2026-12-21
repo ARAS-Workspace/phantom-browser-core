@@ -97,6 +97,58 @@ class MessageUnittest(unittest.TestCase):
     content = msg.Translate('en', constants.DEFAULT_GENDER)
     self.assertEqual('A...B.... %s\u2026 B\u2026 C\u2026', content)
 
+  def testPhantomNameForChrome(self):
+    name = 'Phantom Browser'
+    for source, lang, text, expected in (
+      ('Chrome tip', 'en', 'Chrome tip', f'{name} tip'),
+      ('In Chrome', 'de', 'In Chrome-Tabs', f'In {name}-Tabs'),
+      ('In Chrome', 'tr', "Chrome'u, Chrome'da", f"{name}'\u0131, {name}'da"),
+      ('In Chrome', 'cs', 'v Chromu', f'v {name}u'),
+      ('In Chrome', 'fi', 'Chromessa, Chromeen', f'{name}issa, {name}iin'),
+      ('In Chrome', 'sl', 'v Chromu, Chromovih', f'v {name}ju, {name}jevih'),
+      ('In Chrome', 'hu', 'a Chrome-ban', f'a {name}ben'),
+      ('In Chrome', 'ko', 'Chrome\uc744', f'{name}\ub97c'),
+      # The word browser after the name.
+      ('In Chrome', 'en', 'the Chrome browser', f'the {name}'),
+      ('In Chrome', 'da', 'i Chrome-browseren', f'i {name}en'),
+      ('In Chrome', 'de', 'Chrome-Browserverlauf', f'{name}-Browserverlauf'),
+      # Only the translation names the browser.
+      ('Open again', 'de', 'Google Chrome neu starten', f'{name} neu starten'),
+      # Other names, and the words of a search.
+      ('Chrome Web Store', 'tr', 'Chrome Web', 'Chrome Web'),
+      ('Visit Web Store', 'pl', 'Chrome Web Store', 'Chrome Web Store'),
+      ('DevTools API', 'pt-BR', 'Chrome DevTools API', 'Chrome DevTools API'),
+      ('Google Chrome', 'en', 'Google Chrome', 'Google Chrome'),
+      ('On Chrome for iOS', 'de', 'Chrome f\xfcr iOS', 'Chrome f\xfcr iOS'),
+      ('On ChromeOS', 'en', 'On ChromeOS', 'On ChromeOS'),
+      ('A Chromebook', 'de', 'Chromebook', 'Chromebook'),
+      ('update chrome', 'de', 'Chrome aktualisieren', 'Chrome aktualisieren'),
+      # Chromium is the name of this browser in the brand messages only.
+      ('In Chromium', 'de', 'In Chromium', 'In Chromium'),
+    ):
+      self.assertEqual(
+        expected, message._UsePhantomName(source, text, lang, False)
+      )
+
+  def testPhantomNameForChromium(self):
+    name = 'Phantom Browser'
+    for lang, text, expected in (
+      ('en', 'About Chromium', f'About {name}'),
+      ('en', 'On Chromium OS', 'On Chromium OS'),
+      ('tr', "Chromium'u", f"{name}'\u0131"),
+      ('tr', 'Chromium\u2019un', f'{name}\u2019\u0131n'),
+      ('tr', "Chromium'unuz", f"{name}'\u0131n\u0131z"),
+      ('tr', "Chromium'dan", f"{name}'dan"),
+      ('hu', 'Chromiumot, Chromiumban', f'{name}t, {name}ben'),
+      ('hu', 'Chromium-profil', f'{name}-profil'),
+      ('ko', 'Chromium\uc740, Chromium\uc5d0', f'{name}\ub294, {name}\uc5d0'),
+      ('sl', 'Chromiuma, Chromiumom', f'{name}ja, {name}jem'),
+      ('et', "Chromium'i", f"{name}'i"),
+    ):
+      self.assertEqual(
+        expected, message._UsePhantomName('In Chromium', text, lang, True)
+      )
+
   def testRemoveByteOrderMark(self):
     root = util.ParseGrdForUnittest('''
         <messages>

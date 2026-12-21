@@ -28,20 +28,18 @@ CalculateStatusFromNativePaintReasons(
 }  // namespace
 
 bool NativePaintWorkletData::SetStatus(CompositedPaintStatus status) {
-  if (composited_paint_status_ != status) {
-    composited_paint_status_ = status;
-    if (status == CompositedPaintStatus::kNotComposited ||
-        status == CompositedPaintStatus::kNoAnimation) {
-      if (animation_ && animation_->HasActiveAnimationsOnCompositor()) {
-        animation_->SetCompositorPending(
-            Animation::CompositorPendingReason::kPendingDowngrade);
-      }
-      animation_ = nullptr;
+  bool changed = composited_paint_status_ != status;
+  composited_paint_status_ = status;
+  if (status == CompositedPaintStatus::kNotComposited ||
+      status == CompositedPaintStatus::kNoAnimation) {
+    if (animation_ && animation_->HasActiveAnimationsOnCompositor()) {
+      animation_->SetCompositorPending(
+          Animation::CompositorPendingReason::kPendingDowngrade);
     }
-    return true;
+    animation_ = nullptr;
+    SetAnimationCurve(nullptr);
   }
-
-  return false;
+  return changed;
 }
 
 void NativePaintWorkletData::TriggerPaintInvalidation() {
@@ -89,7 +87,8 @@ void NativePaintWorkletData::SetAnimation(Animation* animation) {
 
 scoped_refptr<CompositorAnimationCurve>
 NativePaintWorkletData::GetAnimationCurve() {
-  if (!animation_curve_) {
+  if (!animation_curve_ || !animation_ || !element_ ||
+      !element_->GetComputedStyle()) {
     return nullptr;
   }
 
@@ -103,8 +102,24 @@ NativePaintWorkletData::GetAnimationCurve() {
     return animation_curve_;
   }
 
+  scoped_refptr<CompositorAnimationCurve> prior_curve = animation_curve_;
   scoped_refptr<CompositorAnimationCurve> updated =
-      animation_curve_->UpdateKeyframeSnapshot(GetAnimation());
+      prior_curve->UpdateKeyframeSnapshot(GetAnimation());
+
+  // Updating the keyframe snapshot can synchronously trigger slot assignment
+  // recalculation and layout tree detachment, which can cancel animations and
+  // reset or replace `animation_curve_`, or detach `element_`.
+  if (!animation_ || !element_ || !element_->GetComputedStyle()) {
+    SetAnimationCurve(nullptr);
+    return nullptr;
+  }
+  if (animation_curve_ != prior_curve) {
+    return animation_curve_;
+  }
+  if (!updated) {
+    SetAnimationCurve(nullptr);
+    return nullptr;
+  }
 
   if (updated.get() != animation_curve_.get()) {
     animation_curve_ = updated;

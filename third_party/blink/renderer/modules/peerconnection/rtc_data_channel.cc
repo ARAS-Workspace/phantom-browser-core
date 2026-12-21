@@ -807,7 +807,8 @@ RTCDataChannel::channel() const {
 void RTCDataChannel::SendRawData(const char* data, size_t length) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!was_transferred_);
-  webrtc::CopyOnWriteBuffer buffer(data, length);
+  webrtc::CopyOnWriteBuffer buffer(
+      base::as_bytes(UNSAFE_TODO(base::span(data, length))));
   webrtc::DataBuffer data_buffer(buffer, true);
   RecordMessageSent(*channel(), data_buffer.size());
 
@@ -901,9 +902,7 @@ void RTCDataChannel::PendingMessage::Trace(Visitor* visitor) const {
 void RTCDataChannel::BlobReader::DidFinishLoading(FileReaderData data) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DOMArrayBuffer* array_buffer = std::move(data).AsDOMArrayBuffer();
-  webrtc::CopyOnWriteBuffer buffer(
-      static_cast<const char*>((array_buffer->Data())),
-      array_buffer->ByteLength());
+  webrtc::CopyOnWriteBuffer buffer(array_buffer->ByteSpan());
   message_->buffer_ = webrtc::DataBuffer(buffer, true);
   message_->type_ = RTCDataChannel::PendingMessage::Type::kBufferReady;
   data_channel_->ProcessSendQueue();

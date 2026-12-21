@@ -278,6 +278,16 @@ void NetworkStateNotifier::ClearOverride() {
   }
 }
 
+void NetworkStateNotifier::NotifySiteConnectionChange() {
+  DCHECK(IsMainThread());
+  NetworkState state;
+  {
+    base::AutoLock locker(lock_);
+    state = has_override_ ? override_ : state_;
+  }
+  NotifyObservers(connection_observers_, ObserverType::kConnectionType, state);
+}
+
 void NetworkStateNotifier::NotifyObservers(ObserverListMap& map,
                                            ObserverType type,
                                            const NetworkState& state) {

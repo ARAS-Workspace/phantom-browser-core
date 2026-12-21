@@ -18,6 +18,7 @@
 #include "net/base/isolation_info.h"
 #include "net/base/load_flags.h"
 #include "net/base/network_isolation_key.h"
+#include "net/cert/cert_status_flags.h"
 #include "net/cookies/site_for_cookies.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
@@ -43,6 +44,7 @@
 #include "services/network/public/mojom/url_loader_network_service_observer.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace network::cors {
 
@@ -108,8 +110,8 @@ std::unique_ptr<ResourceRequest> CreatePreflightRequest(
     bool tainted,
     const net::NetLogWithSource& net_log_for_actual_request,
     const std::optional<base::UnguessableToken>& devtools_request_id) {
-  DCHECK(!request.url.has_username());
-  DCHECK(!request.url.has_password());
+  CHECK(!request.url.has_username());
+  CHECK(!request.url.has_password());
 
   std::unique_ptr<ResourceRequest> preflight_request =
       std::make_unique<ResourceRequest>();
@@ -180,7 +182,7 @@ std::unique_ptr<ResourceRequest> CreatePreflightRequest(
     }
   }
 
-  DCHECK(request.request_initiator);
+  CHECK(request.request_initiator);
   preflight_request->request_initiator = request.request_initiator;
   preflight_request->headers.SetHeader(
       net::HttpRequestHeaders::kOrigin,
@@ -465,28 +467,21 @@ class PreflightController::PreflightLoader final {
 
     net::Error net_error =
         detected_error_status.has_value() ? net::ERR_FAILED : net::OK;
-    FinishHandleResponseHeader(net_error, std::move(detected_error_status),
-                               std::move(result));
-  }
-
-  void FinishHandleResponseHeader(
-      net::Error net_error,
-      std::optional<CorsErrorStatus> detected_error_status,
-      std::unique_ptr<PreflightResult> result) {
     bool has_authorization_covered_by_wildcard =
         result->HasAuthorizationCoveredByWildcard(original_request_.headers);
 
     if (!(original_request_.load_flags & net::LOAD_DISABLE_CACHE) &&
-        net_error == net::OK) {
-      controller_->AppendToCache(*original_request_.request_initiator,
-                                 original_request_.url, network_isolation_key_,
-                                 std::move(result));
+        net_error == net::OK && !net::IsCertStatusError(head.cert_status)) {
+      if (!tainted_ || !base::FeatureList::IsEnabled(
+                           features::kCorsPreflightCacheKeyTaintedOrigin)) {
+        controller_->AppendToCache(*original_request_.request_initiator,
+                                   original_request_.url,
+                                   network_isolation_key_, std::move(result));
+      }
     }
 
-    CHECK(!detected_error_status.has_value() || net_error != net::OK);
-
     std::move(completion_callback_)
-        .Run(net_error, detected_error_status,
+        .Run(net_error, std::move(detected_error_status),
              has_authorization_covered_by_wildcard);
   }
 
@@ -614,6 +609,8 @@ void PreflightController::PerformPreflightCheck(
                 : net::NetworkIsolationKey();
 
   if (!RetrieveCacheFlags(request.load_flags) &&
+      (!tainted || !base::FeatureList::IsEnabled(
+                       features::kCorsPreflightCacheKeyTaintedOrigin)) &&
       cache_.CheckIfRequestCanSkipPreflight(
           request.request_initiator.value(), request.url, network_isolation_key,
           request.credentials_mode, request.method, request.headers,

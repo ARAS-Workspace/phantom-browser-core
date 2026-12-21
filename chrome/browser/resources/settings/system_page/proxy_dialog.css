@@ -1,0 +1,52 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=../settings_shared_lit.css.js
+ * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
+ * #include=cr-shared-style-lit settings-shared-lit
+ * #css_wrapper_metadata_end */
+
+cr-radio-group {
+  width: 100%;
+}
+
+.section {
+  padding-block-end: 8px;
+  padding-inline-start: 36px;
+}
+
+#shareHttp {
+  margin-block-end: 16px;
+}
+
+#socksVersion {
+  --cr-radio-group-item-padding: 0;
+  display: flex;
+  gap: 24px;
+  margin-block-end: 12px;
+}
+
+.note {
+  color: var(--cr-secondary-text-color);
+  font-size: 12px;
+  line-height: 18px;
+  margin-block-end: 12px;
+}
+
+.error {
+  color: var(--cr-fallback-color-error, var(--google-red-600));
+}
+
+#webRtc {
+  border-block-start: var(--cr-separator-line);
+  margin-block-start: 8px;
+  padding-block-start: 12px;
+}
+
+#webRtc .note {
+  margin-block-end: 0;
+  margin-inline-start: 36px;
+}

@@ -179,6 +179,10 @@ class WrappedGLTextureCompoundImageRepresentation
     return wrapped_->GetTexture(plane_index);
   }
 
+  bool IsBackingCleared() const override {
+    return wrapped_->IsBackingCleared();
+  }
+
   void SetClearedRect(const gfx::Rect& cleared_rect) override {
     SharedImageRepresentation::SetClearedRect(cleared_rect);
     if (owned_backing_) {
@@ -243,6 +247,10 @@ class WrappedGLTexturePassthroughCompoundImageRepresentation
   const scoped_refptr<gles2::TexturePassthrough>& GetTexturePassthrough(
       size_t plane_index) final {
     return wrapped_->GetTexturePassthrough(plane_index);
+  }
+
+  bool IsBackingCleared() const override {
+    return wrapped_->IsBackingCleared();
   }
 
   void SetClearedRect(const gfx::Rect& cleared_rect) override {
@@ -1045,7 +1053,8 @@ CompoundImageBacking::CreateSharedMemoryForTesting(
     scoped_refptr<SharedImageCopyManager> copy_manager,
     const Mailbox& mailbox,
     const SharedImageInfo& si_info,
-    gfx::BufferUsage buffer_usage) {
+    gfx::BufferUsage buffer_usage,
+    scoped_refptr<SharedImageFactoryRef> shared_image_factory) {
   auto format = si_info.format;
   auto size = si_info.size;
   auto usage = si_info.usage;
@@ -1063,9 +1072,9 @@ CompoundImageBacking::CreateSharedMemoryForTesting(
   shm_backing->SetNotRefCounted();
 
   return base::WrapUnique(new CompoundImageBacking(
-      mailbox, si_info, std::move(shm_backing),
-      /*shared_image_factory=*/nullptr, gpu_backing_factory->GetWeakPtr(),
-      std::move(copy_manager), std::move(buffer_usage)));
+      mailbox, si_info, std::move(shm_backing), std::move(shared_image_factory),
+      gpu_backing_factory->GetWeakPtr(), std::move(copy_manager),
+      std::move(buffer_usage)));
 }
 
 CompoundImageBacking::CompoundImageBacking(
@@ -1221,10 +1230,11 @@ bool CompoundImageBacking::NotifyBeginAccess(SharedImageBacking* backing,
     return false;
   }
 
-  bool updated_backing = false;
   bool copy_succeeded = false;
 
-  if (latest_content_element) {
+  // Skip copying if the source backing has never been cleared, as there is no
+  // initialized pixel data to synchronize.
+  if (!latest_content_element->GetBacking()->ClearedRect().IsEmpty()) {
     // Copy data from the latest permanent backing into the current backing
     // (which could be another permanent backing or a transient one).
     copy_succeeded = copy_manager_->CopyImage(
@@ -1232,19 +1242,12 @@ bool CompoundImageBacking::NotifyBeginAccess(SharedImageBacking* backing,
         /*dst_backing=*/backing);
 
     if (copy_succeeded) {
-      updated_backing = true;
-
-      // When we sync data, we also sync the logical clear state. Propagate the
-      // clear rect from the source to the destination, all child backings, and
-      // the container itself.
+      // Sync the clear rect from the source backing to the destination backing
+      // and the container itself.
       const gfx::Rect src_cleared_rect =
           latest_content_element->GetBacking()->ClearedRect();
       SetClearedRectInternal(src_cleared_rect);
-      for (auto& element : elements_) {
-        if (element.backing) {
-          element.backing->SetClearedRect(src_cleared_rect);
-        }
-      }
+      backing->SetClearedRect(src_cleared_rect);
     } else {
       LOG(ERROR) << "Failed to copy from "
                  << latest_content_element->GetBacking()->GetName() << " to "
@@ -1289,7 +1292,7 @@ bool CompoundImageBacking::NotifyBeginAccess(SharedImageBacking* backing,
     if (access_element) {
       access_element->content_id_ = latest_content_id_;
     }
-  } else if (updated_backing && access_element) {
+  } else if (copy_succeeded && access_element) {
     access_element->content_id_ = latest_content_id_;
   }
   return true;
@@ -1308,8 +1311,10 @@ void CompoundImageBacking::NotifyEndAccess(SharedImageBacking* backing,
     auto cleared_rect = backing->ClearedRect();
     if (cleared_rect != ClearedRect()) {
       // For transient backings, only update if it's more cleared to avoid
-      // overwriting CSI with stale state.
-      if (!is_transient_backing || cleared_rect.Contains(ClearedRect())) {
+      // overwriting CSI with stale state. Check `ClearedRect().IsEmpty()`
+      // explicitly as `Contains(gfx::Rect())` is false for non-zero origins.
+      if (!is_transient_backing || ClearedRect().IsEmpty() ||
+          cleared_rect.Contains(ClearedRect())) {
         SetClearedRectInternal(cleared_rect);
       }
     }
@@ -1331,6 +1336,8 @@ void CompoundImageBacking::NotifyEndAccess(SharedImageBacking* backing,
             element.content_id_ != latest_content_id_) {
           if (copy_manager_->CopyImage(backing, dst_backing)) {
             element.content_id_ = latest_content_id_;
+            // Propagate the cleared rect after the copy.
+            dst_backing->SetClearedRect(ClearedRect());
           } else {
             LOG(ERROR) << "DCSI: Proactive copy from " << backing->GetName()
                        << " to " << dst_backing->GetName() << " failed.";
@@ -1409,8 +1416,12 @@ bool CompoundImageBacking::CopyToGpuMemoryBuffer() {
   }
 
   auto* gpu_backing = GetGpuBacking();
-  if (!gpu_backing ||
-      !copy_manager_->CopyImage(gpu_backing, shm_element.GetBacking())) {
+  if (!gpu_backing) {
+    LOG(ERROR) << "Failed to copy from GPU backing to shared memory: no GPU "
+                  "backing with latest content";
+    return false;
+  }
+  if (!copy_manager_->CopyImage(gpu_backing, shm_element.GetBacking())) {
     LOG(ERROR) << "Failed to copy from GPU backing (" << gpu_backing->GetName()
                << ") to shared memory";
     return false;
@@ -1438,8 +1449,8 @@ void CompoundImageBacking::CopyToGpuMemoryBufferAsync(
 
   auto* gpu_backing = GetGpuBacking();
   if (!gpu_backing) {
-    LOG(ERROR) << "Failed to copy from GPU backing (" << gpu_backing->GetName()
-               << ") to shared memory";
+    LOG(ERROR) << "Failed to copy from GPU backing to shared memory: no GPU "
+                  "backing with latest content";
     std::move(callback).Run(false);
     return;
   }
@@ -1471,14 +1482,13 @@ void CompoundImageBacking::SetClearedRect(const gfx::Rect& cleared_rect) {
   AutoLock auto_lock(this);
   SetClearedRectInternal(cleared_rect);
 
-  // Propagate the cleared rect to all underlying backings. This is important
-  // because SetClearedRect can be called on a CompoundImageBacking without a
-  // preceding BeginAccess call (e.g. in WebGPU's AssociateMailbox with the
-  // WEBGPU_MAILBOX_DISCARD flag). In such cases, it is hard to know which
-  // backing is currently being accessed. so we must ensure all potential
-  // backings are updated
+  // Only mark backings that hold the latest content as cleared so stale
+  // backings aren't marked cleared before their pixels are synced. When
+  // resetting to empty (e.g. WEBGPU_MAILBOX_DISCARD before BeginAccess), reset
+  // all backings so none retain an old cleared state.
   for (auto& element : elements_) {
-    if (element.backing) {
+    if (element.backing &&
+        (HasLatestContent(element) || cleared_rect.IsEmpty())) {
       element.backing->SetClearedRect(cleared_rect);
     }
   }
@@ -2009,11 +2019,12 @@ SharedImageBacking* CompoundImageBacking::GetOrAllocateBacking(
 
 SharedImageBacking* CompoundImageBacking::GetGpuBacking() {
   for (auto& element : elements_) {
-    if (!element.access_streams.Has(SharedImageAccessStream::kMemory)) {
+    if (!element.access_streams.Has(SharedImageAccessStream::kMemory) &&
+        HasLatestContent(element) && element.GetBacking()) {
       return element.GetBacking();
     }
   }
-  LOG(ERROR) << "No GPU backing found.";
+  LOG(ERROR) << "No GPU backing with latest content found.";
   return nullptr;
 }
 
@@ -2043,17 +2054,6 @@ void CompoundImageBacking::CreateBackingFromBackingFactory(
   UMA_HISTOGRAM_ENUMERATION("GPU.SharedImage.BackingType", backing->GetType());
 
   backing->SetNotRefCounted();
-
-  // When a CompoundImageBacking is created with a shared memory backing, it's
-  // considered logically cleared from the start, as the shared memory provides
-  // the initial content. For consistency, any newly created GPU backings also
-  // need to reflect this cleared state, even if their physical memory isn't
-  // yet initialized. The system ensures a copy from the shared memory backing
-  // to the GPU backing will occur on first access, synchronizing the physical
-  // content.
-  if (has_shm_backing_) {
-    backing->SetCleared();
-  }
 
   // Update peak GPU memory tracking with the new estimated size.
   size_t estimated_size = 0;

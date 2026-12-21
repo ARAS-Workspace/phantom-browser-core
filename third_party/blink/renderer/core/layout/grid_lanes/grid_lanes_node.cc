@@ -133,6 +133,9 @@ GridItems* GridLanesNode::ConstructGridItems(
   const ComputedStyle& style = Style();
   const GridTrackSizingDirection grid_axis_direction =
       style.GridLanesTrackSizingDirection();
+  const bool is_parent_subgrid =
+      !line_resolver.HasStandaloneAxis(kForColumns) ||
+      !line_resolver.HasStandaloneAxis(kForRows);
 
   // Unlike grid, a grid-lanes container does not cache the placement of its own
   // items (placement happens after track sizing). However, a regular-grid
@@ -185,6 +188,7 @@ GridItems* GridLanesNode::ConstructGridItems(
           To<BlockNode>(child), /*parent_grid_style=*/style,
           /*root_grid_style=*/style, must_consider_for_columns,
           must_consider_for_rows);
+      grid_lanes_item->is_parent_subgrid = is_parent_subgrid;
 
       // We'll need to sort when we encounter a non-initial order property.
       should_sort_grid_lanes_items_by_order_property |=

@@ -2533,9 +2533,7 @@ FilterOperations PaintLayer::FilterOperationsIncludingReflection() const {
   if (GetLayoutObject().HasReflection() && GetLayoutObject().IsBox()) {
     BoxReflection reflection = BoxReflectionForPaintLayer(*this, style);
 
-    if (RuntimeEnabledFeatures::CanvasDrawElementEnabled(
-            GetLayoutObject().GetDocument().GetExecutionContext()) &&
-        GetLayoutObject().IsInCanvasSubtree()) {
+    if (GetLayoutObject().IsInCanvasSubtree()) {
       if (const auto* reflect_style = style.BoxReflect()) {
         if (auto* style_image = reflect_style->Mask().GetImage()) {
           // Strip the mask image if it is being rendered into a canvas and it
@@ -2555,7 +2553,7 @@ FilterOperations PaintLayer::FilterOperationsIncludingReflection() const {
 }
 
 void PaintLayer::UpdateCompositorFilterOperationsForFilter(
-    CompositorFilterOperations& operations) {
+    CompositorFilterOperations& operations) const {
   auto filter = FilterOperationsIncludingReflection();
   gfx::RectF reference_box = FilterReferenceBox();
 
@@ -2573,18 +2571,17 @@ void PaintLayer::UpdateCompositorFilterOperationsForFilter(
   operations =
       FilterEffectBuilder(reference_box, FilterViewport(), zoom,
                           style.VisitedDependentColor(GetCSSPropertyColor()),
-                          style.UsedColorScheme())
+                          style.UsedColorScheme(),
+                          GetLayoutObject().IsInCanvasSubtree())
           .BuildFilterOperations(filter);
-  filter_on_effect_node_dirty_ = false;
 }
 
 void PaintLayer::UpdateCompositorFilterOperationsForBackdropFilter(
     CompositorFilterOperations& operations,
-    SkPath& backdrop_filter_bounds) {
+    SkPath& backdrop_filter_bounds) const {
   const auto& style = GetLayoutObject().StyleRef();
   if (style.BackdropFilter().IsEmpty()) {
     operations.Clear();
-    backdrop_filter_on_effect_node_dirty_ = false;
     return;
   }
 
@@ -2617,12 +2614,12 @@ void PaintLayer::UpdateCompositorFilterOperationsForBackdropFilter(
   operations =
       FilterEffectBuilder(reference_box, FilterViewport(), zoom,
                           style.VisitedDependentColor(GetCSSPropertyColor()),
-                          style.UsedColorScheme(), nullptr, nullptr)
-          .BuildFilterOperations(filter_operations);
+                          style.UsedColorScheme(),
+                          GetLayoutObject().IsInCanvasSubtree())
+          .BuildFilterOperations(filter_operations, /*contains_backdrop=*/true);
   // Note that |operations| may be empty here, if the |filter_operations| list
   // contains only invalid filters (e.g. invalid reference filters). See
   // https://crbug.com/983157 for details.
-  backdrop_filter_on_effect_node_dirty_ = false;
 }
 
 PaintLayerResourceInfo& PaintLayer::EnsureResourceInfo() {

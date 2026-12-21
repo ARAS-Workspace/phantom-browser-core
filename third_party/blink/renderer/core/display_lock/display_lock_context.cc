@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
@@ -120,9 +121,16 @@ void DisplayLockContext::SetRequestedState(EContentVisibility state) {
   NotifyRenderAffectingStateChanged();
 
   // Since our state changed, check if we need to create a scoped force update
-  // object.
-  element_->GetDocument().GetDisplayLockDocumentState().ForceLockIfNeeded(
-      element_.Get());
+  // object. This is only needed if a lock is requested: there is nothing to
+  // force if we are unlocking. This matters, since DetachLayoutTree() requests
+  // an unlock, and it can be called during slot assignment recalc, where flat
+  // tree traversal (as done by ForceLockIfNeeded()) is not allowed. Such a
+  // traversal could recalc the slot assignment of another shadow root, while
+  // the assigned nodes of the slots being recalculated are not up to date.
+  if (state_ != EContentVisibility::kVisible) {
+    element_->GetDocument().GetDisplayLockDocumentState().ForceLockIfNeeded(
+        element_.Get());
+  }
 }
 
 const ComputedStyle* DisplayLockContext::AdjustElementStyle(
@@ -282,6 +290,23 @@ void DisplayLockContext::Lock() {
     MarkForStyleRecalcIfNeeded();
   }
 
+  // We need to notify the AX cache (if it exists) to update |element_|'s
+  // children in the AX cache.
+  if (AXObjectCache* cache = element_->GetDocument().ExistingAXObjectCache()) {
+    cache->ChildrenChanged(element_);
+  }
+
+  // If we have top layer elements in our subtree, we have to detach their
+  // layout objects, since otherwise they would be hoisted out of our subtree.
+  DetachDescendantTopLayerElements();
+
+  // Schedule ContentVisibilityAutoStateChange event if needed.
+  ScheduleStateChangeEventIfNeeded();
+
+  if (!element_->GetLayoutObject()) {
+    return;
+  }
+
   // TODO(vmpstr): Note when an 'auto' context gets locked, we should clear
   // the ancestor scroll anchors. This is a workaround for a behavior that
   // happens when the user quickly scrolls (e.g. scrollbar scrolls) into an
@@ -299,21 +324,6 @@ void DisplayLockContext::Lock() {
   // is a better way to solve this. In either case, we have to select a new
   // scroll anchor to get out of this behavior.
   element_->NotifyPriorityScrollAnchorStatusChanged();
-
-  // We need to notify the AX cache (if it exists) to update |element_|'s
-  // children in the AX cache.
-  if (AXObjectCache* cache = element_->GetDocument().ExistingAXObjectCache())
-    cache->ChildrenChanged(element_);
-
-  // If we have top layer elements in our subtree, we have to detach their
-  // layout objects, since otherwise they would be hoisted out of our subtree.
-  DetachDescendantTopLayerElements();
-
-  // Schedule ContentVisibilityAutoStateChange event if needed.
-  ScheduleStateChangeEventIfNeeded();
-
-  if (!element_->GetLayoutObject())
-    return;
 
   // If this element is a scroller, then stash its current scroll offset, so
   // that we can restore it when needed.
@@ -1131,6 +1141,26 @@ void DisplayLockContext::DetermineIfSubtreeHasTopLayerElement() {
   if (!ConnectedToView())
     return;
 
+  if (document_->IsFlatTreeTraversalForbidden() ||
+      document_->IsInSlotAssignmentRecalc()) {
+    ScheduleTopLayerCheck();
+    return;
+  }
+
+  // FlatTreeTraversal::ParentElement() below can trigger a pending slot
+  // assignment recalc, which may mutate Document::TopLayerElements() (for
+  // example by detaching a newly unslotted top-layer element's layout tree and
+  // removing its ::backdrop, or by forcing a style recalc that inserts pending
+  // ::backdrop pseudo-elements and reallocates the vector backing). Resolve
+  // pending slot assignments up front before iterating over TopLayerElements().
+  document_->GetSlotAssignmentEngine().RecalcSlotAssignments();
+  // RecalcSlotAssignments() can synchronously dispatch blur/focusout events
+  // when clearing an input's suggested value in a canvas subtree
+  // (crbug.com/574469802), which may disconnect |element_|.
+  if (!ConnectedToView()) {
+    return;
+  }
+
   ClearHasTopLayerElement();
 
   // Iterate up the ancestor chain from each top layer element.
@@ -1207,6 +1237,11 @@ void DisplayLockContext::DetachDescendantTopLayerElements() {
   // traversing it. Instead of doing that, make a copy.
   auto top_layer_elements = document_->TopLayerElements();
   for (auto top_layer_element : top_layer_elements) {
+    // Detaching an outer top-layer element in an earlier iteration can dispose
+    // a nested top-layer element's ::backdrop and remove it from the top layer.
+    if (!top_layer_element->IsInTopLayer()) {
+      continue;
+    }
     auto* ancestor = top_layer_element.Get();
     while ((ancestor = FlatTreeTraversal::ParentElement(*ancestor))) {
       if (ancestor == element_) {

@@ -18,6 +18,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/memory_dump_manager.h"
 #include "cc/paint/image_transfer_cache_entry.h"
+#include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/gpu/ganesh/GrBackendSurface.h"
@@ -188,8 +189,10 @@ ServiceTransferCache::CacheEntryInternal::operator=(
 
 ServiceTransferCache::ServiceTransferCache(
     const GpuPreferences& preferences,
-    base::RepeatingClosure flush_callback)
+    base::RepeatingClosure flush_callback,
+    SharedContextState* shared_context_state)
     : flush_callback_(std::move(flush_callback)),
+      shared_context_state_(shared_context_state),
       entries_(EntryCache::NO_AUTO_EVICT),
       cache_size_limit_(preferences.force_gpu_mem_discardable_limit_bytes
                             ? preferences.force_gpu_mem_discardable_limit_bytes
@@ -209,12 +212,39 @@ ServiceTransferCache::~ServiceTransferCache() {
       this);
 }
 
+bool ServiceTransferCache::EnsureContextCurrent() {
+  if (!shared_context_state_) {
+    return true;
+  }
+  if (shared_context_state_->context_lost()) {
+    return false;
+  }
+  if (!shared_context_state_->IsCurrent(nullptr)) {
+    if (!shared_context_state_->MakeCurrent(nullptr)) {
+      return false;
+    }
+  }
+  shared_context_state_->set_need_context_state_reset(true);
+  return true;
+}
+
+void ServiceTransferCache::AssertContextCurrentOrLost() const {
+  if (!shared_context_state_) {
+    return;
+  }
+  DCHECK(shared_context_state_->IsCurrent(nullptr) ||
+         shared_context_state_->context_lost());
+}
+
 bool ServiceTransferCache::CreateLockedEntry(
     const EntryKey& key,
     ServiceDiscardableHandle handle,
-    GrDirectContext* context,
-    skgpu::graphite::Recorder* graphite_recorder,
     base::span<uint8_t> data) {
+  AssertContextCurrentOrLost();
+  if (shared_context_state_ && shared_context_state_->context_lost()) {
+    return false;
+  }
+
   auto found = entries_.Peek(key);
   if (found != entries_.end()) {
     return false;
@@ -224,6 +254,17 @@ bool ServiceTransferCache::CreateLockedEntry(
       cc::ServiceTransferCacheEntry::Create(key.entry_type);
   if (!entry) {
     return false;
+  }
+
+  GrDirectContext* context = nullptr;
+  skgpu::graphite::Recorder* graphite_recorder = nullptr;
+  if (cc::ServiceTransferCacheEntry::UsesGpuContext(key.entry_type)) {
+    if (!shared_context_state_) {
+      return false;
+    }
+    shared_context_state_->set_need_context_state_reset(true);
+    context = shared_context_state_->gr_context();
+    graphite_recorder = shared_context_state_->gpu_main_graphite_recorder();
   }
 
   if (!entry->Deserialize(context, graphite_recorder, data)) {
@@ -246,6 +287,8 @@ void ServiceTransferCache::CreateLocalEntry(
     std::unique_ptr<cc::ServiceTransferCacheEntry> entry) {
   if (!entry)
     return;
+
+  AssertContextCurrentOrLost();
 
   DCHECK_EQ(entry->Type(), key.entry_type);
   DeleteEntry(key);
@@ -275,6 +318,7 @@ bool ServiceTransferCache::UnlockEntry(const EntryKey& key) {
 
 template <typename Iterator>
 Iterator ServiceTransferCache::ForceDeleteEntry(Iterator it) {
+  AssertContextCurrentOrLost();
   if (it->second.handle)
     it->second.handle->ForceDelete();
 
@@ -283,6 +327,9 @@ Iterator ServiceTransferCache::ForceDeleteEntry(Iterator it) {
   if (it->first.entry_type == cc::TransferCacheEntryType::kImage) {
     total_image_count_--;
     total_image_size_ -= it->second.entry->CachedSize();
+  }
+  if (shared_context_state_) {
+    shared_context_state_->set_need_context_state_reset(true);
   }
   return entries_.Erase(it);
 }
@@ -298,6 +345,7 @@ bool ServiceTransferCache::DeleteEntry(const EntryKey& key) {
 
 cc::ServiceTransferCacheEntry* ServiceTransferCache::GetEntry(
     const EntryKey& key) {
+  AssertContextCurrentOrLost();
   auto entry = entries_.Get(key);
   bool found = entry != entries_.end();
   UMA_HISTOGRAM_BOOLEAN("GPU.TransferCache.EntryFound", found);
@@ -343,14 +391,16 @@ void ServiceTransferCache::MaybePostPruneOldEntries() {
 }
 
 void ServiceTransferCache::PruneOldEntries() {
-  base::TimeTicks now = base::TimeTicks::Now();
+  if (EnsureContextCurrent()) {
+    base::TimeTicks now = base::TimeTicks::Now();
 
-  int removed_count =
-      RemoveOldEntriesUntil([&](EntryCache::reverse_iterator it) {
-        return now - it->second.last_use < kOldEntryCutoffTimeDelta;
-      });
-  if (removed_count && flush_callback_) {
-    flush_callback_.Run();
+    int removed_count =
+        RemoveOldEntriesUntil([&](EntryCache::reverse_iterator it) {
+          return now - it->second.last_use < kOldEntryCutoffTimeDelta;
+        });
+    if (removed_count && flush_callback_) {
+      flush_callback_.Run();
+    }
   }
 
   if (request_post_prune_old_entries_while_pending_) {
@@ -361,6 +411,7 @@ void ServiceTransferCache::PruneOldEntries() {
 
 int ServiceTransferCache::RemoveOldEntriesUntil(
     base::FunctionRef<bool(EntryCache::reverse_iterator)> should_stop) {
+  AssertContextCurrentOrLost();
   int removed_count = 0;
   for (auto it = entries_.rbegin(); it != entries_.rend();) {
     if (should_stop(it)) {
@@ -375,6 +426,9 @@ int ServiceTransferCache::RemoveOldEntriesUntil(
       total_image_count_--;
       total_image_size_ -= it->second.entry->CachedSize();
     }
+    if (shared_context_state_) {
+      shared_context_state_->set_need_context_state_reset(true);
+    }
     it = entries_.Erase(it);
     removed_count++;
   }
@@ -383,6 +437,7 @@ int ServiceTransferCache::RemoveOldEntriesUntil(
 
 void ServiceTransferCache::PurgeMemory(
     base::MemoryPressureLevel memory_pressure_level) {
+  AssertContextCurrentOrLost();
   base::AutoReset<size_t> reset_limit(
       &cache_size_limit_, DiscardableCacheSizeLimitForPressure(
                               cache_size_limit_, memory_pressure_level));
@@ -390,6 +445,7 @@ void ServiceTransferCache::PurgeMemory(
 }
 
 void ServiceTransferCache::DeleteAllEntriesForDecoder(int decoder_id) {
+  AssertContextCurrentOrLost();
   for (auto it = entries_.rbegin(); it != entries_.rend();) {
     if (it->first.decoder_id != decoder_id) {
       ++it;
@@ -463,7 +519,7 @@ bool ServiceTransferCache::OnMemoryDump(
 
 ServiceTransferCache::EntryKey::EntryKey(int decoder_id,
                                          cc::TransferCacheEntryType entry_type,
-                                         uint32_t entry_id)
+                                         uint64_t entry_id)
     : decoder_id(decoder_id), entry_type(entry_type), entry_id(entry_id) {}
 
 }  // namespace gpu

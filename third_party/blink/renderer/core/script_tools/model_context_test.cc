@@ -2028,7 +2028,7 @@ TEST_F(ModelContextTest, fileURLAllowedForDeclarativeTool) {
 
   HeapVector<Member<const ToolData>> tools = model_context->ListTools();
   ASSERT_EQ(1u, tools.size());
-  EXPECT_EQ("test_tool", tools[0]->Name());
+  ASSERT_EQ("test_tool", tools[0]->Name());
 }
 
 }  // namespace blink

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/extensions/api/tabs/tabs_api.h"
 
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/strings/pattern.h"
@@ -26,6 +27,7 @@
 #include "chrome/browser/extensions/tab_helper.h"
 #include "chrome/browser/extensions/window_controller.h"
 #include "chrome/browser/extensions/window_controller_list.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-forward.h"
 #include "chrome/browser/resource_coordinator/utils.h"
@@ -433,10 +435,10 @@ bool IsDSERedirect(const ExtensionId& extension_id,
                    content::WebContents& tab_web_contents,
                    const GURL& destination_url,
                    bool extension_function_user_gesture) {
-  auto is_dse_redirect = [&browser_context,
-                          &destination_url](const GURL& source_url) {
+  auto is_dse_redirect = [&browser_context, &destination_url,
+                          &extension_id](const GURL& source_url) {
     return ExtensionsBrowserClient::Get()->IsDefaultSearchEngineRedirect(
-        &browser_context, source_url, destination_url);
+        &browser_context, extension_id, source_url, destination_url);
   };
 
   // If there is a pending entry, proceed to checking user gestures since the
@@ -479,9 +481,18 @@ bool IsDSERemoval(const ExtensionId& extension_id,
                   content::RenderFrameHost* calling_render_frame_host,
                   content::WebContents& tab_web_contents,
                   bool extension_function_user_gesture) {
-  auto is_dse = [&browser_context](const GURL& source_url) {
+  // If the tab was created in the background and NEVER became the active
+  // foreground tab, it could be an automated pop-under/background tab.
+  if (tab_web_contents.GetVisibility() != content::Visibility::VISIBLE &&
+      tab_web_contents.HasOpener()) {
+    base::UmaHistogramEnumeration("Extensions.Tabs.RemoveAction",
+                                  RemoveActionType::kOtherRemovals);
+    return false;
+  }
+
+  auto is_dse = [&browser_context, &extension_id](const GURL& source_url) {
     return ExtensionsBrowserClient::Get()->IsDefaultSearchEngineRedirect(
-        &browser_context, source_url, GURL());
+        &browser_context, extension_id, source_url, GURL());
   };
 
   // If there is a pending entry, proceed to checking user gestures since the
@@ -621,13 +632,22 @@ bool WindowBoundsIntersectDisplays(const gfx::Rect& bounds) {
     return false;
   }
 
-  int intersect_area = 0;
+  // An empty rect cannot intersect any display.
+  if (bounds.IsEmpty()) {
+    return false;
+  }
+
+  const int bounds_area = checked_area.ValueOrDie();
+
+  int64_t intersect_area = 0;
   for (const auto& display : display::Screen::Get()->GetAllDisplays()) {
     gfx::Rect display_bounds = display.bounds();
     display_bounds.Intersect(bounds);
     intersect_area += display_bounds.size().GetArea();
   }
-  return intersect_area >= (bounds.size().GetArea() / 2);
+  // Compare using multiplication rather than division, which would truncate
+  // to zero for areas smaller than two.
+  return 2 * intersect_area >= bounds_area;
 }
 
 }  // namespace tabs_internal
@@ -1025,6 +1045,11 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
     focused = *create_data_->focused;
   }
 
+  // Showing or transitioning the window state can spin a nested event loop on
+  // some platforms (e.g., macOS fullscreen transitions) and synchronously close
+  // the window, destroying `new_window`.
+  base::WeakPtr<BrowserWindowInterface> weak_window = new_window->GetWeakPtr();
+
   if (focused) {
     new_window->GetWindow()->Show();
   } else {
@@ -1042,6 +1067,9 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
       new_window->GetWindow()->ShowInactive();
     }
   }
+  if (!weak_window) {
+    return Error(ExtensionTabUtil::kNoCurrentWindowError);
+  }
 
 // Despite creating the window with initial_show_state() ==
 // ui::mojom::WindowShowState::kMinimized above, on Linux the window is not
@@ -1052,6 +1080,9 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
   if (BrowserInitState::From(new_window)->initial_show_state() ==
       ui::mojom::WindowShowState::kMinimized) {
     new_window->GetWindow()->Minimize();
+    if (!weak_window) {
+      return Error(ExtensionTabUtil::kNoCurrentWindowError);
+    }
   }
 #endif  // BUILDFLAG(IS_LINUX) && BUILDFLAG(SUPPORTS_OZONE_X11)
 
@@ -1145,8 +1176,12 @@ std::string WindowsCreateFunction::SetWindowBounds(
     window_bounds.AdjustToFit(display.bounds());
   }
 
-  // Immediately fail if the window bounds don't intersect the displays.
-  if ((set_window_position || set_window_size) &&
+  // Immediately fail if the window bounds don't intersect the displays. If
+  // only a position was specified and the default bounds have not been
+  // initialized (see above), there is no size to validate against yet.
+  const bool has_bounds_to_validate =
+      set_window_size || (set_window_position && !window_bounds.IsEmpty());
+  if (has_bounds_to_validate &&
       !tabs_internal::WindowBoundsIntersectDisplays(window_bounds)) {
     return tabs_constants::kInvalidWindowBoundsError;
   }
@@ -1199,6 +1234,19 @@ ExtensionFunction::ResponseAction WindowsUpdateFunction::Run() {
     return RespondNow(Error(tabs_constants::kInvalidWindowStateError));
   }
 
+  // Prevent Picture-in-Picture windows from being updated to fullscreen,
+  // maximized, or minimized states (https://crbug.com/514080341).
+  content::WebContents* active_contents = window_controller->GetActiveTab();
+  CHECK(active_contents);
+  if (PictureInPictureWindowManager::IsChildWebContents(active_contents)) {
+    if (show_state == ui::mojom::WindowShowState::kFullscreen ||
+        show_state == ui::mojom::WindowShowState::kMaximized ||
+        show_state == ui::mojom::WindowShowState::kMinimized) {
+      return RespondNow(
+          Error(tabs_constants::kNotAllowedForPictureInPictureError));
+    }
+  }
+
   if (params->update_info.focused) {
     bool focused = *params->update_info.focused;
     // A window cannot be focused and minimized, or not focused and maximized
@@ -1212,10 +1260,14 @@ ExtensionFunction::ResponseAction WindowsUpdateFunction::Run() {
     }
   }
 
-  // Parameters are valid. Now to perform the actual updates.
-
-  UpdateWindowState(*params, browser, window_controller, show_state,
-                    set_window_bounds, window_bounds);
+  // Parameters are valid. Now to perform the actual updates. Platform window
+  // operations (such as entering or exiting fullscreen) may spin a nested event
+  // loop on some platforms (e.g. macOS) and synchronously close the window,
+  // destroying `browser` and `window_controller`.
+  if (!UpdateWindowState(*params, browser, window_controller, show_state,
+                         set_window_bounds, window_bounds)) {
+    return RespondNow(Error(ExtensionTabUtil::kNoCurrentWindowError));
+  }
 
   return RespondNow(
       WithArguments(window_controller->CreateWindowValueForExtension(
@@ -1223,18 +1275,24 @@ ExtensionFunction::ResponseAction WindowsUpdateFunction::Run() {
           source_context_type())));
 }
 
-void WindowsUpdateFunction::UpdateWindowState(
+bool WindowsUpdateFunction::UpdateWindowState(
     const api::windows::Update::Params& params,
     BrowserWindowInterface* browser,
     WindowController* window_controller,
     ui::mojom::WindowShowState show_state,
     bool set_window_bounds,
     const gfx::Rect& window_bounds) {
+  base::WeakPtr<BrowserWindowInterface> weak_browser = browser->GetWeakPtr();
+  base::WeakPtr<WindowController> weak_window_controller =
+      window_controller->GetWeakPtr();
   ui::BaseWindow* browser_window = browser->GetWindow();
 
   if (show_state != ui::mojom::WindowShowState::kFullscreen &&
       show_state != ui::mojom::WindowShowState::kDefault) {
     window_controller->SetFullscreenMode(false, extension()->url());
+    if (!weak_browser || !weak_window_controller) {
+      return false;
+    }
   }
 
   switch (show_state) {
@@ -1247,6 +1305,9 @@ void WindowsUpdateFunction::UpdateWindowState(
     case ui::mojom::WindowShowState::kFullscreen:
       if (browser_window->IsMinimized() || browser_window->IsMaximized()) {
         browser_window->Restore();
+        if (!weak_browser || !weak_window_controller) {
+          return false;
+        }
       }
       window_controller->SetFullscreenMode(true, extension()->url());
       break;
@@ -1256,11 +1317,17 @@ void WindowsUpdateFunction::UpdateWindowState(
     default:
       break;
   }
+  if (!weak_browser || !weak_window_controller) {
+    return false;
+  }
 
   if (set_window_bounds) {
     // TODO(varkha): Updating bounds during a drag can cause problems and a more
     // general solution is needed. See http://crbug.com/40322435 .
     browser_window->SetBounds(window_bounds);
+    if (!weak_browser || !weak_window_controller) {
+      return false;
+    }
   }
 
   if (params.update_info.focused) {
@@ -1269,11 +1336,16 @@ void WindowsUpdateFunction::UpdateWindowState(
     } else {
       browser_window->Deactivate();
     }
+    if (!weak_browser || !weak_window_controller) {
+      return false;
+    }
   }
 
   if (params.update_info.draw_attention) {
     browser_window->FlashFrame(*params.update_info.draw_attention);
   }
+
+  return weak_browser && weak_window_controller;
 }
 
 ExtensionFunction::ResponseAction WindowsRemoveFunction::Run() {
@@ -1640,28 +1712,38 @@ bool TabsQueryFunction::MatchesTab(::tabs::TabInterface* candidate_tab,
     return false;
   }
 
-  bool check_title = query_info_.title && !query_info_.title->empty();
-  if (check_title || !target_url_patterns.is_empty()) {
-    // "title" and "url" properties are considered privileged data and can
-    // only be checked if the extension has the "tabs" permission or it has
-    // access to the WebContents's origin. Otherwise, this tab is considered
-    // not matched.
-    if (!extension_->permissions_data()->HasAPIPermissionForTab(
-            ExtensionTabUtil::GetTabId(web_contents),
-            mojom::APIPermissionID::kTab) &&
-        !extension_->permissions_data()->HasHostPermission(
-            web_contents->GetURL())) {
+  // "title" and "url" properties are considered privileged data and can
+  // only be checked if the extension has access to the tab's data.
+  // Otherwise, this tab is considered not matched.
+  ExtensionTabUtil::ScrubTabBehavior scrub_tab_behavior =
+      ExtensionTabUtil::GetScrubTabBehavior(extension(), source_context_type(),
+                                            web_contents);
+  if (query_info_.title && !query_info_.title->empty()) {
+    bool matches_title =
+        scrub_tab_behavior.committed_info != ExtensionTabUtil::kScrubTabFully &&
+        base::MatchPattern(web_contents->GetTitle(),
+                           base::UTF8ToUTF16(*query_info_.title));
+    if (!matches_title) {
       return false;
     }
+  }
 
-    if (check_title &&
-        !base::MatchPattern(web_contents->GetTitle(),
-                            base::UTF8ToUTF16(*query_info_.title))) {
-      return false;
-    }
+  if (!target_url_patterns.is_empty()) {
+    bool matches_committed =
+        scrub_tab_behavior.committed_info != ExtensionTabUtil::kScrubTabFully &&
+        target_url_patterns.MatchesURL(web_contents->GetLastCommittedURL());
 
-    if (!target_url_patterns.is_empty() &&
-        !target_url_patterns.MatchesURL(web_contents->GetURL())) {
+    content::NavigationEntry* pending_entry =
+        web_contents->GetController().GetPendingEntry();
+    bool matches_pending =
+        pending_entry &&
+        scrub_tab_behavior.pending_info != ExtensionTabUtil::kScrubTabFully &&
+        target_url_patterns.MatchesURL(pending_entry->GetVirtualURL());
+
+    // Note: It's okay to indicate the tab matched even if it only has access
+    // to one of [pending, committed]. The tab will be scrubbed appropriately
+    // when it's returned below.
+    if (!matches_committed && !matches_pending) {
       return false;
     }
   }
@@ -1893,7 +1975,12 @@ void TabsCreateFunction::OnBrowserWindowCreated(
     return;
   }
 
+  base::WeakPtr<BrowserWindowInterface> weak_browser = browser->GetWeakPtr();
   browser->GetWindow()->Show();
+  if (!weak_browser) {
+    Respond(Error(ExtensionTabUtil::kNoCurrentWindowError));
+    return;
+  }
 
   // Re-fetch the opener, if one was specified. This call might fail if the
   // opener tab was destroyed while the window was being created. In that case,
@@ -2543,6 +2630,11 @@ bool TabsMoveFunction::MoveTab(int tab_id,
     return false;
   }
 
+  if (PictureInPictureWindowManager::IsChildWebContents(contents)) {
+    *error = tabs_constants::kNotAllowedForPictureInPictureError;
+    return false;
+  }
+
   // Don't let the extension move the tab if the user is dragging tabs.
   if (!ExtensionTabUtil::IsTabStripEditable(*source_window->profile())) {
     *error = ExtensionTabUtil::kTabStripNotEditableError;
@@ -2854,6 +2946,11 @@ ExtensionFunction::ResponseAction TabsGroupFunction::Run() {
 
     if (DevToolsWindow::IsDevToolsWindow(web_contents)) {
       return RespondNow(Error(tabs_constants::kNotAllowedForDevToolsError));
+    }
+
+    if (PictureInPictureWindowManager::IsChildWebContents(web_contents)) {
+      return RespondNow(
+          Error(tabs_constants::kNotAllowedForPictureInPictureError));
     }
   }
 

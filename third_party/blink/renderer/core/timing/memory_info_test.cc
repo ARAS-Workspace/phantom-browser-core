@@ -33,6 +33,7 @@
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/time/default_tick_clock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/web/web_site_info.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -258,6 +259,24 @@ TEST_F(MemoryInfoTest, ZeroTime) {
   EXPECT_LT(0u, precise_memory->usedJSHeapSize());
   EXPECT_LT(0u, precise_memory->totalJSHeapSize());
   EXPECT_LT(0u, precise_memory->jsHeapSizeLimit());
+}
+
+// The limit is the one of a computer with the memory that the user chose.
+TEST_F(MemoryInfoTest, ChosenDeviceMemory) {
+  V8TestingScope scope;
+  auto get_limit = [](unsigned device_memory) {
+    WebSiteInfo info;
+    info.device_memory = device_memory;
+    WebSiteInfo::Set(info);
+    return MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kPrecise)
+        ->jsHeapSizeLimit();
+  };
+  const uint64_t real = get_limit(0);
+  EXPECT_LT(get_limit(2), get_limit(4));
+  EXPECT_LT(get_limit(4), get_limit(32));
+  EXPECT_GT(get_limit(4), uint64_t{1} << 30);
+  EXPECT_LT(get_limit(4), uint64_t{4} << 30);
+  EXPECT_EQ(real, get_limit(0));
 }
 
 }  // namespace blink

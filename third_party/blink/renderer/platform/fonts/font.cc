@@ -24,6 +24,9 @@
 
 #include "third_party/blink/renderer/platform/fonts/font.h"
 
+#include "base/check_op.h"
+#include "base/containers/span.h"
+#include "base/numerics/checked_math.h"
 #include "cc/paint/paint_flags.h"
 #include "third_party/blink/renderer/platform/fonts/character_range.h"
 #include "third_party/blink/renderer/platform/fonts/font_cache.h"
@@ -40,6 +43,7 @@
 #include "third_party/blink/renderer/platform/wtf/std_lib_extras.h"
 #include "third_party/blink/renderer/platform/wtf/text/character_names.h"
 #include "third_party/blink/renderer/platform/wtf/text/unicode.h"
+#include "third_party/skia/include/core/SkTextBlob.h"
 #include "ui/gfx/geometry/rect_f.h"
 
 namespace blink {
@@ -144,13 +148,31 @@ gfx::RectF Font::TextInkBounds(const TextFragmentPaintInfo& text_info) const {
 
 namespace {  // anonymous namespace
 
-unsigned InterceptsFromBlobs(const ShapeResultBloberizer::BlobBuffer& blobs,
-                             const SkPaint& paint,
-                             const std::tuple<float, float>& bounds,
-                             SkScalar* intercepts_buffer) {
+wtf_size_t CountGlyphsForIntercepts(
+    const ShapeResultBloberizer::BlobBuffer& blobs) {
+  base::CheckedNumeric<wtf_size_t> num_glyphs = 0;
+  for (const ShapeResultBloberizer::BlobInfo& blob_info : blobs) {
+    DCHECK(blob_info.blob);
+    if (IsCanvasRotationInVerticalUpright(blob_info.rotation)) {
+      continue;
+    }
+    SkTextBlob::Iter iter(*blob_info.blob);
+    SkTextBlob::Iter::Run run;
+    while (iter.next(&run)) {
+      CHECK_GE(run.fGlyphCount, 0);
+      num_glyphs += static_cast<wtf_size_t>(run.fGlyphCount);
+    }
+  }
+  return num_glyphs.ValueOrDie();
+}
+
+wtf_size_t InterceptsFromBlobs(const ShapeResultBloberizer::BlobBuffer& blobs,
+                               const SkPaint& paint,
+                               const std::tuple<float, float>& bounds,
+                               base::span<SkScalar> intercepts_buffer) {
   SkScalar bounds_array[2] = {std::get<0>(bounds), std::get<1>(bounds)};
 
-  unsigned num_intervals = 0;
+  wtf_size_t num_intervals = 0;
   for (const auto& blob_info : blobs) {
     DCHECK(blob_info.blob);
 
@@ -161,11 +183,13 @@ unsigned InterceptsFromBlobs(const ShapeResultBloberizer::BlobBuffer& blobs,
     if (IsCanvasRotationInVerticalUpright(blob_info.rotation))
       continue;
 
-    SkScalar* offset_intercepts_buffer = nullptr;
-    if (intercepts_buffer)
-      offset_intercepts_buffer = UNSAFE_TODO(&intercepts_buffer[num_intervals]);
-    num_intervals += blob_info.blob->getIntercepts(
-        bounds_array, offset_intercepts_buffer, &paint);
+    DCHECK_LE(num_intervals, intercepts_buffer.size());
+    base::span<SkScalar> remaining = intercepts_buffer.subspan(num_intervals);
+    const int blob_intervals =
+        blob_info.blob->getIntercepts(bounds_array, remaining.data(), &paint);
+    CHECK_GE(blob_intervals, 0);
+    CHECK_LE(static_cast<size_t>(blob_intervals), remaining.size());
+    num_intervals += static_cast<wtf_size_t>(blob_intervals);
   }
   return num_intervals;
 }
@@ -174,18 +198,30 @@ void GetTextInterceptsInternal(const ShapeResultBloberizer::BlobBuffer& blobs,
                                const cc::PaintFlags& flags,
                                const std::tuple<float, float>& bounds,
                                Vector<Font::TextIntercept>& intercepts) {
-  // Get the number of intervals, without copying the actual values by
-  // specifying nullptr for the buffer, following the Skia allocation model for
-  // retrieving text intercepts.
   SkPaint paint = flags.ToSkPaint();
-  unsigned num_intervals = InterceptsFromBlobs(blobs, paint, bounds, nullptr);
-  if (!num_intervals)
+  // SkTextBlob::getIntercepts() writes at most two scalars (one [begin, end]
+  // interval) per glyph. Pre-allocate for that upper bound and retrieve
+  // intercepts in a single pass instead of a count-then-fill pair of calls,
+  // since strike cache eviction between two calls can rebuild a glyph outline
+  // with a different number of intervals.
+  const wtf_size_t max_intervals =
+      base::CheckMul(CountGlyphsForIntercepts(blobs), 2u).ValueOrDie();
+  if (!max_intervals) {
     return;
-  DCHECK_EQ(num_intervals % 2, 0u);
-  intercepts.resize(num_intervals / 2u);
+  }
 
-  InterceptsFromBlobs(blobs, paint, bounds,
-                      reinterpret_cast<SkScalar*>(intercepts.data()));
+  Vector<SkScalar, 128> scalar_buffer(max_intervals);
+  const wtf_size_t num_intervals =
+      InterceptsFromBlobs(blobs, paint, bounds, scalar_buffer);
+  if (!num_intervals) {
+    return;
+  }
+  CHECK_EQ(num_intervals % 2, 0u);
+
+  intercepts.resize(num_intervals / 2u);
+  for (wtf_size_t i = 0; i < num_intervals / 2u; ++i) {
+    intercepts[i] = {scalar_buffer[i * 2], scalar_buffer[i * 2 + 1]};
+  }
 }
 
 }  // anonymous namespace

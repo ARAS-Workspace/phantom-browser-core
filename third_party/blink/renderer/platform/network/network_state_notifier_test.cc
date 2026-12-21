@@ -38,6 +38,7 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/client_hints/site_connection.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/public/platform/web_connection_type.h"
 #include "third_party/blink/public/platform/web_effective_connection_type.h"
@@ -1086,6 +1087,58 @@ TEST_F(NetworkStateNotifierTest, RemoveObserverWhileNotifying) {
   SetOnLine(false);
   task_runner->RunUntilIdle();
   EXPECT_EQ(1, observer.count);
+}
+
+TEST_F(NetworkStateNotifierTest, HasOverride) {
+  EXPECT_FALSE(notifier_.HasOverride());
+  notifier_.SetNetworkConnectionInfoOverride(
+      /*on_line=*/true, kWebConnectionTypeEthernet, std::nullopt,
+      /*http_rtt_msec=*/50, /*max_bandwidth_mbps=*/1.0);
+  EXPECT_TRUE(notifier_.HasOverride());
+  notifier_.ClearOverride();
+  EXPECT_FALSE(notifier_.HasOverride());
+}
+
+// The observers hear of it, and the state is the same.
+TEST_F(NetworkStateNotifierTest, SiteConnectionChange) {
+  StateObserver observer;
+  std::unique_ptr<NetworkStateNotifier::NetworkStateObserverHandle> handle =
+      notifier_.AddConnectionObserver(&observer, GetTaskRunner());
+  SetConnection(kWebConnectionTypeEthernet, kEthernetMaxBandwidthMbps,
+                WebEffectiveConnectionType::kType3G, kEthernetHttpRtt,
+                kEthernetTransportRtt, kEthernetThroughputMbps, SaveData::kOff);
+  const int callback_count = observer.CallbackCount();
+
+  notifier_.NotifySiteConnectionChange();
+  RunPendingTasks();
+  EXPECT_EQ(callback_count + 1, observer.CallbackCount());
+  EXPECT_TRUE(VerifyObservations(
+      observer, kWebConnectionTypeEthernet, kEthernetMaxBandwidthMbps,
+      WebEffectiveConnectionType::kType3G, kEthernetHttpRtt,
+      kEthernetTransportRtt, kEthernetThroughputMbps, SaveData::kOff));
+}
+
+// A measured connection can have the numbers of each one that the user can
+// choose: they stay the same in the rounding, and the effective type is the one
+// of the round-trip time.
+TEST_F(NetworkStateNotifierTest, SiteConnectionsAreRounded) {
+  for (const char* type : {"slow-2g", "2g", "3g", "4g"}) {
+    SCOPED_TRACE(type);
+    const SiteConnection* connection = GetSiteConnection(type);
+    ASSERT_TRUE(connection);
+    // A null host adds no noise.
+    EXPECT_EQ(
+        connection->rtt_msec,
+        notifier_.RoundRtt(String(), base::Milliseconds(connection->rtt_msec)));
+    EXPECT_EQ(connection->downlink_mbps,
+              notifier_.RoundMbps(String(), connection->downlink_mbps));
+
+    notifier_.SetNetworkConnectionInfoOverride(
+        /*on_line=*/true, kWebConnectionTypeEthernet, std::nullopt,
+        connection->rtt_msec, connection->downlink_mbps);
+    EXPECT_EQ(type, NetworkStateNotifier::EffectiveConnectionTypeToString(
+                        notifier_.EffectiveType()));
+  }
 }
 
 }  // namespace blink

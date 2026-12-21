@@ -428,6 +428,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/string_buffer.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_encoding_registry.h"
 #include "third_party/blink/renderer/platform/wtf/text/utf16.h"
+#include "third_party/icu/source/i18n/unicode/timezone.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
 
 namespace blink {
@@ -2060,6 +2061,10 @@ CaretPosition* Document::caretPositionFromPoint(
   Node* anchor_node = position_with_affinity.AnchorNode();
   if (TextControlElement* text_control = EnclosingTextControl(anchor_node)) {
     anchor_node = text_control;
+    CHECK(anchor_node == text_control ||
+          text_control->InnerEditorElement()->contains(anchor_node))
+        << "We should not expose positions in content (e.g., autofill "
+           "suggestions) not in the editor";
   }
   bool adjust_position = false;
   while (anchor_node->IsInShadowTree() &&
@@ -2825,6 +2830,10 @@ void Document::UpdateStyle() {
   style_engine.UpdateStyleAndLayoutTree();
 
   LayoutView* layout_view = GetLayoutView();
+  if (View()->IsAutoSizeModeEnabled() &&
+      layout_view->NeedsScrollableOverflowRecalc()) {
+    View()->SetNeedsAutoSizeForOverflow();
+  }
   layout_view->RecalcScrollableOverflow();
 
 #if DCHECK_IS_ON()
@@ -3705,6 +3714,9 @@ bool Document::InitiateStyleOrLayoutDependentLoadForPrint() {
     GetStyleEngine().UpdateViewportSize();
     UpdateStyleAndLayout(DocumentUpdateReason::kPrinting);
 
+    if (RuntimeEnabledFeatures::HTMLPlugInDeferStyleRecalcImageLoadEnabled()) {
+      return fetcher_->BlockingRequestCount() > 0 || IsDelayingLoadEvent();
+    }
     return fetcher_->BlockingRequestCount() > 0;
   }
 
@@ -5306,6 +5318,18 @@ CSSStyleSheet& Document::ElementSheet() {
   if (!elem_sheet_)
     elem_sheet_ = CSSStyleSheet::CreateInline(*this, base_url_);
   return *elem_sheet_;
+}
+
+void Document::ReferrerPolicyChanged() {
+  // The element sheet holds no rules; it only carries the CSSParserContext
+  // used for inline style and presentation attributes. That context
+  // snapshots the referrer policy, so drop the sheet and let ElementSheet()
+  // recreate it with the new policy.
+  if (elem_sheet_) {
+    DCHECK(!elem_sheet_->Contents()->RuleCount());
+    elem_sheet_ = nullptr;
+  }
+  GetStyleEngine().ReferrerPolicyChanged();
 }
 
 bool Document::InvalidationDisallowed() const {
@@ -7066,8 +7090,16 @@ std::optional<base::Time> Document::lastModifiedTime() const {
 // https://html.spec.whatwg.org/C#dom-document-lastmodified
 String Document::lastModified() const {
   base::Time time = lastModifiedTime().value_or(base::Time::Now());
+  // The time zone of ICU is the one that Date has.
+  std::unique_ptr<icu::TimeZone> zone(icu::TimeZone::createDefault());
+  int32_t raw_offset = 0;
+  int32_t daylight_offset = 0;
+  UErrorCode status = U_ZERO_ERROR;
+  zone->getOffset(time.InMillisecondsFSinceUnixEpoch(), /*local=*/false,
+                  raw_offset, daylight_offset, status);
+  time += base::Milliseconds(raw_offset + daylight_offset);
   base::Time::Exploded exploded;
-  time.LocalExplode(&exploded);
+  time.UTCExplode(&exploded);
   return String(base::StringPrintf(
       "%02d/%02d/%04d %02d:%02d:%02d", exploded.month, exploded.day_of_month,
       exploded.year, exploded.hour, exploded.minute, exploded.second));

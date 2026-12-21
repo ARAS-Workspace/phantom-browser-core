@@ -8,7 +8,6 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
-#include "base/time/time.h"
 #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom.h"
 #include "chrome/common/webui_url_constants.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -18,7 +17,6 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "ui/webui/mojo_web_ui_controller.h"
-#include "ui/webui/resources/cr_components/most_visited/most_visited.mojom.h"
 
 namespace content {
 class WebContents;
@@ -26,7 +24,6 @@ class WebUI;
 }  // namespace content
 
 class GURL;
-class MostVisitedHandler;
 class NewTabPageThirdPartyHandler;
 class Profile;
 class NewTabPageThirdPartyUI;
@@ -47,8 +44,7 @@ class NewTabPageThirdPartyUIConfig
 
 class NewTabPageThirdPartyUI
     : public ui::MojoWebUIController,
-      public new_tab_page_third_party::mojom::PageHandlerFactory,
-      public most_visited::mojom::MostVisitedPageHandlerFactory {
+      public new_tab_page_third_party::mojom::PageHandlerFactory {
  public:
   explicit NewTabPageThirdPartyUI(content::WebUI* web_ui);
 
@@ -65,13 +61,6 @@ class NewTabPageThirdPartyUI
       mojo::PendingReceiver<new_tab_page_third_party::mojom::PageHandlerFactory>
           pending_receiver);
 
-  // Instantiates the implementor of the
-  // most_visited::mojom::MostVisitedPageHandlerFactory mojo interface passing
-  // the pending receiver that will be internally bound.
-  void BindInterface(
-      mojo::PendingReceiver<most_visited::mojom::MostVisitedPageHandlerFactory>
-          pending_receiver);
-
  private:
   // new_tab_page::mojom::PageHandlerFactory:
   void CreatePageHandler(
@@ -79,24 +68,11 @@ class NewTabPageThirdPartyUI
       mojo::PendingReceiver<new_tab_page_third_party::mojom::PageHandler>
           pending_page_handler) override;
 
-  // most_visited::mojom::MostVisitedPageHandlerFactory:
-  void CreatePageHandler(
-      mojo::PendingRemote<most_visited::mojom::MostVisitedPage> pending_page,
-      mojo::PendingReceiver<most_visited::mojom::MostVisitedPageHandler>
-          pending_page_handler) override;
-
   std::unique_ptr<NewTabPageThirdPartyHandler> page_handler_;
   mojo::Receiver<new_tab_page_third_party::mojom::PageHandlerFactory>
       page_factory_receiver_;
-  std::unique_ptr<MostVisitedHandler> most_visited_page_handler_;
-  mojo::Receiver<most_visited::mojom::MostVisitedPageHandlerFactory>
-      most_visited_page_factory_receiver_;
   raw_ptr<Profile> profile_;
   raw_ptr<content::WebContents> web_contents_;
-  // Time the NTP started loading. Used for logging the WebUI NTP's load
-  // performance.
-  base::Time navigation_start_time_;
-  base::TimeTicks navigation_start_time_ticks_;
 
   WEB_UI_CONTROLLER_TYPE_DECL();
 };

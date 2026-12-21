@@ -4566,6 +4566,7 @@ bool BackingStore::Transaction::WriteNewBlobs(BlobWriteCallback callback) {
 
           backing_store_->bucket_context_->file_system_access_context()
               ->SerializeHandle(
+                  backing_store_->bucket_context_->bucket_info().storage_key,
                   std::move(token_clone),
                   base::BindOnce(
                       [](base::WeakPtr<Transaction> transaction,
@@ -4590,7 +4591,7 @@ bool BackingStore::Transaction::WriteNewBlobs(BlobWriteCallback callback) {
                             storage::mojom::WriteBlobToFileResult::kSuccess);
                       },
                       weak_ptr_factory_.GetWeakPtr(),
-                      base::Unretained(&entry),
+                      base::UnsafeDanglingUntriaged(&entry),
                       write_result_callback));
           break;
         }

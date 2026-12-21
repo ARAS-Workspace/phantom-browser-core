@@ -442,6 +442,11 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
   CONTENT_EXPORT static WebContents* FromDragId(BrowserContext* browser_context,
                                                 const DragId& drag_id);
 
+  // Sends a new value of ContentBrowserClient::GetGeolocationPosition() to the
+  // sites of `browser_context` that watch their position.
+  CONTENT_EXPORT static void UpdateGeolocationPosition(
+      BrowserContext* browser_context);
+
   // A callback that returns a pointer to a WebContents. The callback can
   // always be used, but it may return nullptr: if the info used to
   // instantiate the callback can no longer be used to return a WebContents,

@@ -71,6 +71,9 @@ declare_args() {
     media_use_openh264 = false
   }
 
+  # Read by webrtc.gni. The tree has no Rust port of OpenH264.
+  media_use_rust_openh264 = false
+
   # Enable usage of iamf_tools within the media library. Used for software
   # decoding of the IAMF type content. Actual usage depends on the
   # `kIamfAudioDecoding` feature flag.

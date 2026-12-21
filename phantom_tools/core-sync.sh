@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Keeps the development tree standing. The production line lives in the
-# phantom-browser repository and does not reach in here; this tree is the one an
-# IDE is pointed at, tests are run in, and a debugger is attached to.
+# Keeps the development tree standing: the one an IDE is pointed at, tests are run
+# in, and a debugger is attached to. The release packages come from
+# .github/workflows/phantom-release.yml.
 set -euo pipefail
 
 STAGES="verify deps configure compdb"
@@ -12,6 +12,7 @@ DEPS_DIR="$TOOLS/.deps"                                    # gclient runs from h
 STAGING="$DEPS_DIR/staging"
 FLAGS="$TOOLS/flags-dev.gn"
 OUT_NAME="dev"
+TARGET_CPU="arm64"
 
 # Which targets the compilation database covers. gn writes a command for every
 # target it knows unless this is narrowed, and the IDE then reports every file
@@ -24,9 +25,11 @@ COMPDB_TARGETS="chrome"
 # sits under a different directory name, so .deps/src is a symlink to the root of
 # this tree and gclient works through it.
 usage() {
-    echo "usage: core-sync.sh [stage...]"
+    echo "usage: core-sync.sh [--release [--cpu arm64|x64]] [stage...]"
     echo "stages: $STAGES"
     echo "no stage runs them all, in order"
+    echo "--release works on out/release with flags-release-mac.gn"
+    echo "--cpu x64 cross-builds the Intel release in out/release-x64"
 }
 
 die() { echo "core-sync: $*" >&2; exit 1; }
@@ -238,7 +241,7 @@ stage_configure() {
 
     mkdir -p "$out"
     # The target list rides along in the args file so that changing it re-runs gn.
-    { cat "$FLAGS"; echo 'target_cpu = "arm64"'; echo "# compdb targets: $COMPDB_TARGETS"; } > "$desired"
+    { cat "$FLAGS"; echo "target_cpu = \"$TARGET_CPU\""; echo "# compdb targets: $COMPDB_TARGETS"; } > "$desired"
 
     # gn gen runs on every configure. ninja regenerates build.ninja on its own
     # when a gn file changes, but the rule it uses carries neither
@@ -294,11 +297,23 @@ run_stage() {
 }
 
 main() {
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -h|--help) usage; exit 0 ;;
+            --release) FLAGS="$TOOLS/flags-release-mac.gn"; OUT_NAME="release" ;;
+            --cpu) shift; [ $# -gt 0 ] || die "--cpu needs arm64 or x64"; TARGET_CPU="$1" ;;
+            -*) die "unknown option: $1" ;;
+            *) break ;;
+        esac
+        shift
+    done
+    case "$OUT_NAME-$TARGET_CPU" in
+        dev-arm64|release-arm64) ;;
+        release-x64) OUT_NAME="release-x64" ;;
+        *) die "--cpu is arm64, or x64 with --release, got: $TARGET_CPU" ;;
+    esac
     local stages="$STAGES"
-    if [ $# -gt 0 ]; then
-        case "$1" in -h|--help) usage; exit 0 ;; esac
-        stages="$*"
-    fi
+    if [ $# -gt 0 ]; then stages="$*"; fi
     local stage
     for stage in $stages; do run_stage "$stage"; done
 }

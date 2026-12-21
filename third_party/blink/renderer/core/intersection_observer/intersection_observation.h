@@ -64,6 +64,9 @@ class CORE_EXPORT IntersectionObservation final
     kConsumeScrollDelta = 1 << 8,
     // Remove outdated entries from IntersectionObserverController.
     kUpdateTracking = 1 << 9,
+    // Document geometry is stale due to throttling and we should issue a "not
+    // intersecting" notification if we were previously intersecting.
+    kStaleGeometry = 1 << 10,
   };
 
   IntersectionObservation(IntersectionObserver&, Element&);

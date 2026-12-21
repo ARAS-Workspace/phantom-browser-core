@@ -6,9 +6,9 @@
 import type {GeolocationPageElement} from 'chrome://settings/lazy_load.js';
 import {ContentSetting, ContentSettingsTypes, SiteSettingsBrowserProxyImpl, SettingsState} from 'chrome://settings/lazy_load.js';
 import type {SettingsPrefsElement} from 'chrome://settings/settings.js';
-import {CrSettingsPrefs} from 'chrome://settings/settings.js';
+import {CrSettingsPrefs, loadTimeData} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {isChildVisible, isVisible} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isChildVisible, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 
 import {TestSiteSettingsBrowserProxy} from './test_site_settings_browser_proxy.js';
@@ -67,6 +67,27 @@ suite(`GeolocationPage`, function() {
     assertTrue(isVisible(categorySettingExceptions));
     assertEquals(
         ContentSettingsTypes.GEOLOCATION, categorySettingExceptions.category);
+  });
+
+  // The browser measures no location: the user enters the one for sites.
+  test('SiteInfoDialog', async function() {
+    const find = () =>
+        page.shadowRoot!.querySelector('settings-site-info-dialog');
+    assertTrue(isVisible(page.$.siteInfoLinkRow));
+    assertEquals(
+        loadTimeData.getString('siteInfoLocationPageNote'),
+        page.$.siteInfoLinkRow.subLabel);
+    assertFalse(!!find());
+    page.$.siteInfoLinkRow.click();
+    await flushTasks();
+    const dialog = find();
+    assertTrue(!!dialog);
+    assertEquals('location', dialog.initialGroup);
+    await microtasksFinished();
+    dialog.$.dialog.cancel();
+    await eventToPromise('close', dialog);
+    await flushTasks();
+    assertFalse(!!find());
   });
 
   test('locationCPSS', async function() {

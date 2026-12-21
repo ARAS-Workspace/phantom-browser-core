@@ -1,9 +1,9 @@
 Name: FreeType
 URL: http://www.freetype.org/
-Version: VER-2-14-3-81-g9e9d3b73f
-Revision: 9e9d3b73f31367dbb4261f93c727a277f6632c77
+Version: VER-2-15-0-22-g6065d6a40
+Revision: 6065d6a40effdef3d5756642378c2b683dfc51d5
 Update Mechanism: Autoroll
-CPEPrefix: cpe:/a:freetype:freetype:2.14.3
+CPEPrefix: cpe:/a:freetype:freetype:2.15.0
 License: FTL
 License File: src/docs/FTL.TXT
 Security Critical: yes

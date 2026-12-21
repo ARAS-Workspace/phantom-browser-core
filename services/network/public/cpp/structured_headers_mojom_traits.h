@@ -45,12 +45,12 @@ struct COMPONENT_EXPORT(NETWORK_CPP_STRUCTURED_HEADERS)
 
   static std::string_view token_value(
       const net::structured_headers::Item& item) {
-    return item.GetString();
+    return item.GetToken();
   }
 
   static const std::string& byte_sequence_value(
       const net::structured_headers::Item& item) {
-    return item.GetString();
+    return item.GetByteSequence();
   }
 
   static bool boolean_value(const net::structured_headers::Item& item) {

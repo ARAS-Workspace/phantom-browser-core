@@ -619,7 +619,7 @@
 <translation id="2064691555167957331">{COUNT,plural, =1{1 пропозиція}one{# пропозиція}few{# пропозиції}many{# пропозицій}other{# пропозиції}}</translation>
 <translation id="2066969741541525119">Адміністратор вашої організації заблокував указаний сайт</translation>
 <translation id="2071156619270205202">Указаний номер не підходить для віртуальної картки.</translation>
-<translation id="2071852865256799872">Вашим веб-переглядачем керує організація, а профілем – <ph name="PROFILE_DOMAIN" /></translation>
+<translation id="2071852865256799872">Цим вебпереглядачем керує ваша організація, а профілем – домен <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="2072011841331007013">Google Jamboard</translation>
 <translation id="2073286362006276165">Інформацію збережено лише на пристрої</translation>
 <translation id="2074771604462073334">Ви відвідали цей сайт</translation>
@@ -1659,7 +1659,7 @@
 <translation id="382115839591654906">Код CVC для картки <ph name="CARD_NAME" /></translation>
 <translation id="3822492359574576064">блокування й використання миші</translation>
 <translation id="3823019343150397277">IBAN</translation>
-<translation id="3823402221513322552">Вашим веб-переглядачем керує <ph name="BROWSER_DOMAIN" />, а профілем – <ph name="PROFILE_DOMAIN" /></translation>
+<translation id="3823402221513322552">Цим вебпереглядачем керує домен <ph name="BROWSER_DOMAIN" />, а профілем – <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="382518646247711829">Якщо ви використовуєте проксі-сервер…</translation>
 <translation id="3826050100957962900">Вхід через сторонні сервіси</translation>
 <translation id="3827112369919217609">Абсолютна</translation>
@@ -2913,7 +2913,7 @@
 <translation id="5960795367348889467">Підтвердження</translation>
 <translation id="5963413905009737549">Розділ</translation>
 <translation id="5963685100480647029">Переміщено ліворуч</translation>
-<translation id="5964247741333118902">Вбудований контент</translation>
+<translation id="5964247741333118902">Вставлений контент</translation>
 <translation id="5967260682280773804">36 x 48 дюйм.</translation>
 <translation id="5967592137238574583">Змініть контактну інформацію</translation>
 <translation id="5967867314010545767">Видалити з історії</translation>
@@ -4507,7 +4507,7 @@
 <translation id="8751426954251315517">Повторіть спробу пізніше</translation>
 <translation id="8753913772043329557">Журнали правил</translation>
 <translation id="8755125092386286553">A4x9</translation>
-<translation id="875657606603537618">вбудований контент</translation>
+<translation id="875657606603537618">вставлений контент</translation>
 <translation id="8757526089434340176">Доступна пропозиція Google Pay</translation>
 <translation id="8758529215314160755">Ви можете змінити ім’я у своєму <ph name="BEGIN_LINK" />обліковому записі Google<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">Термін дії цієї картки минув</translation>
@@ -4710,7 +4710,7 @@
 <translation id="9101630580131696064">Лоток 1</translation>
 <translation id="9103872766612412690">Веб-сайт <ph name="SITE" /> зазвичай використовує шифрування для захисту вашої інформації. Під час цієї спроби Chromium під’єднатися до сторінки <ph name="SITE" /> з неї отримано незвичні й неправильні облікові дані. Це може статися, коли зловмисник намагається видавати себе за веб-сайт <ph name="SITE" /> або з’єднання перервано екраном входу Wi-Fi. Ваша інформація залишається захищеною, оскільки Chromium припинив з’єднання до того, як почався обмін будь-якими даними.</translation>
 <translation id="9107199998619088551">Вашим профілем керує <ph name="MANAGER" /></translation>
-<translation id="9107467864910557787">Вашим веб-переглядачем керує <ph name="MANAGER" /></translation>
+<translation id="9107467864910557787">Вашим вебпереглядачем керує <ph name="MANAGER" /></translation>
 <translation id="91108059142052966">Адміністратор заборонив показувати екран за допомогою додатка <ph name="APPLICATION_TITLE" />, коли видно конфіденційний контент</translation>
 <translation id="9114101423898634479">Додати номер надійного мандрівника</translation>
 <translation id="9114524666733003316">Підтверджуються дані картки…</translation>

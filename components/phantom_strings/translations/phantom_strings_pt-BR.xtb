@@ -1,0 +1,111 @@
+<?xml version="1.0" ?>
+<!DOCTYPE translationbundle>
+<translationbundle lang="pt-BR">
+<translation id="1128042164797692125">Endereço inválido: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Insira o tamanho com a escala aplicada, como os números em cinza nos campos.</translation>
+<translation id="1147403852086132870">Detectado automaticamente nesta rede</translation>
+<translation id="1201531400148387818">Os sites escolhem recursos com base nesses nomes. Preencha os campos WebGL e WebGPU em conjunto. O que a placa desenha e os limites dela continuam sendo os reais.</translation>
+<translation id="1351838669648395705">Preencha os dois campos com valores de <ph name="MIN" /> a <ph name="MAX" /></translation>
+<translation id="1369556353305398340">Versão do sistema</translation>
+<translation id="147982357559798527">Alterado</translation>
+<translation id="1881445033931614352">Layout do teclado</translation>
+<translation id="189131262425584763">Sua digitação não muda. As teclas que você pressiona em um campo de texto ainda revelam seu layout. Para um layout sem letras latinas, escolha o layout latino usado junto com ele.</translation>
+<translation id="1956369588904245736">Escolha valores que combinem entre si: uma mistura estranha torna você mais fácil de reconhecer. Estas configurações não tornam você invisível.</translation>
+<translation id="1967417475080096971">Longitude</translation>
+<translation id="1969644121137753059">Manter o WebRTC atrás do proxy</translation>
+<translation id="2004015559943614720">Número de processadores</translation>
+<translation id="2059913712424898428">Fuso horário</translation>
+<translation id="2090210966621705420">Os sites http:// seriam abertos sem proxy. Insira um proxy HTTP ou um servidor SOCKS.</translation>
+<translation id="2143778271340628265">Configuração manual de proxy</translation>
+<translation id="2154981873823786706">Endereço de configuração automática</translation>
+<translation id="2236824477549245212">Sem proxy</translation>
+<translation id="2270972234627274778">Exemplo: 15.5.0. As páginas abertas recebem esse valor quando você as recarrega.</translation>
+<translation id="2295089965799112237">Os sites ainda pedem sua permissão. Sem um valor aqui, eles não recebem nenhum local.</translation>
+<translation id="2502089770956429811">A janela do navegador é maior que esta tela. Os sites percebem isso pelo tamanho da página.</translation>
+<translation id="2503344741188239552">Até 256 letras, números e símbolos do teclado inglês</translation>
+<translation id="2620436844016719705">Sistema</translation>
+<translation id="2631006050119455616">Salva</translation>
+<translation id="2743906541916312238">Você pode escolher o que os sites veem no lugar dos valores reais. Se um campo ficar vazio, eles recebem o valor real.</translation>
+<translation id="2766348223261098352">Os sites https:// seriam abertos sem proxy. Insira um proxy HTTPS ou um servidor SOCKS.</translation>
+<translation id="2787456405556272978">Os campos foram preenchidos a partir de <ph name="FILE" />. Os valores vão entrar em vigor quando você salvar.</translation>
+<translation id="2805641238887118362">Usando as configurações de proxy do computador</translation>
+<translation id="2864738694809993477">Proxy HTTPS</translation>
+<translation id="2898231248519671168">Medido pelo navegador</translation>
+<translation id="2959523800415091754">Usar as configurações de proxy do computador</translation>
+<translation id="3441653493275994384">Tela</translation>
+<translation id="3464574438355050527">Exportar valores</translation>
+<translation id="3547954654003013442">Configurações de proxy</translation>
+<translation id="3589721283676262955">Exemplo: .example.org, intranet, 192.168.1.0/24. Este computador (localhost, 127.0.0.1, ::1) é sempre acessado sem o proxy.</translation>
+<translation id="3644896802912593514">Largura</translation>
+<translation id="3797481770205151265">Placa de vídeo</translation>
+<translation id="3895118392346302707">Fabricante (WebGL)</translation>
+<translation id="3914280198113113871">Insira um endereço que comece com http:// ou https://</translation>
+<translation id="4022162704588805604">Preencha os dois campos. A latitude vai de -90 a 90, e a longitude, de -180 a 180.</translation>
+<translation id="4059798278462901486">Limite de armazenamento em MB</translation>
+<translation id="4255540211798886751">Latitude</translation>
+<translation id="4275332782077303656">De <ph name="MIN" /> a <ph name="MAX" /></translation>
+<translation id="4512671416583568968">O navegador não pode usar este arquivo. Ele está corrompido ou é de outro tipo.</translation>
+<translation id="5001605210539448813">É apenas o número que os sites veem. O navegador continua se baseando no espaço livre real.</translation>
+<translation id="5027378039654474573">Insira pelo menos um proxy</translation>
+<translation id="5049109297521609200">As páginas de download escolhem o arquivo com base nisso. Alguns sites conseguem descobrir o tipo real.</translation>
+<translation id="508524745428098567">Insira um nome de host ou um endereço IP</translation>
+<translation id="5154917547274118687">Memória</translation>
+<translation id="524341258444014310">Fabricante (WebGPU)</translation>
+<translation id="5285220537801808980">Sem proxy para</translation>
+<translation id="5326002934390856126">Abrir as configurações do computador</translation>
+<translation id="5331225357376190731">O SOCKS v5 envia a senha ao servidor sem criptografia.</translation>
+<translation id="547506118026638362">Endereço de configuração automática de proxy</translation>
+<translation id="5490663281875878631">Os horários nos sites seguem sua escolha, inclusive em agendas e e-mails.</translation>
+<translation id="5493883466032840609">Arquitetura (WebGPU)</translation>
+<translation id="5576447161885974762">Desfazer importação</translation>
+<translation id="5646376287012673985">Local</translation>
+<translation id="5814126672212206791">Tipo de conexão</translation>
+<translation id="5860033963881614850">Desativado</translation>
+<translation id="6110112964571667195">Este arquivo é para outro tipo de computador: <ph name="OTHER_COMPUTER" />. Tipo deste computador: <ph name="THIS_COMPUTER" /></translation>
+<translation id="6136018714429107506">Letras minúsculas, números e hifens, por exemplo, metal-3</translation>
+<translation id="6239131942314889619">Os sites veem uma única tela deste tamanho. O tamanho da página continua sendo o real. Alguns jogos em tela cheia podem não se ajustar bem.</translation>
+<translation id="6263743828275173823">Até 64 letras, números e símbolos, com pelo menos um número e sem aspas</translation>
+<translation id="6358908927127562607">Os sites iniciam mais ou menos essa quantidade de tarefas ao mesmo tempo. Um número alto usa mais memória, e um número baixo deixa as páginas pesadas mais lentas.</translation>
+<translation id="6370129230652761889">O mesmo deste computador: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Os avisos e os campos de data do próprio navegador em formulários não mudam.</translation>
+<translation id="646727171725540434">Proxy HTTP</translation>
+<translation id="6501960642674829622">Idioma do navegador: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Um arquivo exportado contém o tipo deste computador, como macOS ARM, mas nunca o seu local.</translation>
+<translation id="6657585470893396449">Senha</translation>
+<translation id="6694018692653151375">Os navegadores no Linux enviam uma versão vazia. Um valor aqui diferencia você dos outros usuários.</translation>
+<translation id="6818889148537449468">Formato de datas e números</translation>
+<translation id="6839797387432217952">Os sites podem ver duas placas de vídeo diferentes. Preencha também os outros campos.</translation>
+<translation id="6841085514005402428">Usar este proxy também para HTTPS</translation>
+<translation id="6935191100461940308">O que os sites veem sobre este computador</translation>
+<translation id="6965648386495488594">Porta</translation>
+<translation id="7030154770714062516">Valores alterados: <ph name="COUNT" /></translation>
+<translation id="7041964446309059643">Manual</translation>
+<translation id="7047626743808023828">Detectar automaticamente as configurações de proxy desta rede</translation>
+<translation id="7072770701895570330">Servidor SOCKS</translation>
+<translation id="7234522620025253023">O SOCKS v4 resolve os nomes dos sites neste computador. Sua rede pode ver quais sites você abre.</translation>
+<translation id="7376703799607932188">Depois que você salvar, os sites voltarão a receber o valor real de: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Importar valores</translation>
+<translation id="7488498708441521185">O tamanho da tela vem de uma tela com uma escala diferente da usada nesta. Os sites podem perceber a diferença.</translation>
+<translation id="7578402376305887656">Nada foi importado. O navegador não aceita o valor de: <ph name="FIELDS" /></translation>
+<translation id="768917650209391873">Placa de vídeo (WebGL)</translation>
+<translation id="7737669405230747768">Oculta seu endereço IP dos sites com chamadas de áudio e vídeo. Algumas chamadas podem não se conectar.</translation>
+<translation id="7759809451544302770">Opcional</translation>
+<translation id="7799734129104901582">Altura das barras do sistema</translation>
+<translation id="7870173389894442830">O SOCKS v5 permite no máximo 255 caracteres em cada campo</translation>
+<translation id="7925250176595237120">Primeiro idioma preferido: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">A lista de idiomas que os sites veem está na página "Idiomas".</translation>
+<translation id="7982283708762922719">Altura</translation>
+<translation id="7982789257301363584">Rede</translation>
+<translation id="815305290464913149">Usar valores reais</translation>
+<translation id="8300645172581394368">Hora e idioma</translation>
+<translation id="8406809053728864931">Este sistema não tem um chaveiro, por isso a senha só fica salva até você fechar o navegador.</translation>
+<translation id="8461914792118322307">Proxy</translation>
+<translation id="8503813439785031346">Nome de usuário</translation>
+<translation id="855561808240326393">Tipo de processador</translation>
+<translation id="8563499833961767021">Fuso horário, sistema, placa de vídeo, tela, local e mais</translation>
+<translation id="8674080716101255353">Processador e memória</translation>
+<translation id="885701979325669005">Armazenamento</translation>
+<translation id="8918283623107453655">De 1 a 65535</translation>
+<translation id="9041845219447113893">O mesmo deste computador</translation>
+<translation id="9213808641768883755">Os sites que você permitir recebem o local que você inseriu. Se você não inserir um local, eles não recebem nenhum.</translation>
+<translation id="934607490420551900">Os sites escolhem a qualidade dos vídeos e das imagens com base nisso.</translation></translationbundle>

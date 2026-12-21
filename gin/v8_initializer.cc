@@ -63,6 +63,29 @@ base::MemoryMappedFile* g_mapped_snapshot = nullptr;
 std::optional<gin::V8SnapshotFileType> g_snapshot_file_type;
 #endif
 
+base::debug::CrashKeySize ToCrashKeySize(v8::CrashKeySize size) {
+  switch (size) {
+    case v8::CrashKeySize::Size32:
+      return base::debug::CrashKeySize::Size32;
+    case v8::CrashKeySize::Size64:
+      return base::debug::CrashKeySize::Size64;
+    case v8::CrashKeySize::Size256:
+      return base::debug::CrashKeySize::Size256;
+    case v8::CrashKeySize::Size1024:
+      return base::debug::CrashKeySize::Size1024;
+  }
+  NOTREACHED();
+}
+
+v8::CrashKey AllocateCrashKey(const char key[], v8::CrashKeySize size) {
+  return base::debug::AllocateCrashKeyString(key, ToCrashKeySize(size));
+}
+
+void SetCrashKey(v8::CrashKey key, std::string_view value) {
+  base::debug::SetCrashKeyString(static_cast<base::debug::CrashKeyString*>(key),
+                                 value);
+}
+
 bool GenerateEntropy(unsigned char* buffer, size_t amount) {
   base::RandBytes(
       // SAFETY: This depends on v8 providing a valid pointer/size pair.
@@ -263,21 +286,6 @@ void SetFlags(IsolateHolder::ScriptMode mode,
   }
 }
 
-// Sets feature flags that are default to enabled.
-//
-// This function must be called *before* SetFeatureFlags is called, so that
-// default-enabled flags may be overridden and disabled.
-//
-// Usually V8 is the source of truth for the default state of feature flags.
-// However, some features must be shipped from the blink side because they add
-// new globals, which requires updating web tests that cannot be skipped (to
-// safeguard against accidentally breaking the web).
-void SetDefaultEnabledFeatureFlags() {
-  SetV8Flags("--js-float16array");
-  SetV8Flags("--js-explicit-resource-management");
-  SetV8Flags("--js-regexp-escape");
-}
-
 // Sets feature controlled V8 flags.
 void SetFeatureFlags() {
   // Chromium features prefixed with "V8Flag_" are forwarded to V8 as V8 flags,
@@ -360,8 +368,6 @@ void SetFeatureFlags() {
       "--no-enable-experimental-regexp-engine-on-excessive-backtracks");
   SetV8FlagsIfOverridden(features::kV8TurboFastApiCalls,
                          "--turbo-fast-api-calls", "--no-turbo-fast-api-calls");
-  SetV8FlagsIfOverridden(features::kV8MegaDomIC, "--mega-dom-ic",
-                         "--no-mega-dom-ic");
   SetV8FlagsIfOverridden(features::kV8Maglev, "--maglev", "--no-maglev");
   SetV8FlagsIfOverridden(features::kV8ConcurrentMaglevHighPriorityThreads,
                          "--concurrent-maglev-high-priority-threads",
@@ -505,7 +511,6 @@ void V8Initializer::Initialize(IsolateHolder::ScriptMode mode,
   // instrumentation initialization, see https://crbug.com/v8/11043. --js-flags
   // and other mandatory flags in `SetFlags` must be ordered after feature flag
   // overrides.
-  SetDefaultEnabledFeatureFlags();
   if (!disallow_v8_feature_flag_overrides) {
     SetFeatureFlags();
   }
@@ -520,6 +525,8 @@ void V8Initializer::Initialize(IsolateHolder::ScriptMode mode,
   // Set this early on as some initialization steps, such as the initialization
   // of the virtual memory cage, already use V8's random number generator.
   v8::V8::SetEntropySource(&GenerateEntropy);
+
+  v8::V8::SetCrashKeyCallbacks(&AllocateCrashKey, &SetCrashKey);
 
 #if defined(V8_USE_EXTERNAL_STARTUP_DATA)
   if (g_mapped_snapshot) {

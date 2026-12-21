@@ -456,6 +456,33 @@ TEST(HttpAuthCacheTest, SeparateServersByNetworkAnonymizationKey) {
   }
 }
 
+TEST(HttpAuthCacheTest, Socks5ProxyCredentials) {
+  HttpAuthCache cache(
+      /*key_server_entries_by_network_anonymization_key=*/false);
+  const HostPortPair proxy("proxy.test", 1080);
+  EXPECT_FALSE(cache.GetSocks5ProxyCredentials(proxy));
+
+  cache.SetSocks5ProxyCredentials(proxy, AuthCredentials(u"user1", u"pass1"));
+  EXPECT_TRUE(cache.GetSocks5ProxyCredentials(proxy)->Equals(
+      AuthCredentials(u"user1", u"pass1")));
+  EXPECT_FALSE(
+      cache.GetSocks5ProxyCredentials(HostPortPair("proxy.test", 1081)));
+
+  // An HTTP proxy at the same address does not get them.
+  EXPECT_FALSE(cache.LookupByPath(
+      url::SchemeHostPort(GURL("http://proxy.test:1080")), HttpAuth::AUTH_PROXY,
+      NetworkAnonymizationKey(), std::string()));
+  EXPECT_EQ(0u, cache.GetEntriesSizeForTesting());
+
+  cache.SetSocks5ProxyCredentials(proxy, AuthCredentials(u"user2", u"pass2"));
+  EXPECT_FALSE(cache.ClearAllEntries());
+  EXPECT_TRUE(cache.GetSocks5ProxyCredentials(proxy)->Equals(
+      AuthCredentials(u"user2", u"pass2")));
+
+  cache.SetSocks5ProxyCredentials(proxy, std::nullopt);
+  EXPECT_FALSE(cache.GetSocks5ProxyCredentials(proxy));
+}
+
 // Make sure added proxy credentials ignore NetworkAnonymizationKey, even if if
 // |key_entries_by_network_anonymization_key| is set to true.
 TEST(HttpAuthCacheTest, NeverSeparateProxiesByNetworkAnonymizationKey) {

@@ -27,11 +27,13 @@
 
 #include "third_party/blink/renderer/core/workers/worker_global_scope.h"
 
+#include "base/feature_list.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/trace_event/typed_macros.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "services/metrics/public/cpp/mojo_ukm_recorder.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/javascript_framework_detection.h"
 #include "third_party/blink/public/common/thread_safe_browser_interface_broker_proxy.h"
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom-blink.h"
@@ -51,6 +53,7 @@
 #include "third_party/blink/renderer/core/events/message_event.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/frame/reporting_context.h"
+#include "third_party/blink/renderer/core/frame/site_info.h"
 #include "third_party/blink/renderer/core/frame/user_activation.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
@@ -208,7 +211,19 @@ UserAgentMetadata WorkerGlobalScope::GetUserAgentMetadata() const {
   if (CoreProbeSink* sink = probe::ToCoreProbeSink(GetExecutionContext())) {
     probe::ApplyUserAgentMetadataOverride(sink, &optional_metadata);
   }
-  return optional_metadata.value_or(ua_metadata_);
+  if (optional_metadata) {
+    return *optional_metadata;
+  }
+  // The user can change the settings while the worker runs.
+  UserAgentMetadata metadata = ua_metadata_;
+  const WebSiteInfo::Ref info = GetSiteInfoFor(this);
+  if (!info->data.platform_version.empty()) {
+    metadata.platform_version = info->data.platform_version;
+  }
+  if (!info->data.architecture.empty()) {
+    metadata.architecture = info->data.architecture;
+  }
+  return metadata;
 }
 
 scheduler::WorkerScheduler* WorkerGlobalScope::GetScheduler() {
@@ -365,6 +380,7 @@ void WorkerGlobalScope::ImportScriptsInternal(const Vector<String>& urls,
   for (const KURL& complete_url : completed_urls) {
     KURL response_url;
     String source_code;
+    TextEncoding encoding;
     std::unique_ptr<Vector<uint8_t>> cached_meta_data;
     const String error_message =
         NetworkErrorMessageAtImportScript(complete_url);
@@ -374,7 +390,7 @@ void WorkerGlobalScope::ImportScriptsInternal(const Vector<String>& urls,
     // this succeeds, let script be the result. Otherwise, rethrow the
     // exception."
     if (!FetchClassicImportedScript(complete_url, &response_url, &source_code,
-                                    &cached_meta_data)) {
+                                    &cached_meta_data, &encoding)) {
       // TODO(vogelheim): In case of certain types of failure - e.g. 'nosniff'
       // block - this ought to be a DOMExceptionCode::kSecurityError, but that
       // information presently gets lost on the way.
@@ -397,7 +413,7 @@ void WorkerGlobalScope::ImportScriptsInternal(const Vector<String>& urls,
     // fetch options, and muted errors.
     // TODO(crbug.com/1082086): Fix the base URL.
     CachedMetadataHandler* handler(CreateWorkerScriptCachedMetadataHandler(
-        complete_url, std::move(cached_meta_data)));
+        complete_url, std::move(cached_meta_data), std::move(encoding)));
     ClassicScript* script = ClassicScript::Create(
         source_code, ClassicScript::StripFragmentIdentifier(complete_url),
         response_url /* base_url */, ScriptFetchOptions(),
@@ -431,7 +447,8 @@ bool WorkerGlobalScope::FetchClassicImportedScript(
     const KURL& script_url,
     KURL* out_response_url,
     String* out_source_code,
-    std::unique_ptr<Vector<uint8_t>>* out_cached_meta_data) {
+    std::unique_ptr<Vector<uint8_t>>* out_cached_meta_data,
+    TextEncoding* out_response_encoding) {
   ExecutionContext* execution_context = GetExecutionContext();
   WorkerClassicScriptLoader* classic_script_loader =
       MakeGarbageCollected<WorkerClassicScriptLoader>();
@@ -444,6 +461,7 @@ bool WorkerGlobalScope::FetchClassicImportedScript(
   *out_response_url = classic_script_loader->ResponseURL();
   *out_source_code = classic_script_loader->SourceText();
   *out_cached_meta_data = classic_script_loader->ReleaseCachedMetadata();
+  *out_response_encoding = classic_script_loader->GetScriptEncoding();
   probe::ScriptImported(execution_context, classic_script_loader->Identifier(),
                         classic_script_loader->SourceText());
   return true;
@@ -500,11 +518,12 @@ void WorkerGlobalScope::EvaluateClassicScript(
     const KURL& script_url,
     String source_code,
     std::unique_ptr<Vector<uint8_t>> cached_meta_data,
-    const v8_inspector::V8StackTraceId& stack_id) {
+    const v8_inspector::V8StackTraceId& stack_id,
+    TextEncoding encoding) {
   DCHECK(!IsContextPaused());
 
   CachedMetadataHandler* handler = CreateWorkerScriptCachedMetadataHandler(
-      script_url, std::move(cached_meta_data));
+      script_url, std::move(cached_meta_data), std::move(encoding));
   // Cross-origin workers are disallowed, so use
   // SanitizeScriptErrors::kDoNotSanitize.
   Script* worker_script = ClassicScript::Create(
@@ -766,6 +785,13 @@ WorkerGlobalScope::WorkerGlobalScope(
   InstanceCounters::IncrementCounter(
       InstanceCounters::kWorkerGlobalScopeCounter);
 
+  if (!creation_params->script_url.ProtocolIsData() &&
+      base::FeatureList::IsEnabled(features::kCSPSandboxedWorkerOpaqueOrigin) &&
+      creation_params->origin_to_use &&
+      creation_params->origin_to_use->IsOpaque()) {
+    SetSandboxOriginToUse(creation_params->origin_to_use->IsolatedCopy());
+  }
+
   // https://html.spec.whatwg.org/C/#run-a-worker
   // 4. Set worker global scope's HTTPS state to response's HTTPS state. [spec
   // text]
@@ -804,11 +830,14 @@ WorkerGlobalScope::WorkerGlobalScope(
       std::move(creation_params->worker_permissions_policy));
 }
 
-void WorkerGlobalScope::ExceptionThrown(ErrorEvent* event) {
+void WorkerGlobalScope::ExceptionThrown(
+    ErrorEvent* event,
+    SanitizeScriptErrors sanitize_script_errors) {
   int next_id = ++last_pending_error_event_id_;
   pending_error_events_.Set(next_id, event);
   ReportingProxy().ReportException(event->MessageForConsole(),
-                                   event->Location(), next_id);
+                                   event->Location(), next_id,
+                                   sanitize_script_errors);
 }
 
 void WorkerGlobalScope::RemoveURLFromMemoryCache(const KURL& url) {
@@ -828,7 +857,8 @@ NOINLINE void WorkerGlobalScope::InitializeURL(const KURL& url) {
     // for local origins, and the logic doesn't work here, so we have this
     // DCHECK instead.
     auto origin = SecurityOrigin::Create(url);
-    DCHECK(origin->IsOpaque() || origin->IsLocal());
+    DCHECK(origin->IsOpaque() || origin->IsLocal() ||
+           GetSecurityOrigin()->CanReadContent(url));
   } else {
     DCHECK(GetSecurityOrigin()->CanReadContent(url));
   }

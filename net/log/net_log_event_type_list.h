@@ -627,6 +627,17 @@ EVENT_TYPE(SOCKS_SERVER_ERROR)
 //   }
 EVENT_TYPE(SOCKS_UNEXPECTED_AUTH)
 
+// This event is emitted when the SOCKS5 connect fails because the username or
+// the password is longer than 255 bytes.
+EVENT_TYPE(SOCKS5_CREDENTIALS_TOO_BIG)
+
+// This event indicates that the SOCKS5 proxy server rejected the username and
+// the password. The following parameters are attached to the event:
+//   {
+//     "status": <Integer status code returned by the server>,
+//   }
+EVENT_TYPE(SOCKS5_CREDENTIALS_REJECTED)
+
 // This event indicates that the SOCKS proxy server's response indicated an
 // address type which we are not prepared to handle.
 // The following parameters are attached to the event:
@@ -3487,6 +3498,12 @@ EVENT_TYPE(SOCKS5_GREET_WRITE)
 
 // The time spent waiting for the "greeting" response from the SOCKS server.
 EVENT_TYPE(SOCKS5_GREET_READ)
+
+// The time spent sending the username and the password to the SOCKS server.
+EVENT_TYPE(SOCKS5_AUTH_WRITE)
+
+// The time spent waiting for the reply to the username and the password.
+EVENT_TYPE(SOCKS5_AUTH_READ)
 
 // The time spent sending the CONNECT request to the SOCKS server.
 EVENT_TYPE(SOCKS5_HANDSHAKE_WRITE)

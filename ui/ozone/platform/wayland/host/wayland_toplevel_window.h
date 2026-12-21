@@ -170,6 +170,7 @@ class WaylandToplevelWindow : public WaylandWindow,
   // Calls UpdateWindowShape, set_input_region and set_opaque_region for this
   // toplevel window.
   void UpdateWindowMask() override;
+  bool CanActivateBubble() const override;
 
   void UpdateSystemModal();
 
@@ -187,7 +188,8 @@ class WaylandToplevelWindow : public WaylandWindow,
   // We want to remember whether it was previously maximized, for cases like
   // restoring from fullscreen or compositor-initiated tiling, so we can
   // restore back to the correct state.
-  void UpdatePreviouslyMaximized(PlatformWindowState new_state);
+  void UpdatePreviouslyMaximized(PlatformWindowState previous_state,
+                                 PlatformWindowState new_state);
 
   // Activates the surface using XDG activation given an activation token.
   void ActivateWithToken(std::string token);
@@ -224,11 +226,19 @@ class WaylandToplevelWindow : public WaylandWindow,
   // client.
   bool previously_maximized_ = false;
 
+  // The window state carried by the last xdg_toplevel configure, independent of
+  // states the client applied without waiting for the compositor.
+  PlatformWindowState last_configured_window_state_ =
+      PlatformWindowState::kUnknown;
+
   bool pending_minimize_ = false;
 
   bool is_active_ = false;
   bool is_xdg_active_ = false;
   bool is_suspended_ = false;
+
+  // Set while Hide() hides children; rejects bubble activation meanwhile.
+  bool hiding_ = false;
 
   // Id of the chromium app passed through
   // PlatformWindowInitProperties::wm_class_name. This is used by Wayland

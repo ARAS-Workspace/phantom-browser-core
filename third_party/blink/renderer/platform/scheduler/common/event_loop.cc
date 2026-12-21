@@ -65,6 +65,11 @@ EventLoop::EventLoop(Delegate* delegate,
 
 EventLoop::~EventLoop() {
   DCHECK(schedulers_.empty());
+  // `microtask_queue_` may be cleared before sweeping during heap termination.
+  if (microtask_queue_) {
+    microtask_queue_->RemoveMicrotasksCompletedCallback(
+        &EventLoop::RunEndOfCheckpointTasks, this);
+  }
 }
 
 void EventLoop::EnqueueMicrotask(base::OnceClosure task) {

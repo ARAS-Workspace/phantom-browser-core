@@ -28,6 +28,7 @@
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/core/dom/document_fragment.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/html/parser/atomic_html_token.h"
@@ -114,7 +115,8 @@ class HTMLStackItem final : public GarbageCollected<HTMLStackItem> {
       AtomicHTMLToken* token,
       const AtomicString& namespace_uri = html_names::xhtmlNamespaceURI) {
     return MakeGarbageCollected<HTMLStackItem>(
-        AdditionalBytes(token->Attributes().size() * sizeof(Attribute)),
+        AdditionalBytes(base::checked_cast<uint32_t>(
+            token->Attributes().size() * sizeof(Attribute))),
         base::PassKey<HTMLStackItem>(), node, token, namespace_uri);
   }
 
@@ -126,8 +128,8 @@ class HTMLStackItem final : public GarbageCollected<HTMLStackItem> {
 
   static HTMLStackItem* CreateForContextElement(Element* context_element) {
     return MakeGarbageCollected<HTMLStackItem>(
-        AdditionalBytes(context_element->Attributes().size() *
-                        sizeof(Attribute)),
+        AdditionalBytes(base::checked_cast<uint32_t>(
+            context_element->Attributes().size() * sizeof(Attribute))),
         base::PassKey<HTMLStackItem>(), context_element);
   }
 

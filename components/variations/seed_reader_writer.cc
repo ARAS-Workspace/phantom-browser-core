@@ -284,6 +284,16 @@ void SetGeoLevel1Pref(const SeedFieldsPrefs& prefs,
   }
 }
 
+// Sets the seed date pref value if `seed_date` is not null. Keeps the stored
+// value otherwise.
+void SetSeedDatePref(const SeedFieldsPrefs& prefs,
+                     PrefService& local_state,
+                     base::Time seed_date) {
+  if (!seed_date.is_null()) {
+    local_state.SetTime(prefs.seed_date, seed_date);
+  }
+}
+
 // Gets the Geo Level1 pref value if its pref name exists. Returns an empty
 // string otherwise.
 std::string GetGeoLevel1Pref(const SeedFieldsPrefs& prefs,
@@ -510,11 +520,14 @@ void SeedReaderWriter::SetSeedDate(base::Time server_date_fetched) {
   // Both groups write the seed date to local state.
   // TODO(crbug.com/380465790): Update seed date in seed files instead of local
   // state if the client is in the treatment group.
+  if (server_date_fetched.is_null()) {
+    return;
+  }
   if (ShouldUseSeedFile()) {
     stored_seed_info_.set_seed_date(TimeToProtoTime(server_date_fetched));
     seed_writer_->ScheduleWriteWithBackgroundDataSerializer(this);
   }
-  local_state_->SetTime(fields_prefs_->seed_date, server_date_fetched);
+  SetSeedDatePref(*fields_prefs_, *local_state_, server_date_fetched);
 }
 
 void SeedReaderWriter::SetFetchTime(base::Time fetch_time) {
@@ -744,7 +757,10 @@ StoreSeedResult SeedReaderWriter::ScheduleSeedFileWrite(
   stored_seed_info_.set_data(seed_info.seed_data);
   stored_seed_info_.set_signature(seed_info.signature);
   stored_seed_info_.set_milestone(seed_info.milestone);
-  stored_seed_info_.set_seed_date(TimeToProtoTime(seed_info.seed_date));
+  // Keep the stored seed date if the new one is unknown.
+  if (!seed_info.seed_date.is_null()) {
+    stored_seed_info_.set_seed_date(TimeToProtoTime(seed_info.seed_date));
+  }
   stored_seed_info_.set_client_fetch_time(
       TimeToProtoTime(seed_info.client_fetch_time));
   // Only update the latest country code and geo level if country code is not
@@ -981,7 +997,7 @@ StoreSeedResult SeedReaderWriter::ScheduleLocalStateWrite(
   local_state_->SetString(fields_prefs_->seed, seed_data);
   local_state_->SetString(fields_prefs_->signature, seed_info.signature);
   local_state_->SetInteger(fields_prefs_->milestone, seed_info.milestone);
-  local_state_->SetTime(fields_prefs_->seed_date, seed_info.seed_date);
+  SetSeedDatePref(*fields_prefs_, *local_state_, seed_info.seed_date);
   local_state_->SetTime(fields_prefs_->client_fetch_time,
                         seed_info.client_fetch_time);
   // Note: It is possible for the country code to be empty, e.g. if the seed was

@@ -9,6 +9,7 @@
 
 #include "base/command_line.h"
 #include "base/files/file_path.h"
+#include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -32,7 +33,12 @@
 #include "components/content_settings/core/test/content_settings_mock_provider.h"
 #include "components/content_settings/core/test/content_settings_test_utils.h"
 #include "components/network_session_configurator/common/network_switches.h"
+#include "components/permissions/permission_request_manager.h"
+#include "components/permissions/permission_ui_selector.h"
 #include "components/permissions/permission_util.h"
+#include "components/permissions/request_type.h"
+#include "components/permissions/test/mock_permission_request.h"
+#include "components/permissions/test/mock_permission_ui_selector.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/elide_url.h"
 #include "content/public/common/content_switches.h"
@@ -339,5 +345,134 @@ IN_PROC_BROWSER_TEST_F(ContentSettingBubbleModelPopupTest, PopupsActionsCount) {
       "ContentSettings.Popups",
       content_settings::POPUPS_ACTION_SELECTED_ALWAYS_ALLOW_POPUPS_FROM, 1);
 
-  histograms.ExpectTotalCount("ContentSettings.Popups", 5);
+  histograms.ExpectTotalCount("ContentSettings.Popups", /*expected_count=*/5);
+}
+
+class ContentSettingBubbleModelQuietRequestTest : public InProcessBrowserTest {
+ protected:
+  using QuietUiReason = permissions::PermissionUiSelector::QuietUiReason;
+  using Decision = permissions::PermissionUiSelector::Decision;
+  using MockRequestState =
+      permissions::MockPermissionRequest::MockPermissionRequestState;
+
+  void SetUpInProcessBrowserTestFixture() override {
+    https_server_ = std::make_unique<net::EmbeddedTestServer>(
+        net::EmbeddedTestServer::TYPE_HTTPS);
+    https_server_->ServeFilesFromSourceDirectory(GetChromeTestDataDir());
+    ASSERT_TRUE(https_server_->Start());
+  }
+
+  content::WebContents* OpenTab() {
+    GURL url(
+        https_server_->GetURL("/content_setting_bubble/mixed_script.html"));
+    EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+    return browser()->tab_strip_model()->GetActiveWebContents();
+  }
+
+  permissions::PermissionRequestManager* GetManager(
+      content::WebContents* web_contents) {
+    return permissions::PermissionRequestManager::FromWebContents(web_contents);
+  }
+
+  void AddQuietRequest(content::WebContents* web_contents,
+                       permissions::RequestType request_type,
+                       QuietUiReason reason,
+                       MockRequestState* state) {
+    auto* manager = GetManager(web_contents);
+    manager->set_permission_ui_selector_for_testing(
+        std::make_unique<MockPermissionUiSelector>(
+            Decision::UseQuietUi(reason)));
+    manager->AddRequest(web_contents->GetPrimaryMainFrame(),
+                        std::make_unique<permissions::MockPermissionRequest>(
+                            web_contents->GetLastCommittedURL(), request_type,
+                            permissions::PermissionRequestGestureType::GESTURE,
+                            state->GetWeakPtr()));
+    base::RunLoop().RunUntilIdle();
+  }
+
+  std::unique_ptr<ContentSettingBubbleModel> CreateBubble(
+      content::WebContents* web_contents) {
+    return std::make_unique<ContentSettingQuietRequestBubbleModel>(
+        browser()->GetFeatures().content_setting_bubble_model_delegate(),
+        web_contents->GetPrimaryPage());
+  }
+
+  std::unique_ptr<net::EmbeddedTestServer> https_server_;
+};
+
+// The bubble model is created for a specific request. If the request is
+// preempted by another one while the bubble is still open, the button must not
+// act on the new request.
+IN_PROC_BROWSER_TEST_F(ContentSettingBubbleModelQuietRequestTest,
+                       DoneButtonIgnoresPreemptedRequest) {
+  content::WebContents* web_contents = OpenTab();
+
+  MockRequestState r1_state;
+  AddQuietRequest(web_contents, permissions::RequestType::kNotifications,
+                  QuietUiReason::kTriggeredDueToLackOfGesture, &r1_state);
+  ASSERT_EQ(GetManager(web_contents)->ReasonForUsingQuietUi(),
+            QuietUiReason::kTriggeredDueToLackOfGesture);
+
+  auto bubble = CreateBubble(web_contents);
+
+  MockRequestState r2_state;
+  AddQuietRequest(web_contents, permissions::RequestType::kGeolocation,
+                  QuietUiReason::kEnabledInPrefs, &r2_state);
+  ASSERT_EQ(GetManager(web_contents)->Requests()[0]->request_type(),
+            permissions::RequestType::kGeolocation);
+
+  bubble->OnDoneButtonClicked();
+  EXPECT_FALSE(r2_state.granted);
+  EXPECT_FALSE(r2_state.finished);
+}
+
+IN_PROC_BROWSER_TEST_F(ContentSettingBubbleModelQuietRequestTest,
+                       DoneButtonActsOnOriginalRequest) {
+  content::WebContents* web_contents = OpenTab();
+
+  MockRequestState r1_state;
+  AddQuietRequest(web_contents, permissions::RequestType::kNotifications,
+                  QuietUiReason::kTriggeredDueToLackOfGesture, &r1_state);
+
+  auto bubble = CreateBubble(web_contents);
+  bubble->OnDoneButtonClicked();
+  EXPECT_TRUE(r1_state.granted);
+  EXPECT_TRUE(r1_state.finished);
+}
+
+IN_PROC_BROWSER_TEST_F(ContentSettingBubbleModelQuietRequestTest,
+                       PreemptionClosesOpenBubble) {
+  content::WebContents* web_contents = OpenTab();
+
+  MockRequestState r1_state;
+  AddQuietRequest(web_contents, permissions::RequestType::kNotifications,
+                  QuietUiReason::kTriggeredDueToLackOfGesture, &r1_state);
+
+  auto bubble = CreateBubble(web_contents);
+  auto owner = FakeOwner::Create(*bubble, 0);
+  EXPECT_FALSE(owner->was_closed());
+
+  MockRequestState r2_state;
+  AddQuietRequest(web_contents, permissions::RequestType::kGeolocation,
+                  QuietUiReason::kEnabledInPrefs, &r2_state);
+
+  EXPECT_TRUE(owner->was_closed());
+}
+
+IN_PROC_BROWSER_TEST_F(ContentSettingBubbleModelQuietRequestTest,
+                       FinalizationClosesOpenBubble) {
+  content::WebContents* web_contents = OpenTab();
+
+  MockRequestState r1_state;
+  AddQuietRequest(web_contents, permissions::RequestType::kNotifications,
+                  QuietUiReason::kTriggeredDueToLackOfGesture, &r1_state);
+
+  auto bubble = CreateBubble(web_contents);
+  auto owner = FakeOwner::Create(*bubble, 0);
+  EXPECT_FALSE(owner->was_closed());
+
+  GetManager(web_contents)->Accept(/*prompt_options=*/std::monostate());
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_TRUE(owner->was_closed());
 }

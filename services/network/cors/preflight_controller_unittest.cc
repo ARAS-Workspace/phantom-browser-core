@@ -8,14 +8,17 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/isolation_info.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
+#include "net/cert/cert_status_flags.h"
 #include "net/cookies/site_for_cookies.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
@@ -753,6 +756,105 @@ TEST_F(PreflightControllerTest, CheckTaintedRequest) {
   EXPECT_EQ(1u, access_count());
 }
 
+TEST_F(PreflightControllerTest,
+       TaintedPreflightDoesNotSatisfyUntaintedRequest) {
+  ResourceRequest request;
+  request.mode = mojom::RequestMode::kCors;
+  request.credentials_mode = mojom::CredentialsMode::kOmit;
+  request.url = GetURL("/tainted");
+  request.request_initiator = test_initiator_origin();
+
+  // Tainted preflight check succeeds because the test server returns
+  // Access-Control-Allow-Origin: null for "/tainted".
+  PerformPreflightCheck(request, /*tainted=*/true);
+  EXPECT_EQ(net::OK, net_error());
+  ASSERT_FALSE(status());
+  EXPECT_EQ(1u, access_count());
+
+  // Untainted preflight check must not hit the cache from the tainted request.
+  // A new preflight is sent, and fails because the server returns "null" which
+  // does not match test_initiator_origin().
+  PerformPreflightCheck(request, /*tainted=*/false);
+  EXPECT_EQ(net::ERR_FAILED, net_error());
+  ASSERT_TRUE(status());
+  EXPECT_EQ(mojom::CorsError::kPreflightAllowOriginMismatch,
+            status()->cors_error);
+  EXPECT_EQ(2u, access_count());
+}
+
+TEST_F(PreflightControllerTest,
+       TaintedPreflightDoesNotSatisfyUntaintedRequest_FeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kCorsPreflightCacheKeyTaintedOrigin);
+
+  ResourceRequest request;
+  request.mode = mojom::RequestMode::kCors;
+  request.credentials_mode = mojom::CredentialsMode::kOmit;
+  request.url = GetURL("/tainted");
+  request.request_initiator = test_initiator_origin();
+
+  // Tainted preflight check succeeds.
+  PerformPreflightCheck(request, /*tainted=*/true);
+  EXPECT_EQ(net::OK, net_error());
+  ASSERT_FALSE(status());
+  EXPECT_EQ(1u, access_count());
+
+  // With the feature disabled, the tainted preflight is incorrectly cached
+  // under request_initiator, allowing the untainted request to skip preflight.
+  PerformPreflightCheck(request, /*tainted=*/false);
+  EXPECT_EQ(net::OK, net_error());
+  ASSERT_FALSE(status());
+  EXPECT_EQ(1u, access_count());
+}
+
+TEST_F(PreflightControllerTest,
+       UntaintedPreflightDoesNotSatisfyTaintedRequest) {
+  ResourceRequest request;
+  request.mode = mojom::RequestMode::kCors;
+  request.credentials_mode = mojom::CredentialsMode::kOmit;
+  request.url = GetURL("/allow");
+  request.request_initiator = test_initiator_origin();
+
+  // Untainted preflight check succeeds (Access-Control-Allow-Origin:
+  // test_initiator_origin()).
+  PerformPreflightCheck(request, /*tainted=*/false);
+  EXPECT_EQ(net::OK, net_error());
+  ASSERT_FALSE(status());
+  EXPECT_EQ(1u, access_count());
+
+  // Tainted preflight check must not hit the cache from the untainted
+  // request. A new preflight is sent with Origin: null, and fails because the
+  // server returns Access-Control-Allow-Origin: test_initiator_origin().
+  PerformPreflightCheck(request, /*tainted=*/true);
+  EXPECT_EQ(net::ERR_FAILED, net_error());
+  ASSERT_TRUE(status());
+  EXPECT_EQ(mojom::CorsError::kPreflightAllowOriginMismatch,
+            status()->cors_error);
+  EXPECT_EQ(2u, access_count());
+}
+
+TEST_F(PreflightControllerTest, TaintedPreflightsAreNotCached) {
+  ResourceRequest request;
+  request.mode = mojom::RequestMode::kCors;
+  request.credentials_mode = mojom::CredentialsMode::kOmit;
+  request.url = GetURL("/tainted");
+  request.request_initiator = test_initiator_origin();
+
+  // First tainted preflight check.
+  PerformPreflightCheck(request, /*tainted=*/true);
+  EXPECT_EQ(net::OK, net_error());
+  ASSERT_FALSE(status());
+  EXPECT_EQ(1u, access_count());
+
+  // Second tainted preflight check: tainted results are not cached, so a new
+  // preflight request is performed.
+  PerformPreflightCheck(request, /*tainted=*/true);
+  EXPECT_EQ(net::OK, net_error());
+  ASSERT_FALSE(status());
+  EXPECT_EQ(2u, access_count());
+}
+
 TEST_F(PreflightControllerTest, CheckResponseWithNullHeaders) {
   GURL url = GURL("https://google.com/finullurl");
   const mojom::URLResponseHead response_head;
@@ -873,6 +975,56 @@ TEST_F(PreflightControllerTest, CheckPreflightAccessDetectsErrorStatus) {
   ASSERT_FALSE(result0.has_value());
   EXPECT_EQ(mojom::CorsError::kPreflightInvalidStatus,
             result0.error().cors_error);
+}
+
+TEST(PreflightControllerCertErrorTest, PreflightsWithCertErrorAreNotCached) {
+  base::test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::MainThreadType::IO);
+  TestURLLoaderFactory url_loader_factory;
+  PreflightController preflight_controller(/*network_service=*/nullptr);
+
+  const GURL kTargetUrl("https://example.com/allow");
+  const url::Origin kInitiatorOrigin =
+      url::Origin::Create(GURL("https://initiator.example.com/"));
+
+  ResourceRequest request;
+  request.mode = mojom::RequestMode::kCors;
+  request.credentials_mode = mojom::CredentialsMode::kOmit;
+  request.url = kTargetUrl;
+  request.request_initiator = kInitiatorOrigin;
+
+  auto head = mojom::URLResponseHead::New();
+  head->headers =
+      base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK\n");
+  head->headers->SetHeader(header_names::kAccessControlAllowOrigin,
+                           kInitiatorOrigin.Serialize());
+  head->headers->SetHeader(header_names::kAccessControlAllowMethods,
+                           "GET, OPTIONS");
+  head->headers->SetHeader(header_names::kAccessControlMaxAge, "1000");
+  head->cert_status = net::CERT_STATUS_AUTHORITY_INVALID;
+  url_loader_factory.AddResponse(kTargetUrl, std::move(head), "",
+                                 URLLoaderCompletionStatus(net::OK));
+
+  net::NetLogWithSource net_log = net::NetLogWithSource::Make(
+      net::NetLog::Get(), net::NetLogSourceType::URL_REQUEST);
+
+  for (size_t expected_requests = 1; expected_requests <= 2;
+       ++expected_requests) {
+    base::test::TestFuture<int, std::optional<CorsErrorStatus>, bool> future;
+    preflight_controller.PerformPreflightCheck(
+        future.GetCallback(), /*request_id=*/0, request,
+        WithTrustedHeaderClient(false), NonWildcardRequestHeadersSupport(false),
+        /*tainted=*/false, TRAFFIC_ANNOTATION_FOR_TESTS, &url_loader_factory,
+        net::IsolationInfo(),
+        /*devtools_observer=*/
+        base::WeakPtr<mojo::Remote<mojom::DevToolsObserver>>(), net_log,
+        /*acam_preflight_spec_conformant=*/true,
+        mojo::PendingRemote<mojom::URLLoaderNetworkServiceObserver>());
+
+    EXPECT_EQ(net::OK, future.Get<int>());
+    EXPECT_EQ(std::nullopt, future.Get<std::optional<CorsErrorStatus>>());
+    EXPECT_EQ(expected_requests, url_loader_factory.total_requests());
+  }
 }
 
 }  // namespace

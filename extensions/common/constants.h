@@ -293,6 +293,28 @@ inline constexpr char kChromeVoxExtensionId[] =
 // The extension id of the PDF extension.
 inline constexpr char kPdfExtensionId[] = "mhjfbmdgcfjbbpaeojofohoefgiehjai";
 
+// The extension id of the built-in uBlock Origin. Its key is in
+// //third_party/ublock_origin/BUILD.gn.
+inline constexpr char kUblockOriginExtensionId[] =
+    "oepggjpphbadmdadldddjegckankaiof";
+
+// The extension id of the built-in NoScript. Its key is in
+// //third_party/noscript/BUILD.gn.
+inline constexpr char kNoScriptExtensionId[] =
+    "ejheapokdimmiebhkkekagbfmnkapoie";
+
+// Component extensions are part of the browser: the user does not see them on
+// the extensions page and cannot turn them off. This returns true for the ones
+// that are shown there with a switch. They still cannot be removed.
+constexpr bool IsUserControlledComponentExtension(std::string_view id) {
+  return id == kUblockOriginExtensionId || id == kNoScriptExtensionId;
+}
+
+// Returns true for the ones of them that are off until the user turns them on.
+constexpr bool IsOffByDefaultComponentExtension(std::string_view id) {
+  return id == kNoScriptExtensionId;
+}
+
 // The extension id of the Office Viewer extension on the internal webstore.
 inline constexpr char kQuickOfficeInternalExtensionId[] =
     "ehibbfinohgbchlgdbfpikodjaojhccn";

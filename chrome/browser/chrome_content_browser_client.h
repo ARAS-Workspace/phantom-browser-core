@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/scoped_refptr.h"
@@ -41,6 +42,7 @@
 #include "net/base/network_handle.h"
 #include "net/cookies/cookie_setting_override.h"
 #include "pdf/buildflags.h"
+#include "services/device/public/mojom/geoposition.mojom-forward.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/mojom/network_context.mojom.h"
@@ -72,6 +74,10 @@ class URLLoaderThrottle;
 namespace blocked_content {
 class PopupNavigationDelegate;
 }  // namespace blocked_content
+
+namespace extensions {
+class Extension;
+}  // namespace extensions
 
 namespace content {
 class BrowserContext;
@@ -993,10 +999,20 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   std::optional<bool> GetOverrideValueForStaticStorageQuota(
       content::BrowserContext* browser_context) override;
 
+  int64_t GetReportedStorageQuota(
+      content::BrowserContext* browser_context) override;
+
+  device::mojom::GeopositionPtr GetGeolocationPosition(
+      content::BrowserContext* browser_context) override;
+
   bool ShouldAllowPrefetchRedirection(
       content::BrowserContext& browser_context,
       const GURL& url,
       const std::string& embedder_histogram_suffix) override;
+
+  bool IsExemptFromWindowSizeCheck(const GURL& url) override;
+
+  bool IsNoStatePrefetch(content::WebContents* web_contents) override;
 
  protected:
   static bool HandleWebUI(GURL* url, content::BrowserContext* browser_context);
@@ -1007,10 +1023,17 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   // their own extra part objects.
   void AddExtraPart(std::unique_ptr<ChromeContentBrowserClientParts> part);
 
+  static void AddChromeSchemeFactories(
+      content::RenderFrameHost* frame_host,
+      content::WebContents* web_contents,
+      const extensions::Extension* extension,
+      NonNetworkURLLoaderFactoryMap* factories);
+
   // Exposed for tests to perform dependency injection.
   virtual std::unique_ptr<HttpAuthCoordinator> CreateHttpAuthCoordinator();
 
  private:
+  friend class ChromeContentBrowserClientDiskCacheDirTest;
   friend class DisableWebRtcEncryptionFlagTest;
   friend class InProcessBrowserTest;
 

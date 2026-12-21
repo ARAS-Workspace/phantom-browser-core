@@ -110,6 +110,10 @@ class HeadlessContentBrowserClient : public content::ContentBrowserClient {
   bool ShouldSandboxNetworkService() override;
 
   bool IsRendererProcessPriorityEnabled() override;
+  bool IsHandledURL(const GURL& url) override;
+  bool IsClipboardPasteAllowed(
+      content::RenderFrameHost* render_frame_host) override;
+  bool IsHandledURL(const GURL& url) override;
 
  private:
   class StubBadgeService;

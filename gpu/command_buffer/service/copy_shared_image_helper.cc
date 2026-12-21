@@ -13,6 +13,7 @@
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
 #include "gpu/command_buffer/common/mailbox.h"
+#include "gpu/command_buffer/service/gl_utils.h"
 #include "gpu/command_buffer/service/graphite_shared_context.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_factory.h"
@@ -115,6 +116,8 @@ sk_sp<SkSurface> CreateSkSurfaceWrappingGLTexture(
       dest_color_space, nullptr);
 }
 
+// If the copy is performed, returns true and sets `upload_error` to any GL
+// error reported by the driver during the upload.
 bool CopyPixelsToTexture(
     GLint xoffset,
     GLint yoffset,
@@ -129,7 +132,9 @@ bool CopyPixelsToTexture(
     SharedImageRepresentationFactory* representation_factory,
     SharedContextState* shared_context_state,
     const std::vector<GrBackendSemaphore>& begin_semaphores,
-    std::vector<GrBackendSemaphore>& end_semaphores) {
+    std::vector<GrBackendSemaphore>& end_semaphores,
+    gl::GLApi* gl_api,
+    GLenum& upload_error) {
   // We have implemented CompoundImageBacking::ProduceMemory() which can lead
   // to a performance regression when it's underlying GPU backing holds the
   // latest data. Previously, an unimplemented
@@ -163,7 +168,7 @@ bool CopyPixelsToTexture(
 
   gfx::Size source_size = source_shared_image->size();
   gfx::Rect source_rect(x, y, width, height);
-  if (!gfx::Rect(source_size).Contains(source_rect)) {
+  if (source_rect.IsEmpty() || !gfx::Rect(source_size).Contains(source_rect)) {
     return false;
   }
 
@@ -180,21 +185,30 @@ bool CopyPixelsToTexture(
   }
 
   if (!begin_semaphores.empty()) {
-    bool result = dest_scoped_access->surface()->wait(
-        begin_semaphores.size(), begin_semaphores.data(),
-        /*deleteSemaphoresAfterWait=*/false);
-    DCHECK(result);
+    // Wait will only fail if the context is abandoned, in which case it
+    // doesn't matter that it failed.
+    dest_scoped_access->surface()->wait(begin_semaphores.size(),
+                                        begin_semaphores.data(),
+                                        /*deleteSemaphoresAfterWait=*/false);
   }
 
-  dest_scoped_access->surface()->writePixels(subset, xoffset, yoffset);
+  bool success = dest_scoped_access->surface()->getCanvas()->writePixels(
+      subset.info(), subset.addr(), subset.rowBytes(), xoffset, yoffset);
 
-  bool success = shared_context_state->FlushWriteAccess(dest_scoped_access);
-  shared_context_state->SubmitIfNecessary(
+  // Always flush and submit, even on write failure, to avoid leaving open work
+  // on the SkSurface.
+  success &= shared_context_state->FlushWriteAccess(dest_scoped_access);
+  success &= shared_context_state->SubmitIfNecessary(
       std::move(end_semaphores),
       dest_scoped_access->NeedGraphiteContextSubmit());
 
-  if (success && !dest_shared_image->IsCleared()) {
-    dest_shared_image->SetClearedRect(dest_cleared_rect);
+  if (!success) {
+    upload_error = GL_INVALID_OPERATION;
+  } else if (!dest_shared_image->IsCleared()) {
+    upload_error = DrainGLErrors(gl_api);
+    if (upload_error == GL_NO_ERROR) {
+      dest_shared_image->SetClearedRect(dest_cleared_rect);
+    }
   }
 
   return true;
@@ -272,7 +286,7 @@ base::expected<void, GLError> CopySharedImageHelper::CopySharedImage(
 
   gfx::Size dest_size = dest_shared_image->size();
   gfx::Rect dest_rect(xoffset, yoffset, dst_width, dst_height);
-  if (!gfx::Rect(dest_size).Contains(dest_rect)) {
+  if (dest_rect.IsEmpty() || !gfx::Rect(dest_size).Contains(dest_rect)) {
     return base::unexpected(GLError(GL_INVALID_VALUE, "CopySharedImage",
                                     "destination texture bad dimensions."));
   }
@@ -294,13 +308,23 @@ base::expected<void, GLError> CopySharedImageHelper::CopySharedImage(
   bool update_cleared_rect = false;
   gfx::Rect new_cleared_rect;
 
+  // Skia does not report GL errors from uploads, so check for driver errors
+  // before marking an uncleared destination as cleared.
+  const bool check_gl_upload_errors = !dest_shared_image->IsCleared() &&
+                                      shared_context_state_->GrContextIsGL() &&
+                                      !shared_context_state_->context_lost();
+  gl::GLApi* const gl_api =
+      check_gl_upload_errors ? gl::g_current_gl_context : nullptr;
+  DrainGLErrors(gl_api);
+
   // Flush dest surface and submit if necessary before exiting.
   absl::Cleanup cleanup = [&]() {
     bool success =
         shared_context_state_->FlushWriteAccess(dest_scoped_access.get());
-    shared_context_state_->SubmitIfNecessary(std::move(end_semaphores),
-                                             need_graphite_submit);
-    if (success && update_cleared_rect) {
+    success &= shared_context_state_->SubmitIfNecessary(
+        std::move(end_semaphores), need_graphite_submit);
+    if (success && update_cleared_rect &&
+        DrainGLErrors(gl_api) == GL_NO_ERROR) {
       dest_shared_image->SetClearedRect(new_cleared_rect);
     }
   };
@@ -318,14 +342,20 @@ base::expected<void, GLError> CopySharedImageHelper::CopySharedImage(
 
   // Attempt to upload directly from CPU shared memory to destination texture.
   // Only do this if no scaling is happening.
+  GLenum upload_error = GL_NO_ERROR;
   if (src_width == dst_width && src_height == dst_height &&
-      CopyPixelsToTexture(xoffset, yoffset, x, y, src_width, src_height,
-                          new_cleared_rect, source_mailbox,
-                          dest_shared_image.get(), dest_scoped_access.get(),
-                          representation_factory_, shared_context_state_,
-                          begin_semaphores, end_semaphores)) {
+      CopyPixelsToTexture(
+          xoffset, yoffset, x, y, src_width, src_height, new_cleared_rect,
+          source_mailbox, dest_shared_image.get(), dest_scoped_access.get(),
+          representation_factory_, shared_context_state_, begin_semaphores,
+          end_semaphores, gl_api, upload_error)) {
     // Cancel cleanup as CopyPixelsToTexture already handles it.
     std::move(cleanup).Cancel();
+    if (upload_error != GL_NO_ERROR) {
+      return base::unexpected(
+          GLError(upload_error, "CopySharedImage",
+                  "GL driver reported an error during texture upload"));
+    }
     return base::ok();
   }
 
@@ -377,7 +407,7 @@ base::expected<void, GLError> CopySharedImageHelper::CopySharedImage(
 
   gfx::Size source_size = source_shared_image->size();
   gfx::Rect source_rect(x, y, src_width, src_height);
-  if (!gfx::Rect(source_size).Contains(source_rect)) {
+  if (source_rect.IsEmpty() || !gfx::Rect(source_size).Contains(source_rect)) {
     return base::unexpected(GLError(GL_INVALID_VALUE, "CopySharedImage",
                                     "source texture bad dimensions."));
   }
@@ -474,11 +504,20 @@ base::expected<void, GLError> CopySharedImageHelper::CopySharedImage(
   bool success =
       shared_context_state_->FlushWriteAccess(dest_scoped_access.get());
   source_scoped_access->ApplyBackendSurfaceEndState();
-  shared_context_state_->SubmitIfNecessary(std::move(end_semaphores),
-                                           need_graphite_submit);
+  success &= shared_context_state_->SubmitIfNecessary(std::move(end_semaphores),
+                                                      need_graphite_submit);
 
   if (success && update_cleared_rect) {
-    dest_shared_image->SetClearedRect(new_cleared_rect);
+    GLenum error = DrainGLErrors(gl_api);
+    if (error != GL_NO_ERROR) {
+      if (result.has_value()) {
+        result = base::unexpected(
+            GLError(error, "CopySharedImage",
+                    "GL driver reported an error during texture upload"));
+      }
+    } else {
+      dest_shared_image->SetClearedRect(new_cleared_rect);
+    }
   }
   return result;
 }
@@ -543,7 +582,7 @@ base::expected<void, GLError> CopySharedImageHelper::CopySharedImageToGLTexture(
 
   gfx::Size source_size = source_shared_image->size();
   gfx::Rect source_rect(src_x, src_y, width, height);
-  if (!gfx::Rect(source_size).Contains(source_rect)) {
+  if (source_rect.IsEmpty() || !gfx::Rect(source_size).Contains(source_rect)) {
     return base::unexpected<GLError>(GLError(GL_INVALID_VALUE,
                                              "CopySharedImageToGLTexture",
                                              "source texture bad dimensions."));
@@ -605,9 +644,7 @@ base::expected<void, GLError> CopySharedImageHelper::CopySharedImageToGLTexture(
 namespace {
 
 // Graphite only supports asynchronous reads, and the asynchronous reads require
-// that the src rect is contained within the image. This function automatically
-// adjusts the parameters to match the permissiveness of Ganesh's
-// SkImage::readPixels and makes it synchronous.
+// that the src rect is contained within the image.
 bool GraphiteImageReadPixels(GraphiteSharedContext* graphite_shared_context,
                              sk_sp<SkImage> sk_image,
                              GrSurfaceOrigin src_surface_origin,
@@ -619,39 +656,11 @@ bool GraphiteImageReadPixels(GraphiteSharedContext* graphite_shared_context,
   gfx::Rect src_rect(src_x, src_y, dst_info.width(), dst_info.height());
   gfx::Rect src_image_bounds(sk_image->width(), sk_image->height());
 
-  // TODO(crbug.com/40942998): Once all src rects are required to be contained
-  // in the image, the !Contains branch can be removed.
-  if (!src_image_bounds.Contains(src_rect)) {
-    src_rect.Intersect(src_image_bounds);
-    if (src_rect.IsEmpty()) {
-      // NOTE: This is consistent with SkImage::readPixels on a Ganesh image,
-      // which permits src_rect to not be fully contained, but can't be disjoint
-      return false;
-    }
-
-    // Adjust the pixel address to account for any intersection, so that the
-    // available content remains aligned with the intended dst pixel data.
-    // When `src_rect` was originally contained in the src image bounds, this
-    // is equal to the original `pixel_address`.
-    uint8_t* subset_pixel_addr =
-        UNSAFE_TODO(static_cast<uint8_t*>(pixel_address) +
-                    (src_rect.y() - src_y) * row_bytes +
-                    (src_rect.x() - src_x) * dst_info.bytesPerPixel());
-    SkImageInfo subset_dst_info =
-        dst_info.makeWH(src_rect.width(), src_rect.height());
-
-    // src_rect.Intersect(src_image_bounds) should ensure this call skips the
-    // !Contains branch and actually reads the pixels. Check here to prevent
-    // infinite recursion.
-    CHECK(src_image_bounds.Contains(src_rect));
-    return GraphiteImageReadPixels(graphite_shared_context, std::move(sk_image),
-                                   src_surface_origin, src_rect.x(),
-                                   src_rect.y(), subset_dst_info,
-                                   subset_pixel_addr, row_bytes);
+  if (src_rect.IsEmpty()) {
+    return false;
   }
+  CHECK(src_image_bounds.Contains(src_rect));
 
-  // Now that `src_rect` meets the requirements of the asyncRead API, call the
-  // async function, then submit and block until it's completed.
   CHECK(graphite_shared_context);
   ReadPixelsContext context;
 
@@ -721,6 +730,11 @@ base::expected<void, GLError> CopySharedImageHelper::ReadPixels(
     SkImageInfo dst_info,
     void* pixel_address,
     std::unique_ptr<SkiaImageRepresentation> source_shared_image) {
+  if (row_bytes >= kMaxReadbackRowBytes) {
+    return base::unexpected(
+        GLError(GL_INVALID_VALUE, "ReadPixels", "row_bytes is too large"));
+  }
+
   std::vector<GrBackendSemaphore> begin_semaphores;
   std::vector<GrBackendSemaphore> end_semaphores;
   std::unique_ptr<SkiaImageRepresentation::ScopedReadAccess>
@@ -762,12 +776,28 @@ base::expected<void, GLError> CopySharedImageHelper::ReadPixels(
                                     "Couldn't create SkImage for reading."));
   }
 
-  // TODO(crbug.com/40942998): Add back src_rect validation once renderer passes
-  // a correct rect size.
+  // For a single-row readback, inter-row pitch is unused; normalize to tight
+  // row bytes so large `row_bytes` values cannot overflow 32-bit signed stride
+  // parameters in downstream conversion or copy helpers.
+  const size_t effective_row_bytes = dst_info.height() <= 1
+                                         ? dst_info.minRowBytes()
+                                         : static_cast<size_t>(row_bytes);
+
+  gfx::Rect src_rect(src_x, src_y, dst_info.width(), dst_info.height());
+  gfx::Rect src_image_bounds(sk_image->width(), sk_image->height());
+  if (!src_image_bounds.Contains(src_rect)) {
+    source_scoped_access->ApplyBackendSurfaceEndState();
+    shared_context_state_->SubmitIfNecessary(
+        std::move(end_semaphores),
+        source_scoped_access->NeedGraphiteContextSubmit());
+    return base::unexpected(GLError(GL_INVALID_VALUE, "ReadPixels",
+                                    "Trying to read outside source image."));
+  }
+
   bool success = false;
   if (gr_context) {
     success = sk_image->readPixels(gr_context, dst_info, pixel_address,
-                                   row_bytes, src_x, src_y);
+                                   effective_row_bytes, src_x, src_y);
     source_scoped_access->ApplyBackendSurfaceEndState();
     shared_context_state_->SubmitIfNecessary(
         std::move(end_semaphores),
@@ -778,7 +808,8 @@ base::expected<void, GLError> CopySharedImageHelper::ReadPixels(
     success =
         GraphiteImageReadPixels(graphite_shared_context, std::move(sk_image),
                                 source_shared_image->surface_origin(), src_x,
-                                src_y, dst_info, pixel_address, row_bytes);
+                                src_y, dst_info, pixel_address,
+                                effective_row_bytes);
   }
   if (!success) {
     return base::unexpected(GLError(GL_INVALID_OPERATION, "ReadPixels",
@@ -803,6 +834,15 @@ base::expected<void, GLError> CopySharedImageHelper::WritePixelsYUV(
   auto* gr_context = shared_context_state_->gr_context();
   const bool need_graphite_submit =
       dest_scoped_access->NeedGraphiteContextSubmit();
+  const bool check_gl_upload_errors = !dest_shared_image->IsCleared() &&
+                                      shared_context_state_->GrContextIsGL() &&
+                                      !shared_context_state_->context_lost();
+  gl::GLApi* const gl_api =
+      check_gl_upload_errors ? gl::g_current_gl_context : nullptr;
+  if (gl_api) {
+    DrainGLErrors(gl_api);
+  }
+
   for (int plane = 0; plane < dest_format.NumberOfPlanes(); plane++) {
     bool written = false;
     if (gr_context) {
@@ -836,10 +876,18 @@ base::expected<void, GLError> CopySharedImageHelper::WritePixelsYUV(
 
   bool success =
       shared_context_state_->FlushWriteAccess(dest_scoped_access.get());
-  shared_context_state_->SubmitIfNecessary(std::move(end_semaphores),
-                                           need_graphite_submit);
+  success &= shared_context_state_->SubmitIfNecessary(std::move(end_semaphores),
+                                                      need_graphite_submit);
 
   if (success && !dest_shared_image->IsCleared()) {
+    if (gl_api) {
+      GLenum error = DrainGLErrors(gl_api);
+      if (error != GL_NO_ERROR) {
+        return base::unexpected(
+            GLError(error, "WritePixelsYUV",
+                    "GL driver reported an error during texture upload"));
+      }
+    }
     dest_shared_image->SetClearedRect(gfx::Rect(src_width, src_height));
   }
   return base::ok();

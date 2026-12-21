@@ -31,6 +31,7 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.h"
+#include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/devtools/features.h"
 #include "chrome/browser/global_features.h"
@@ -362,6 +363,48 @@ TEST_F(ChromeContentBrowserClientTest, AutomaticBeaconCredentials) {
       static_cast<int>(content_settings::CookieControlsMode::kBlockThirdParty));
   EXPECT_FALSE(client.AreDeprecatedAutomaticBeaconCredentialsAllowed(
       profile(), GURL("a.test"), url::Origin::Create(GURL("c.test"))));
+}
+
+TEST_F(ChromeContentBrowserClientTest, AllowWorkerStorageAccess) {
+  ChromeContentBrowserClient client;
+  const GURL first_party_url("https://a.test/");
+  const GURL third_party_url("https://b.test/");
+  const blink::StorageKey first_party_key =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(first_party_url));
+  const blink::StorageKey partitioned_key = blink::StorageKey::Create(
+      url::Origin::Create(third_party_url), net::SchemefulSite(first_party_url),
+      blink::mojom::AncestorChainBit::kCrossSite);
+
+  // 1. First-party context should be allowed.
+  EXPECT_TRUE(client.AllowWorkerCacheStorage(first_party_url, profile(), {},
+                                             first_party_key));
+  EXPECT_TRUE(client.AllowWorkerIndexedDB(first_party_url, profile(), {},
+                                          first_party_key));
+
+  // 2. Partitioned third-party context with default settings should be allowed.
+  EXPECT_TRUE(client.AllowWorkerCacheStorage(third_party_url, profile(), {},
+                                             partitioned_key));
+  EXPECT_TRUE(client.AllowWorkerIndexedDB(third_party_url, profile(), {},
+                                          partitioned_key));
+
+  // 3. Partitioned third-party context with 3P cookies blocked should still be
+  // allowed because partitioned storage is allowed by default.
+  profile()->GetPrefs()->SetInteger(
+      prefs::kCookieControlsMode,
+      static_cast<int>(content_settings::CookieControlsMode::kBlockThirdParty));
+  EXPECT_TRUE(client.AllowWorkerCacheStorage(third_party_url, profile(), {},
+                                             partitioned_key));
+  EXPECT_TRUE(client.AllowWorkerIndexedDB(third_party_url, profile(), {},
+                                          partitioned_key));
+
+  // 4. If cookies/storage are explicitly blocked for the third-party origin,
+  // worker storage access should be blocked.
+  CookieSettingsFactory::GetForProfile(profile())->SetCookieSetting(
+      third_party_url, CONTENT_SETTING_BLOCK);
+  EXPECT_FALSE(client.AllowWorkerCacheStorage(third_party_url, profile(), {},
+                                              partitioned_key));
+  EXPECT_FALSE(client.AllowWorkerIndexedDB(third_party_url, profile(), {},
+                                           partitioned_key));
 }
 
 // A chrome:// top-level origin gets no first party or SameSite cookie
@@ -1519,14 +1562,17 @@ TEST_F(ChromeContentBrowserClientHandleExternalProtocolTest,
   GURL url(scheme + ":http://example.com");
   mojo::PendingRemote<network::mojom::URLLoaderFactory> out_factory;
 
+  bool opened = false;
   EXPECT_CALL(delegate, OpenURLFromTab)
-      .WillOnce([](content::WebContents* source,
-                   const content::OpenURLParams& params,
-                   base::OnceCallback<void(content::NavigationHandle&)>) {
-        EXPECT_EQ(GURL("http://example.com"), params.url);
-        EXPECT_TRUE(params.is_renderer_initiated);
-        return nullptr;
-      });
+      .WillOnce(
+          [&opened](content::WebContents* source,
+                    const content::OpenURLParams& params,
+                    base::OnceCallback<void(content::NavigationHandle&)>) {
+            EXPECT_EQ(GURL("http://example.com"), params.url);
+            EXPECT_TRUE(params.is_renderer_initiated);
+            opened = true;
+            return nullptr;
+          });
 
   bool handled = client.HandleExternalProtocol(
       url,
@@ -1540,6 +1586,48 @@ TEST_F(ChromeContentBrowserClientHandleExternalProtocolTest,
 
   EXPECT_TRUE(handled);
   EXPECT_EQ(0, process()->bad_msg_count());
+
+  // The navigation must not be started synchronously, since
+  // HandleExternalProtocol is called from within the NavigationURLLoader of the
+  // ongoing navigation, and opening the URL may destroy it
+  // (https://crbug.com/589323185).
+  EXPECT_FALSE(opened);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(opened);
+}
+
+// Tests that the deferred navigation is dropped if the WebContents is destroyed
+// before it runs.
+TEST_F(ChromeContentBrowserClientHandleExternalProtocolTest,
+       GoogleChromeSchemeWebContentsDestroyedBeforeOpen) {
+  ChromeContentBrowserClient client;
+  base::test::ScopedFeatureList feature_list{features::kGoogleChromeScheme};
+
+  std::string scheme = shell_integration::GetDirectLaunchUrlScheme();
+  if (scheme.empty()) {
+    GTEST_SKIP() << "Direct launch scheme not defined.";
+  }
+
+  MockWebContentsDelegate delegate;
+  web_contents()->SetDelegate(&delegate);
+  EXPECT_CALL(delegate, OpenURLFromTab).Times(0);
+
+  GURL url(scheme + ":http://example.com");
+  mojo::PendingRemote<network::mojom::URLLoaderFactory> out_factory;
+
+  bool handled = client.HandleExternalProtocol(
+      url,
+      base::BindRepeating(
+          &ChromeContentBrowserClientHandleExternalProtocolTest::web_contents,
+          base::Unretained(this)),
+      content::FrameTreeNodeId(), nullptr, false, false,
+      network::mojom::WebSandboxFlags::kNone, ui::PAGE_TRANSITION_LINK, false,
+      std::nullopt, /*initiator_document=*/nullptr, net::IsolationInfo(),
+      &out_factory);
+  EXPECT_TRUE(handled);
+
+  DeleteContents();
+  base::RunLoop().RunUntilIdle();
 }
 
 TEST_F(ChromeContentBrowserClientHandleExternalProtocolTest,

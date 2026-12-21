@@ -100,6 +100,18 @@ class CrxInstaller : public SandboxedUnpackerClient {
   // installation.
   enum WithholdingBehavior { kWithholdPermissions, kDontWithholdPermissions };
 
+  // Recorded in `CrxInstaller::ReloadExtensionAfterInstall` to track whether
+  // the manifest reloaded from the final install directory matched the
+  // unpacked manifest validated in `OnUnpackSuccess`.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  enum class ReloadManifestVerificationResult {
+    kMatch = 0,
+    kMismatch = 1,
+    kSharedCopyMismatchFallback = 2,
+    kMaxValue = kSharedCopyMismatchFallback,
+  };
+
   CrxInstaller(const CrxInstaller&) = delete;
   CrxInstaller& operator=(const CrxInstaller&) = delete;
 

@@ -1103,12 +1103,15 @@ void Navigator::RequestOpenURL(
         render_frame_host->frame_tree_node()->frame_tree_node_id();
   }
 
-  // Prerendering frames need to have an FTN id set, so OpenURL() can find
-  // the correct frame tree for the navigation. Due to the above logic, that
-  // means this function currently can't be called for prerendering main frames.
-  DCHECK(render_frame_host->lifecycle_state() !=
-             RenderFrameHostImpl::LifecycleStateImpl::kPrerendering ||
-         frame_tree_node_id);
+  // Prerendering frames need an FTN id so OpenURL() can find the correct frame
+  // tree. Allow requests with an FTN id, such as WindowClient.navigate() on an
+  // iframe in a prerendering page. Ignore requests without one, which can occur
+  // after a synthetic click in a prerendering page.
+  if (render_frame_host->lifecycle_state() ==
+          RenderFrameHostImpl::LifecycleStateImpl::kPrerendering &&
+      !frame_tree_node_id) {
+    return;
+  }
 
   OpenURLParams params(url, referrer, frame_tree_node_id, disposition,
                        ui::PAGE_TRANSITION_LINK,
@@ -1200,22 +1203,26 @@ void Navigator::NavigateFromFrameProxy(
     return;
   }
 
-  // TODO(creis): Determine if this transfer started as a browser-initiated
-  // navigation.  See https://crbug.com/495161.
+  RenderFrameHostImpl* initiator_rfh =
+      initiator_frame_token ? RenderFrameHostImpl::FromFrameToken(
+                                  initiator_process_id, *initiator_frame_token)
+                            : nullptr;
   bool is_renderer_initiated = true;
   Referrer referrer_to_use(referrer);
-  if (WebUI* web_ui = render_frame_host->web_ui()) {
-    // Note that we hide the referrer for Web UI pages. We don't really want
-    // web sites to see a referrer of "chrome://blah" (and some chrome: URLs
-    // might have search terms or other stuff we don't want to send to the
-    // site), so we send no referrer.
-    referrer_to_use = Referrer();
+  if (initiator_rfh) {
+    if (WebUI* web_ui = initiator_rfh->web_ui()) {
+      // Note that we hide the referrer for Web UI pages. We don't really want
+      // web sites to see a referrer of "chrome://blah" (and some chrome: URLs
+      // might have search terms or other stuff we don't want to send to the
+      // site), so we send no referrer.
+      referrer_to_use = Referrer();
 
-    // Navigations in trusted Web UI pages count as browser-initiated
-    // navigations.
-    if (web_ui->GetController()->GetTrustPolicy() ==
-        WebUIController::TrustPolicy::kTrusted) {
-      is_renderer_initiated = false;
+      // Navigations in trusted Web UI pages count as browser-initiated
+      // navigations.
+      if (web_ui->GetController()->GetTrustPolicy() ==
+          WebUIController::TrustPolicy::kTrusted) {
+        is_renderer_initiated = false;
+      }
     }
   }
 

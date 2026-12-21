@@ -327,6 +327,8 @@ std::optional<std::string> EncryptAndEncodeSerialNumber(
 
 }  // namespace
 
+BASE_FEATURE(kVariationsHttpFallback, base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kVariationsRuntimeMutability, base::FEATURE_DISABLED_BY_DEFAULT);
 
 VariationsService::VariationsService(
@@ -935,11 +937,13 @@ void VariationsService::OnSimpleLoaderComplete(
   DCHECK(headers);
   DCHECK(response_body);
 
-  std::optional<base::Time> response_date = headers->GetDateValue();
+  // Ignore the Date header value from HTTP as it cannot be trusted.
+  const std::optional<base::Time> response_date =
+      last_request_was_http_retry_ ? std::nullopt : headers->GetDateValue();
 
   if (response_code == net::HTTP_NOT_MODIFIED) {
     // TODO(crbug.com/420652919): Reject responses without a date.
-    RecordSuccessfulFetchSeedNotModified(response_date.value_or(base::Time()));
+    RecordSuccessfulFetchSeedNotModified(response_date);
     return;
   }
 
@@ -977,9 +981,10 @@ void VariationsService::OnSimpleLoaderComplete(
 
 bool VariationsService::MaybeRetryOverHTTP() {
   // If the current fetch attempt was over an HTTPS connection, retry the
-  // fetch immediately over an HTTP connection. We only do this if an insecure
-  // variations URL is set and its scheme is HTTP.
-  if (!last_request_was_http_retry_ &&
+  // fetch immediately over an HTTP connection. We only do this if HTTP fallback
+  // is enabled and an insecure variations URL is set with an HTTP scheme.
+  if (base::FeatureList::IsEnabled(kVariationsHttpFallback) &&
+      !last_request_was_http_retry_ &&
       !insecure_variations_server_url_.is_empty() &&
       insecure_variations_server_url_.SchemeIs(url::kHttpScheme)) {
     last_request_was_http_retry_ = true;
@@ -1301,18 +1306,16 @@ void VariationsService::RecordSuccessfulFetchNewSeed() {
 }
 
 void VariationsService::RecordSuccessfulFetchSeedNotModified(
-    base::Time response_date) {
+    std::optional<base::Time> response_date) {
   // Update the client-side fetch time to the current time.
   field_trial_creator_.seed_store()->RecordLastFetchTime(base::Time::Now());
   safe_seed_manager_.RecordSuccessfulFetch(field_trial_creator_.seed_store());
 
-  // Update the seed date value in local state (used for expiry check on
-  // next start up), since 304 is a successful response. Note that the
-  // serial number included in the request is always that of the latest
-  // seed, even when running in safe mode, so it's appropriate to always
-  // modify the latest seed's date.
+  // Callers set `response_date` to std::nullopt for insecure HTTP retries
+  // because unauthenticated Date headers cannot be trusted. A null date logs
+  // kNoNewDate and keeps the stored seed date.
   field_trial_creator_.seed_store()->UpdateSeedDateAndLogDayChange(
-      response_date);
+      response_date.value_or(base::Time()));
 }
 
 VariationsSeedStore* VariationsService::GetSeedStoreForTesting() {

@@ -56,7 +56,7 @@ BASE_FEATURE(kFastMemoryCacheWithDevTools, base::FEATURE_ENABLED_BY_DEFAULT);
 #include "services/network/public/mojom/web_client_hints_types.mojom-shared.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/common/client_hints/client_hints.h"
-#include "third_party/blink/public/common/device_memory/approximated_device_memory.h"
+#include "third_party/blink/public/common/client_hints/site_connection.h"
 #include "third_party/blink/public/common/permissions_policy/document_policy_features.h"
 #include "third_party/blink/public/common/switches.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
@@ -81,10 +81,12 @@ BASE_FEATURE(kFastMemoryCacheWithDevTools, base::FEATURE_ENABLED_BY_DEFAULT);
 #include "third_party/blink/renderer/core/frame/frame_console.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/navigator_device_memory.h"
 #include "third_party/blink/renderer/core/frame/local_frame_client.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/navigator.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/site_connection.h"
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/inspector/inspector_audits_issue.h"
@@ -674,7 +676,7 @@ void FrameFetchContext::AddClientHintsIfNecessary(
     request.SetHttpHeaderField(
         http_names::kDeviceMemory_DEPRECATED,
         AtomicString(String::Number(
-            ApproximatedDeviceMemory::GetApproximatedDeviceMemory())));
+            NavigatorDeviceMemory::GetForContext(GetFrame()->DomWindow()))));
   }
 
   if (ShouldSendClientHint(*policy, resource_origin,
@@ -683,8 +685,11 @@ void FrameFetchContext::AddClientHintsIfNecessary(
     request.SetHttpHeaderField(
         http_names::kDeviceMemory,
         AtomicString(String::Number(
-            ApproximatedDeviceMemory::GetApproximatedDeviceMemory())));
+            NavigatorDeviceMemory::GetForContext(GetFrame()->DomWindow()))));
   }
+
+  const SiteConnection* chosen_connection =
+      GetSiteConnectionFor(GetFrame()->DomWindow());
 
   if (ShouldSendClientHint(*policy, resource_origin,
                            WebClientHintsType::kRtt_DEPRECATED,
@@ -697,6 +702,9 @@ void FrameFetchContext::AddClientHintsIfNecessary(
 
     uint32_t rtt = GetNetworkStateNotifier().RoundRtt(
         request.Url().Host().ToString(), http_rtt);
+    if (chosen_connection) {
+      rtt = chosen_connection->rtt_msec;
+    }
     request.SetHttpHeaderField(http_names::kRtt_DEPRECATED,
                                AtomicString(String::Number(rtt)));
   }
@@ -712,6 +720,9 @@ void FrameFetchContext::AddClientHintsIfNecessary(
 
     double mbps = GetNetworkStateNotifier().RoundMbps(
         request.Url().Host().ToString(), throughput_mbps);
+    if (chosen_connection) {
+      mbps = chosen_connection->downlink_mbps;
+    }
     request.SetHttpHeaderField(http_names::kDownlink_DEPRECATED,
                                AtomicString(String::Number(mbps)));
   }
@@ -727,8 +738,11 @@ void FrameFetchContext::AddClientHintsIfNecessary(
 
     request.SetHttpHeaderField(
         http_names::kEct_DEPRECATED,
-        AtomicString(NetworkStateNotifier::EffectiveConnectionTypeToString(
-            holdback_ect.value())));
+        AtomicString(
+            chosen_connection
+                ? String(chosen_connection->effective_type)
+                : NetworkStateNotifier::EffectiveConnectionTypeToString(
+                      holdback_ect.value())));
   }
 
   // Only send User Agent hints if the info is available

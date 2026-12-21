@@ -42,6 +42,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/page_scale_constraints_set.h"
 #include "third_party/blink/renderer/core/frame/screen.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
 #include "third_party/blink/renderer/core/fullscreen/fullscreen_request_type.h"
@@ -63,7 +64,7 @@ mojom::blink::FullscreenOptionsPtr ToMojoOptions(
   auto fullscreen_options = mojom::blink::FullscreenOptions::New();
   fullscreen_options->prefers_navigation_bar =
       options->navigationUI() == V8FullscreenNavigationUI::Enum::kShow;
-  if (options->hasScreen() &&
+  if (options->hasScreen() && !SiteScreen::HasSingleScreen(*frame) &&
       options->screen()->DisplayId() != Screen::kInvalidDisplayId) {
     fullscreen_options->display_id = options->screen()->DisplayId();
   }
@@ -199,7 +200,7 @@ void FullscreenController::EnterFullscreen(LocalFrame& frame,
   const auto& screen_info = frame.GetChromeClient().GetScreenInfo(frame);
 
   const bool requesting_other_screen =
-      options->hasScreen() &&
+      options->hasScreen() && !SiteScreen::HasSingleScreen(frame) &&
       options->screen()->DisplayId() != Screen::kInvalidDisplayId &&
       options->screen()->DisplayId() != screen_info.display_id;
   bool requesting_fullscreen_screen_change =
@@ -343,7 +344,9 @@ void FullscreenController::RestoreBackgroundColorOverride() {
 void FullscreenController::NotifyFramesOfFullscreenEntry(bool granted) {
   // Notify all pending local frames in order whether or not we successfully
   // entered fullscreen.
-  for (LocalFrame* frame : *pending_frames_) {
+  HeapVector<Member<LocalFrame>> pending_frames(*pending_frames_);
+  pending_frames_->clear();
+  for (LocalFrame* frame : pending_frames) {
     if (frame) {
       if (Document* document = frame->GetDocument()) {
         Fullscreen::DidResolveEnterFullscreenRequest(*document, granted);
@@ -361,7 +364,6 @@ void FullscreenController::NotifyFramesOfFullscreenEntry(bool granted) {
       Fullscreen::DidResolveEnterFullscreenRequest(*document, granted);
     }
   }
-  pending_frames_->clear();
 }
 
 void FullscreenController::EnterFullscreenCallback(bool granted) {

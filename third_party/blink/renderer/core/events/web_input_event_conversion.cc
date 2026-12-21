@@ -42,6 +42,7 @@
 #include "third_party/blink/renderer/core/events/wheel_event.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/input/touch.h"
 #include "third_party/blink/renderer/core/input/touch_list.h"
@@ -79,12 +80,19 @@ gfx::Vector2dF FrameTranslation(const LocalFrameView* frame_view) {
   return visual_viewport.OffsetFromOrigin() + overscroll_offset;
 }
 
+// Events have positions on the screen that the page sees.
+gfx::PointF ToRealScreen(const gfx::PointF& screen_point,
+                         const LayoutObject* layout_object) {
+  return screen_point - SiteScreen::GetWindowOffset(*layout_object->GetFrame());
+}
+
 void UpdateWebMouseEventFromCoreMouseEvent(const MouseEvent& event,
                                            const LayoutObject* layout_object,
                                            WebMouseEvent& web_event) {
   web_event.SetTimeStamp(event.PlatformTimeStamp());
   web_event.SetModifiers(event.GetModifiers());
-  web_event.SetPositionInScreen(event.screenX(), event.screenY());
+  web_event.SetPositionInScreen(ToRealScreen(
+      gfx::PointF(event.screenX(), event.screenY()), layout_object));
 
   gfx::PointF local_point = layout_object->AbsoluteToLocalPoint(
       gfx::PointF(event.AbsoluteLocation()));
@@ -253,7 +261,8 @@ WebMouseEventBuilder::WebMouseEventBuilder(const LayoutObject* layout_object,
 
   // The mouse event co-ordinates should be generated from the co-ordinates of
   // the touch point.
-  gfx::PointF screen_point = touch->ScreenLocation();
+  gfx::PointF screen_point =
+      ToRealScreen(touch->ScreenLocation(), layout_object);
   SetPositionInScreen(screen_point.x(), screen_point.y());
 
   button = WebPointerProperties::Button::kLeft;

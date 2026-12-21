@@ -11,14 +11,40 @@
 #include "third_party/blink/renderer/core/animation/timeline_trigger.h"
 #include "third_party/blink/renderer/core/css/cssom/css_unit_values.h"
 #include "third_party/blink/renderer/core/dom/node.h"
+#include "third_party/blink/renderer/core/dom/pseudo_element.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
+#include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/layout/forms/layout_fieldset.h"
 #include "third_party/blink/renderer/core/layout/geometry/axis.h"
 #include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/platform/geometry/physical_direction.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/text/writing_direction_mode.h"
 
 namespace blink {
+
+namespace {
+
+const HTMLFormControlElement* GetAncestorFormControlElement(Node* node) {
+  // Unwrap pseudo-elements and UA shadow trees to find the owning control.
+  Element* element = DynamicTo<Element>(node);
+  while (element) {
+    if (auto* pseudo = DynamicTo<PseudoElement>(element)) {
+      element = &pseudo->UltimateOriginatingElement();
+      continue;
+    }
+    ShadowRoot* shadow_root = element->ContainingShadowRoot();
+    if (!shadow_root || !shadow_root->IsUserAgent()) {
+      break;
+    }
+    element = &shadow_root->host();
+  }
+  return DynamicTo<HTMLFormControlElement>(element);
+}
+
+}  // namespace
 
 ScrollSnapshotTimeline::ScrollSnapshotTimeline(Document* document)
     : AnimationTimeline(document),
@@ -154,6 +180,11 @@ bool ScrollSnapshotTimeline::ShouldScheduleNextService() {
   }
 
   auto state = ComputeTimelineState();
+  // The state above tracks the preview, so comparing it against the retained
+  // snapshot would request a frame on every vsync.
+  if (BlockSnapshotUpdate(state.resolved_source)) {
+    return false;
+  }
   std::optional<base::TimeDelta> current_time = state.current_time;
   return current_time != last_current_time_;
 }
@@ -162,7 +193,6 @@ void ScrollSnapshotTimeline::ScheduleNextService() {
   // See DocumentAnimations::UpdateAnimations() for why we shouldn't reach here.
   NOTREACHED();
 }
-
 
 LayoutBox* ScrollSnapshotTimeline::ComputeScrollContainer(
     Node* resolved_source,
@@ -203,6 +233,10 @@ void ScrollSnapshotTimeline::UpdateSnapshotForServiceAnimations() {
 
 bool ScrollSnapshotTimeline::UpdateSnapshotInternal(bool service_animations) {
   TimelineState new_state = ComputeTimelineState();
+  if (BlockSnapshotUpdate(new_state.resolved_source)) {
+    // Retain the previous snapshot so the timeline stays paused.
+    return false;
+  }
   bool snapshot_changed = timeline_state_snapshotted_ != new_state;
   bool layout_changed =
       !timeline_state_snapshotted_.HasConsistentLayout(new_state);
@@ -215,9 +249,10 @@ bool ScrollSnapshotTimeline::UpdateSnapshotInternal(bool service_animations) {
     SetHasPendingCompositorUpdate(true);
   }
 
-  const HeapHashSet<WeakMember<Animation>>& animations = GetAnimations();
-
   auto should_skip_validation = [service_animations](Animation* animation) {
+    if (!animation->TimelineInternal()) {
+      return true;
+    }
     // For scroll-driven aimations, we should avoid setting a deferred start
     // time during the update snapshot phase. Instead wait for the validation
     // phase post layout. Skipping OnValidateSnapshot here is necessary for not
@@ -230,36 +265,57 @@ bool ScrollSnapshotTimeline::UpdateSnapshotInternal(bool service_animations) {
 
   if (RuntimeEnabledFeatures::TimelineTriggerEnabled() &&
       (snapshot_changed || update_triggers_)) {
-    for (TimelineTrigger* trigger : GetTriggers()) {
-      bool trigger_changed = !trigger->Update();
-      if (trigger_changed) {
-        for (auto& [animation, behaviors] : trigger->BehaviorMap()) {
-          // A time-driven animation triggered by a TimelineTrigger should not
-          // be idle (it should have a resolved current time) because triggers
-          // should not remain attached to idle animations.
-          // scroll-driven animations pick up their start times post-layout
-          // and may not yet have resolved current times.
-          if (animation->timeline() &&
-              animation->timeline()->IsMonotonicallyIncreasing()) {
-            DCHECK(animation->CurrentTimeInternal());
-          }
-          // Avoid superfluous snapshot validation, by skipping the call if it
-          // will be invoked in the loop below.
-          if (!animations.Contains(animation)) {
-            if (should_skip_validation(animation)) {
-              continue;
-            }
-            animation->OnValidateSnapshot(true);
-          }
-        }
+    // Resolving style-dependent timeline offsets during TimelineTrigger::Update
+    // or Animation::OnValidateSnapshot can synchronously recalculate slot
+    // assignments, detaching elements and cancelling CSS animations. That
+    // disassociates animations from triggers and removes emptied triggers from
+    // `triggers_`, so copy the triggers upfront and collect triggered
+    // animations before validating snapshots.
+    HeapVector<Member<TimelineTrigger>> triggers(GetTriggers());
+    HeapVector<Member<Animation>> animations_to_validate;
+    for (TimelineTrigger* trigger : triggers) {
+      if (!GetTriggers().Contains(trigger) || trigger->Update()) {
+        continue;
       }
-      snapshot_changed |= trigger_changed;
+      snapshot_changed = true;
+      for (Animation* animation : trigger->BehaviorMap().Keys()) {
+        // A time-driven animation triggered by a TimelineTrigger should not
+        // be idle (it should have a resolved current time) because triggers
+        // should not remain attached to idle animations.
+        // scroll-driven animations pick up their start times post-layout
+        // and may not yet have resolved current times.
+        if (animation->timeline() &&
+            animation->timeline()->IsMonotonicallyIncreasing()) {
+          DCHECK(animation->CurrentTimeInternal());
+        }
+        // Avoid superfluous snapshot validation, by skipping the call if it
+        // will be invoked in the loop below.
+        if (GetAnimations().Contains(animation) ||
+            should_skip_validation(animation)) {
+          continue;
+        }
+        animations_to_validate.push_back(animation);
+      }
+    }
+    for (Animation* animation : animations_to_validate) {
+      // A later TimelineTrigger::Update or earlier OnValidateSnapshot call may
+      // have cancelled `animation` and disassociated it from its trigger.
+      if (animation->GetTriggers().empty() ||
+          should_skip_validation(animation)) {
+        continue;
+      }
+      animation->OnValidateSnapshot(true);
     }
     update_triggers_ = false;
   }
 
+  // Validating snapshots may update style-dependent range offsets and
+  // recalculate slot assignments, which can modify the timeline's animation
+  // set.
+  HeapVector<Member<Animation>> animations(GetAnimations());
   for (Animation* animation : animations) {
-    if (should_skip_validation(animation)) {
+    if (animation->TimelineInternal() != this ||
+        should_skip_validation(animation)) {
       continue;
     }
     // Compute deferred start times and update animation timing if required.
@@ -267,6 +323,18 @@ bool ScrollSnapshotTimeline::UpdateSnapshotInternal(bool service_animations) {
   }
 
   return snapshot_changed;
+}
+
+bool ScrollSnapshotTimeline::BlockSnapshotUpdate(Node* resolved_source) const {
+  const auto* control = GetAncestorFormControlElement(resolved_source);
+  if (!control) {
+    return false;
+  }
+  // Password autofill sets a suggested value while marked kAutofilled, so a
+  // preview is not always flagged as previewed.
+  const auto* text_control = DynamicTo<TextControlElement>(control);
+  return control->IsPreviewed() ||
+         (text_control && !text_control->SuggestedValue().empty());
 }
 
 cc::AnimationTimeline* ScrollSnapshotTimeline::EnsureCompositorTimeline() {

@@ -183,8 +183,9 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) InSlotMetadata {
     CheckCookieIfSupported();
 
     CountType old_count = count_.fetch_add(kPtrInc, std::memory_order_relaxed);
-    // Check overflow.
-    PA_CHECK((old_count & kPtrCountMask) != kMaxPtrCount);
+    // Check overflow. Use `<` and not `!=`, so that threads that concurrently
+    // increment the count past `kMaxPtrCount` crash as well.
+    PA_CHECK((old_count & kPtrCountMask) < kMaxPtrCount);
     // Should not allow refcount++ once refcount == 0 and
     // !kMemoryHeldByAllocator.
     PA_CHECK((old_count & (kMemoryHeldByAllocatorBit | kPtrCountMask |
@@ -198,8 +199,9 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) InSlotMetadata {
     CheckCookieIfSupported();
     CountType old_count =
         count_.fetch_add(kUnprotectedPtrInc, std::memory_order_relaxed);
-    // Check overflow.
-    PA_CHECK((old_count & kUnprotectedPtrCountMask) != kMaxUnprotectedPtrCount);
+    // Check overflow. Use `<` and not `!=`, so that threads that concurrently
+    // increment the count past `kMaxUnprotectedPtrCount` crash as well.
+    PA_CHECK((old_count & kUnprotectedPtrCountMask) < kMaxUnprotectedPtrCount);
     // Should not allow refcount++ once refcount == 0 and
     // !kMemoryHeldByAllocator.
     PA_CHECK((old_count & (kMemoryHeldByAllocatorBit | kPtrCountMask |
@@ -378,6 +380,8 @@ class PA_COMPONENT_EXPORT(PARTITION_ALLOC) InSlotMetadata {
   static void SetCorruptionDetectedFn(void (*fn)(uintptr_t));
 
  private:
+  friend class PartitionAllocTest;
+
   // If there are some dangling raw_ptr<>. Turn on the error flag, and
   // emit the `DanglingPtrDetected` once to embedders.
   PA_ALWAYS_INLINE void CheckDanglingPointersOnFree(CountType count) {

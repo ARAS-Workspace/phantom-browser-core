@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
 
+#include "base/numerics/safe_conversions.h"
 #include "build/build_config.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
@@ -252,8 +253,9 @@ const PhysicalBoxFragment* PhysicalBoxFragment::Create(
   // The initialization of the array is done by PhysicalFragment;
   // we pass the buffer as a constructor argument.
   return MakeGarbageCollected<PhysicalBoxFragment>(
-      AdditionalBytes(byte_size), PassKey(), builder, has_scrollable_overflow,
-      scrollable_overflow, borders.IsZero() ? nullptr : &borders,
+      AdditionalBytes(base::checked_cast<uint32_t>(byte_size)), PassKey(),
+      builder, has_scrollable_overflow, scrollable_overflow,
+      borders.IsZero() ? nullptr : &borders,
       scrollbar.IsZero() ? nullptr : &scrollbar,
       padding.IsZero() ? nullptr : &padding, inflow_bounds, has_fragment_items,
       block_or_line_writing_mode);
@@ -266,8 +268,8 @@ const PhysicalBoxFragment* PhysicalBoxFragment::Clone(
   size_t byte_size = AdditionalByteSize(other.HasItems());
 
   return MakeGarbageCollected<PhysicalBoxFragment>(
-      AdditionalBytes(byte_size), PassKey(), other,
-      other.HasScrollableOverflow(), other.ScrollableOverflow());
+      AdditionalBytes(base::checked_cast<uint32_t>(byte_size)), PassKey(),
+      other, other.HasScrollableOverflow(), other.ScrollableOverflow());
 }
 
 // static
@@ -280,8 +282,8 @@ const PhysicalBoxFragment* PhysicalBoxFragment::CloneWithPostLayoutFragments(
   size_t byte_size = AdditionalByteSize(other.HasItems());
 
   const auto* cloned_fragment = MakeGarbageCollected<PhysicalBoxFragment>(
-      AdditionalBytes(byte_size), PassKey(), other, has_scrollable_overflow,
-      scrollable_overflow);
+      AdditionalBytes(base::checked_cast<uint32_t>(byte_size)), PassKey(),
+      other, has_scrollable_overflow, scrollable_overflow);
 
   // To ensure the fragment tree is consistent, use the post-layout fragment.
 #if DCHECK_IS_ON()

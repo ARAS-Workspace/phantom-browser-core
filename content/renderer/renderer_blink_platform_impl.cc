@@ -109,6 +109,7 @@
 #include "third_party/blink/public/web/modules/media/audio/audio_device_factory.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_media_inspector.h"
+#include "third_party/blink/public/web/web_site_info.h"
 #include "third_party/blink/public/web/web_user_level_memory_pressure_signal_generator.h"
 #include "third_party/sqlite/sqlite3.h"
 #include "ui/base/ui_base_switches.h"
@@ -344,7 +345,15 @@ blink::UserAgentMetadata RendererBlinkPlatformImpl::UserAgentMetadata() {
   if (!render_thread) {
     return blink::UserAgentMetadata();
   }
-  return render_thread->GetUserAgentMetadata();
+  blink::UserAgentMetadata metadata = render_thread->GetUserAgentMetadata();
+  const blink::WebSiteInfo::Ref info = blink::WebSiteInfo::Get();
+  if (!info->data.platform_version.empty()) {
+    metadata.platform_version = info->data.platform_version;
+  }
+  if (!info->data.architecture.empty()) {
+    metadata.architecture = info->data.architecture;
+  }
+  return metadata;
 }
 
 bool RendererBlinkPlatformImpl::IsRedirectSafe(
@@ -1073,6 +1082,10 @@ SkBitmap* RendererBlinkPlatformImpl::GetSadPageBitmap() {
 
 blink::mojom::PerformanceTier
 RendererBlinkPlatformImpl::GetCpuPerformanceTier() {
+  if (const std::optional<int> tier =
+          blink::WebSiteInfo::Get()->data.cpu_performance_tier) {
+    return static_cast<blink::mojom::PerformanceTier>(*tier);
+  }
   if (auto* render_thread = RenderThreadImpl::current()) {
     return render_thread->GetCpuPerformanceTier();
   }

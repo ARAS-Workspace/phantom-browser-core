@@ -30,6 +30,7 @@
 
 #include "third_party/blink/renderer/core/dom/element_data.h"
 
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/core/css/css_property_value_set.h"
 #include "third_party/blink/renderer/core/dom/qualified_name.h"
 #include "third_party/blink/renderer/platform/wtf/size_assertions.h"
@@ -50,7 +51,8 @@ ASSERT_SIZE(ElementData, SameSizeAsElementData);
 
 static AdditionalBytes AdditionalBytesForShareableElementDataWithAttributeCount(
     unsigned count) {
-  return AdditionalBytes(sizeof(Attribute) * count);
+  return AdditionalBytes(
+      base::checked_cast<uint32_t>(sizeof(Attribute) * count));
 }
 
 ElementData::ElementData()

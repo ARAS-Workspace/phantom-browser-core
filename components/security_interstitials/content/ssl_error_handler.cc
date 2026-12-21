@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <unordered_set>
 #include <utility>
 
@@ -41,8 +42,10 @@
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/net_errors.h"
+#include "net/base/schemeful_site.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/protobuf/src/google/protobuf/io/zero_copy_stream_impl_lite.h"
+#include "url/origin.h"
 
 BASE_FEATURE(kMITMSoftwareInterstitial, base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -256,6 +259,7 @@ class SSLErrorHandlerDelegateImpl : public SSLErrorHandler::Delegate {
       net::Error cert_error,
       int options_mask,
       const GURL& request_url,
+      std::optional<content::OpenURLParams> open_url_params,
       std::unique_ptr<SecurityBlockingPageFactory> blocking_page_factory,
       SSLErrorHandler::BlockingPageReadyCallback blocking_page_ready_callback)
       : web_contents_(web_contents),
@@ -264,6 +268,7 @@ class SSLErrorHandlerDelegateImpl : public SSLErrorHandler::Delegate {
         cert_error_(cert_error),
         options_mask_(options_mask),
         request_url_(request_url),
+        open_url_params_(std::move(open_url_params)),
         blocking_page_factory_(std::move(blocking_page_factory)),
         blocking_page_ready_callback_(std::move(blocking_page_ready_callback)) {
     DCHECK(!blocking_page_ready_callback_.is_null());
@@ -300,6 +305,7 @@ class SSLErrorHandlerDelegateImpl : public SSLErrorHandler::Delegate {
   const net::Error cert_error_;
   const int options_mask_;
   const GURL request_url_;
+  std::optional<content::OpenURLParams> open_url_params_;
   std::unique_ptr<CommonNameMismatchHandler> common_name_mismatch_handler_;
   std::unique_ptr<SecurityBlockingPageFactory> blocking_page_factory_;
   SSLErrorHandler::BlockingPageReadyCallback blocking_page_ready_callback_;
@@ -334,6 +340,29 @@ void SSLErrorHandlerDelegateImpl::CheckSuggestedUrl(
 
 void SSLErrorHandlerDelegateImpl::NavigateToSuggestedURL(
     const GURL& suggested_url) {
+  if (open_url_params_) {
+    content::NavigationController::LoadURLParams load_params(*open_url_params_);
+    load_params.url = suggested_url;
+    if (load_params.is_renderer_initiated &&
+        !load_params.initiator_origin.has_value()) {
+      load_params.initiator_origin = url::Origin();
+    }
+    if (!load_params.initiator_origin.has_value() ||
+        net::SchemefulSite::IsSameSite(*load_params.initiator_origin,
+                                       url::Origin::Create(suggested_url))) {
+      for (const GURL& redirect_url : load_params.redirect_chain) {
+        if (!net::SchemefulSite::IsSameSite(redirect_url, suggested_url)) {
+          load_params.initiator_origin = url::Origin::Create(redirect_url);
+          break;
+        }
+      }
+    }
+    // Note: LoadURLWithParams synchronously triggers DidStartNavigation, which
+    // destroys `this`. Do not access any members after this call.
+    web_contents_->GetController().LoadURLWithParams(load_params);
+    return;
+  }
+
   content::NavigationController::LoadURLParams load_params(suggested_url);
   load_params.transition_type = ui::PAGE_TRANSITION_TYPED;
   web_contents_->GetController().LoadURLWithParams(load_params);
@@ -408,7 +437,8 @@ void SSLErrorHandler::HandleSSLError(
         void(std::unique_ptr<security_interstitials::SecurityInterstitialPage>)>
         blocking_page_ready_callback,
     std::unique_ptr<SecurityBlockingPageFactory> blocking_page_factory,
-    bool user_can_proceed_past_interstitial /*=true*/) {
+    bool user_can_proceed_past_interstitial /*=true*/,
+    std::optional<content::OpenURLParams> open_url_params /*=std::nullopt*/) {
   DCHECK(!FromWebContents(web_contents));
 
   bool hard_override_disabled = !user_can_proceed_past_interstitial;
@@ -418,7 +448,8 @@ void SSLErrorHandler::HandleSSLError(
 
   auto delegate = std::make_unique<SSLErrorHandlerDelegateImpl>(
       web_contents, ssl_info, web_contents->GetBrowserContext(), cert_error,
-      options_mask, request_url, std::move(blocking_page_factory),
+      options_mask, request_url, std::move(open_url_params),
+      std::move(blocking_page_factory),
       std::move(blocking_page_ready_callback));
   // Protected ctor.
   auto* error_handler = new SSLErrorHandler(std::move(delegate), web_contents,

@@ -102,6 +102,9 @@ class InternalPageInfoBubbleView : public PageInfoBubbleViewBase {
   InternalPageInfoBubbleView& operator=(const InternalPageInfoBubbleView&) =
       delete;
   ~InternalPageInfoBubbleView() override;
+
+  // content::WebContentsObserver:
+  void DidChangeVisibleSecurityState() override { GetWidget()->Close(); }
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -323,11 +326,6 @@ void PageInfoBubbleView::OnWidgetDestroying(views::Widget* widget) {
 
     std::move(closing_callback_).Run(widget->closed_reason(), reload_prompt);
   }
-}
-
-void PageInfoBubbleView::WebContentsDestroyed() {
-  PageInfoBubbleViewBase::WebContentsDestroyed();
-  weak_factory_.InvalidateWeakPtrs();
 }
 
 gfx::Size PageInfoBubbleView::CalculatePreferredSize(

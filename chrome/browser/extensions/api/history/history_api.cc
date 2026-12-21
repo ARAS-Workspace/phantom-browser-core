@@ -21,6 +21,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/extensions/activity_log/activity_log.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -30,6 +31,7 @@
 #include "components/history/core/browser/history_types.h"
 #include "components/history/core/common/pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "components/webapps/isolated_web_apps/scheme.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_system_provider.h"
 #include "extensions/browser/extensions_browser_client.h"
@@ -225,6 +227,16 @@ bool HistoryFunction::ValidateUrl(const std::string& url_string,
     *error = kInvalidUrlError;
     return false;
   }
+#if !BUILDFLAG(IS_ANDROID)
+  // Match tabs.create/tabs.update and bookmarks.create: extensions may not
+  // plant isolated-app:// deep-link history entries. Opening such an entry
+  // would deep-link the IWA via PAGE_TRANSITION_AUTO_BOOKMARK, bypassing
+  // start_url + launchQueue routing.
+  if (temp_url.SchemeIs(webapps::kIsolatedAppScheme)) {
+    *error = kInvalidUrlError;
+    return false;
+  }
+#endif
   url->Swap(&temp_url);
   return true;
 }

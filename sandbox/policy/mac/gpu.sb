@@ -18,8 +18,6 @@
   (global-name "com.apple.audio.AudioComponentRegistrar")
   (global-name "com.apple.bsd.dirhelper")
   (global-name "com.apple.CARenderServer")
-  (global-name "com.apple.cfprefsd.agent")
-  (global-name "com.apple.cfprefsd.daemon")
   (global-name "com.apple.CoreServices.coreservicesd")
   (global-name "com.apple.coreservices.launchservicesd")
   (global-name "com.apple.cvmsServ")
@@ -124,16 +122,26 @@
 (allow file-read* file-write-data file-write-create file-write-owner file-write-unlink
   (subpath (param darwin-user-cache-dir))
   (subpath (param darwin-user-dir))
-  (subpath (param darwin-user-temp-dir))
+  ; Only these subdirectories of the shared temp dir are needed.
+  (subpath
+    (string-append (param darwin-user-temp-dir) "/TemporaryItems"))
+  (subpath
+    (string-append
+      (param darwin-user-temp-dir) "/com.apple.MetalPerformanceShadersGraph"))
 )
 
 ; Metal issues a sandbox extension to permit MTLCompilerService to read source
-; files from disk. It's much broader than we'd like (see
-; https://crbug.com/41485470).
-(allow file-issue-extension
-  (require-all
-    (extension-class "com.apple.app-sandbox.read")
-    (subpath "/")))
+; files from disk. It's much broader than we'd like, but is only known to be
+; needed on macOS 14 when running under `/Volumes/` (see
+; https://crbug.com/41485470 and https://crbug.com/353750118). Remove this
+; entirely when support for macOS 14 is dropped.
+(if (and (>= os-version 1400)
+         (< os-version 1500)
+         (string-prefix? (param executable-path) "/Volumes/"))
+  (allow file-issue-extension
+    (require-all
+      (extension-class "com.apple.app-sandbox.read")
+      (subpath "/"))))
 
 (if (not (maybe-disable-metal-shader-cache))
   (maybe-allow-metal-shader-cache-access))

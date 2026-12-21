@@ -2574,8 +2574,8 @@ RenderFrameMetadata LayerTreeHostImpl::MakeRenderFrameMetadata(
 
   metadata.top_controls_height =
       browser_controls_offset_manager_->TopControlsHeight();
-  metadata.top_controls_shown_ratio =
-      browser_controls_offset_manager_->TopControlsShownRatio();
+  metadata.top_controls_shown_ratio = std::clamp(
+      browser_controls_offset_manager_->TopControlsShownRatio(), 0.f, 1.f);
 
   bool allocate_new_local_surface_id = false;
 

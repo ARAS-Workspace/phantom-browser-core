@@ -14,6 +14,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/advanced_memory_safety_checks.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
@@ -125,6 +126,7 @@ class BrowserContext;
 class DocumentRef;
 struct GlobalRenderFrameHostId;
 struct GlobalRenderFrameHostToken;
+class InitiatorNavigationState;
 class NavigationController;
 class NavigationHandle;
 class RenderProcessHost;
@@ -540,6 +542,11 @@ class CONTENT_EXPORT RenderFrameHost : public IPC::Listener {
   // Returns the last committed origin of this RenderFrameHost.
   virtual const url::Origin& GetLastCommittedOrigin() const = 0;
 
+  // Returns a record of the current navigation state of this RenderFrameHost,
+  // to be passed to navigations that are started on its behalf.
+  virtual scoped_refptr<InitiatorNavigationState>
+  GetCurrentInitiatorNavigationState() = 0;
+
   // Returns the network isolation key used for subresources from the currently
   // committed navigation. It's set on commit and does not change until the next
   // navigation is committed.
@@ -813,15 +820,15 @@ class CONTENT_EXPORT RenderFrameHost : public IPC::Listener {
   // This should not be used just to check whether a RenderFrameHost is active
   // or not. For that, use |IsActive()| instead.
   //
-  // This should not be used for speculative and pending commit
-  // RenderFrameHosts as disallowing activation is not supported. In that case
-  // |IsInactiveAndDisallowActivation()| returns false along with terminating
-  // the renderer process.
+  // Speculative and pending commit RenderFrameHosts are not expected to
+  // receive events checked by this method (except from a compromised
+  // renderer), and disallowing activation is not meaningful before a
+  // document is active. If called in those states,
+  // |IsInactiveAndDisallowActivation()| terminates the renderer process and
+  // returns true so that callers ignore the event.
   //
-  // Return value: The opposite of |IsActive()|, except in some uncommon cases:
-  //
-  // - The "small window" referred to in the |IsActive()| documentation.
-  // - For speculative and pending commit RenderFrameHosts, as mentioned above.
+  // Return value: The opposite of |IsActive()|, except during the "small
+  // window" referred to in the |IsActive()| documentation.
   //
   // |reason| will be logged via UMA and UKM. It is recommended to provide
   // a unique value for each caller.

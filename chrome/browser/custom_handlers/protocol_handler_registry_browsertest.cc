@@ -21,9 +21,15 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
 #include "chrome/browser/ui/browser.h"
+#include "chrome/browser/ui/content_settings/content_setting_bubble_model.h"
+#include "chrome/browser/ui/content_settings/fake_owner.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "chrome/test/permissions/permission_request_manager_test_api.h"
+#include "components/permissions/permission_request.h"
+#include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 #include "components/custom_handlers/protocol_handler.h"
 #include "components/permissions/permission_request_manager.h"
 #include "content/public/browser/navigation_controller.h"
@@ -350,6 +356,187 @@ IN_PROC_BROWSER_TEST_F(RegisterProtocolHandlerExtensionBrowserTest,
   EXPECT_TRUE(registry->GetExtensionProtocolHandlers().empty());
 }
 
+// An extension may register a handler URL inside its own origin, but must not
+// be able to register a handler URL that belongs to a different extension.
+IN_PROC_BROWSER_TEST_F(RegisterProtocolHandlerExtensionBrowserTest,
+                       CrossExtensionHandlerURLRejected) {
+#if BUILDFLAG(IS_MAC)
+  ASSERT_TRUE(test::RegisterAppWithLaunchServices());
+#endif
+
+  const extensions::Extension* requesting_extension =
+      LoadExtension(test_data_dir_.AppendASCII("protocol_handler"));
+  ASSERT_NE(nullptr, requesting_extension);
+  const extensions::Extension* other_extension =
+      LoadExtension(test_data_dir_.AppendASCII("simple_with_file"));
+  ASSERT_NE(nullptr, other_extension);
+  EXPECT_NE(requesting_extension->id(), other_extension->id());
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), requesting_extension->GetResourceURL("test.html")));
+  WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+
+  ProtocolHandlerRegistry* registry =
+      ProtocolHandlerRegistryFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  registry->SetRphRegistrationMode(
+      custom_handlers::RphRegistrationMode::kAutoAccept);
+
+  // A handler URL in a different extension's origin must be rejected.
+  std::string other_extension_handler_url =
+      other_extension->GetResourceURL("file.html").spec() + "?q=%s";
+  EXPECT_THAT(
+      content::EvalJs(
+          web_contents,
+          content::JsReplace("navigator.registerProtocolHandler('mailto', $1)",
+                             other_extension_handler_url)),
+      content::EvalJsResult::ErrorIs(testing::HasSubstr("SecurityError")));
+
+  // A handler URL in the requesting extension's own origin is still accepted.
+  EXPECT_TRUE(content::ExecJs(
+      web_contents,
+      "navigator.registerProtocolHandler('mailto', 'test.html?%s')"));
+}
+
+class PermissionPromptWaiter
+    : public permissions::PermissionRequestManager::Observer {
+ public:
+  explicit PermissionPromptWaiter(
+      permissions::PermissionRequestManager* manager)
+      : manager_(manager) {
+    observation_.Observe(manager);
+  }
+  ~PermissionPromptWaiter() override = default;
+
+  void Wait() {
+    if (prompt_added_) {
+      return;
+    }
+    run_loop_.Run();
+  }
+
+  void OnPromptAdded() override {
+    prompt_added_ = true;
+    run_loop_.Quit();
+  }
+
+ private:
+  raw_ptr<permissions::PermissionRequestManager> manager_;
+  base::ScopedObservation<permissions::PermissionRequestManager,
+                          permissions::PermissionRequestManager::Observer>
+      observation_{this};
+  base::RunLoop run_loop_;
+  bool prompt_added_ = false;
+};
+
+// Verify that when an extension registers a custom protocol handler pointing
+// to a cross-origin HTTP(S) URL as a new registration, the permission prompt UI
+// attributes the request to the extension's own origin and displays the target
+// host in the prompt phrasing.
+IN_PROC_BROWSER_TEST_F(RegisterProtocolHandlerExtensionBrowserTest,
+                       PromptUI_NewHandler) {
+#if BUILDFLAG(IS_MAC)
+  ASSERT_TRUE(test::RegisterAppWithLaunchServices());
+#endif
+
+  const extensions::Extension* extension =
+      LoadExtension(test_data_dir_.AppendASCII("protocol_handler"));
+  ASSERT_NE(nullptr, extension);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), extension->GetResourceURL("test.html")));
+  WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+
+  permissions::PermissionRequestManager* permission_request_manager =
+      permissions::PermissionRequestManager::FromWebContents(web_contents);
+  ASSERT_NE(nullptr, permission_request_manager);
+
+  PermissionPromptWaiter waiter(permission_request_manager);
+
+  // Do not set auto-accept mode so that the request is displayed in the UI.
+  EXPECT_TRUE(
+      content::ExecJs(web_contents,
+                      "navigator.registerProtocolHandler('geo', "
+                      "'https://example.com/handler?q=%s', 'Geo Handler');"));
+
+  waiter.Wait();
+  ASSERT_EQ(1u, permission_request_manager->Requests().size());
+  EXPECT_EQ(extension->origin().GetURL(),
+            permission_request_manager->Requests()[0]->requesting_origin());
+  EXPECT_EQ(
+      u"Open geo (example.com) links",
+      permission_request_manager->Requests()[0]->GetMessageTextFragment());
+
+  test::PermissionRequestManagerTestApi test_api(permission_request_manager);
+  views::Widget* prompt_window = test_api.GetPromptWindow();
+  ASSERT_TRUE(prompt_window);
+  EXPECT_TRUE(prompt_window->IsVisible());
+  EXPECT_THAT(base::UTF16ToUTF8(
+                  prompt_window->widget_delegate()->GetAccessibleWindowTitle()),
+              testing::HasSubstr("Open geo (example.com) links"));
+}
+
+// Verify that when an extension registers a custom protocol handler pointing
+// to a cross-origin HTTP(S) URL that replaces an existing handler, the
+// permission prompt UI attributes the request to the extension's own origin and
+// displays both the target host and the old handler host in the prompt
+// phrasing.
+IN_PROC_BROWSER_TEST_F(RegisterProtocolHandlerExtensionBrowserTest,
+                       PromptUI_ReplaceHandler) {
+#if BUILDFLAG(IS_MAC)
+  ASSERT_TRUE(test::RegisterAppWithLaunchServices());
+#endif
+
+  // Pre-register an existing handler for geo.
+  custom_handlers::ProtocolHandlerRegistry* registry =
+      ProtocolHandlerRegistryFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  custom_handlers::ProtocolHandler old_handler =
+      custom_handlers::ProtocolHandler::CreateProtocolHandler(
+          "geo", GURL("https://old.com/handler?q=%s"));
+  registry->OnAcceptRegisterProtocolHandler(old_handler);
+
+  const extensions::Extension* extension =
+      LoadExtension(test_data_dir_.AppendASCII("protocol_handler"));
+  ASSERT_NE(nullptr, extension);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), extension->GetResourceURL("test.html")));
+  WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+
+  permissions::PermissionRequestManager* permission_request_manager =
+      permissions::PermissionRequestManager::FromWebContents(web_contents);
+  ASSERT_NE(nullptr, permission_request_manager);
+
+  PermissionPromptWaiter waiter(permission_request_manager);
+
+  // Do not set auto-accept mode so that the request is displayed in the UI.
+  EXPECT_TRUE(
+      content::ExecJs(web_contents,
+                      "navigator.registerProtocolHandler('geo', "
+                      "'https://example.com/handler?q=%s', 'Geo Handler');"));
+
+  waiter.Wait();
+  ASSERT_EQ(1u, permission_request_manager->Requests().size());
+  EXPECT_EQ(extension->origin().GetURL(),
+            permission_request_manager->Requests()[0]->requesting_origin());
+  EXPECT_EQ(
+      u"Open geo (example.com) links instead of old.com",
+      permission_request_manager->Requests()[0]->GetMessageTextFragment());
+
+  test::PermissionRequestManagerTestApi test_api(permission_request_manager);
+  views::Widget* prompt_window = test_api.GetPromptWindow();
+  ASSERT_TRUE(prompt_window);
+  EXPECT_TRUE(prompt_window->IsVisible());
+  EXPECT_THAT(base::UTF16ToUTF8(
+                  prompt_window->widget_delegate()->GetAccessibleWindowTitle()),
+              testing::HasSubstr(
+                  "Open geo (example.com) links instead of old.com"));
+}
+
 IN_PROC_BROWSER_TEST_F(RegisterProtocolHandlerExtensionBrowserTest, Basic) {
 #if BUILDFLAG(IS_MAC)
   ASSERT_TRUE(test::RegisterAppWithLaunchServices());
@@ -619,4 +806,150 @@ IN_PROC_BROWSER_TEST_F(ProtocolHandlerRegistryOTRBrowserTest,
   EXPECT_NE(handler_url, incognito_browser->tab_strip_model()
                              ->GetActiveWebContents()
                              ->GetLastCommittedURL());
+}
+
+// A registration made without a user gesture is parked on the page as a
+// pending handler. Removing the scheme's default handler while that request is
+// still pending must survive the user disposing of the bubble: neither denying
+// the request nor dismissing the bubble may bring the removed handler back.
+IN_PROC_BROWSER_TEST_F(ChromeRegisterProtocolHandlerBrowserTest,
+                       DenyingPendingRegistrationDoesNotRestoreRemovedHandler) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+
+  // The accepted handler is registered from a different origin than the page
+  // below, so the page's registration is not silently replaced.
+  const std::string protocol = "web+search";
+  AddProtocolHandler(protocol, GURL("https://accepted.example/?q=%s"));
+
+  WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  auto* content_settings =
+      PageSpecificContentSettingsDelegate::FromWebContents(web_contents);
+
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              "navigator.registerProtocolHandler('web+"
+                              "search', 'test.html?%s', 'test');",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  ASSERT_TRUE(content_settings->pending_protocol_handler().IsValid());
+
+  // The user removes the accepted handler while the request is pending.
+  ProtocolHandlerRegistry* registry = GetRegistry();
+  registry->RemoveDefaultHandler(protocol);
+  ASSERT_FALSE(registry->IsHandledProtocol(protocol));
+
+  // The user denies the pending registration in the bubble.
+  ContentSettingRPHBubbleModel bubble_model(
+      nullptr, web_contents->GetPrimaryPage(), registry);
+  std::unique_ptr<FakeOwner> owner = FakeOwner::Create(bubble_model, 0);
+  // "1" is the "Deny" radio button.
+  owner->SetSelectedRadioOptionAndCommit(1);
+
+  const ProtocolHandler& handler = registry->GetHandlerFor(protocol);
+  EXPECT_TRUE(handler.IsEmpty()) << "handler left behind: " << handler.url();
+  EXPECT_FALSE(registry->IsHandledProtocol(protocol));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ChromeRegisterProtocolHandlerBrowserTest,
+    DismissingPendingRegistrationDoesNotRestoreRemovedHandler) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+
+  const std::string protocol = "web+search";
+  AddProtocolHandler(protocol, GURL("https://accepted.example/?q=%s"));
+
+  WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  auto* content_settings =
+      PageSpecificContentSettingsDelegate::FromWebContents(web_contents);
+
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              "navigator.registerProtocolHandler('web+"
+                              "search', 'test.html?%s', 'test');",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  ASSERT_TRUE(content_settings->pending_protocol_handler().IsValid());
+
+  ProtocolHandlerRegistry* registry = GetRegistry();
+  registry->RemoveDefaultHandler(protocol);
+  ASSERT_FALSE(registry->IsHandledProtocol(protocol));
+
+  // Dismissing the bubble commits its default radio button, as
+  // ContentSettingBubbleContents::WindowClosing() does.
+  ContentSettingRPHBubbleModel bubble_model(
+      nullptr, web_contents->GetPrimaryPage(), registry);
+  std::unique_ptr<FakeOwner> owner = FakeOwner::Create(
+      bubble_model, bubble_model.bubble_content().radio_group.default_item);
+  bubble_model.CommitChanges();
+
+  const ProtocolHandler& handler = registry->GetHandlerFor(protocol);
+  EXPECT_TRUE(handler.IsEmpty()) << "handler left behind: " << handler.url();
+  EXPECT_FALSE(registry->IsHandledProtocol(protocol));
+}
+
+// A registration made without a user gesture must not replace a handler, not
+// even the page's own: it waits for the user's decision in the bubble.
+IN_PROC_BROWSER_TEST_F(ChromeRegisterProtocolHandlerBrowserTest,
+                       UngesturedSameOriginRegistrationIsPending) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+
+  const std::string protocol = "web+search";
+  const GURL old_handler_url = embedded_test_server()->GetURL("/old.html?%s");
+  AddProtocolHandler(protocol, old_handler_url);
+
+  WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  auto* content_settings =
+      PageSpecificContentSettingsDelegate::FromWebContents(web_contents);
+
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              "navigator.registerProtocolHandler('web+"
+                              "search', 'test.html?%s', 'test');",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+
+  ProtocolHandlerRegistry* registry = GetRegistry();
+  EXPECT_EQ(1u, registry->GetHandlersFor(protocol).size());
+  EXPECT_EQ(old_handler_url, registry->GetHandlerFor(protocol).url());
+  EXPECT_EQ(embedded_test_server()->GetURL("/test.html?%s"),
+            content_settings->pending_protocol_handler().url());
+}
+
+// A request with a user gesture supersedes the one an earlier request without a
+// gesture left pending, also when it ends in a silent replacement: otherwise
+// the bubble would keep offering a handler that is already registered, and
+// dismissing it, which commits "Deny", would remove that handler.
+IN_PROC_BROWSER_TEST_F(ChromeRegisterProtocolHandlerBrowserTest,
+                       GesturedReplacementClearsPendingRegistration) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+
+  const std::string protocol = "web+search";
+  AddProtocolHandler(protocol, embedded_test_server()->GetURL("/old.html?%s"));
+
+  WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  auto* content_settings =
+      PageSpecificContentSettingsDelegate::FromWebContents(web_contents);
+  const GURL new_handler_url = embedded_test_server()->GetURL("/test.html?%s");
+
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              "navigator.registerProtocolHandler('web+"
+                              "search', 'test.html?%s', 'test');",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  ASSERT_EQ(new_handler_url,
+            content_settings->pending_protocol_handler().url());
+
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              "navigator.registerProtocolHandler('web+"
+                              "search', 'test.html?%s', 'test');"));
+
+  ProtocolHandlerRegistry* registry = GetRegistry();
+  EXPECT_EQ(1u, registry->GetHandlersFor(protocol).size());
+  EXPECT_EQ(new_handler_url, registry->GetHandlerFor(protocol).url());
+  EXPECT_TRUE(content_settings->pending_protocol_handler().IsEmpty());
 }

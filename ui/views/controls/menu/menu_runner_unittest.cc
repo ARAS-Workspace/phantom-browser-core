@@ -11,12 +11,18 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "build/build_config.h"
+#include "ui/base/dragdrop/drag_drop_types.h"
+#include "ui/base/dragdrop/drop_target_event.h"
+#include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
+#include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/base/mojom/menu_source_type.mojom-shared.h"
 #include "ui/compositor/compositor.h"
 #include "ui/display/display.h"
@@ -24,11 +30,15 @@
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/native_ui_types.h"
+#include "ui/menus/simple_menu_model.h"
+#include "ui/views/accessibility/ax_update_notifier.h"
+#include "ui/views/accessibility/ax_update_observer.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_delegate.h"
 #include "ui/views/controls/menu/menu_item_view.h"
+#include "ui/views/controls/menu/menu_model_adapter.h"
 #include "ui/views/controls/menu/menu_runner_impl.h"
 #include "ui/views/controls/menu/menu_types.h"
 #include "ui/views/controls/menu/submenu_view.h"
@@ -37,6 +47,9 @@
 #include "ui/views/test/menu_test_utils.h"
 #include "ui/views/test/test_views.h"
 #include "ui/views/test/views_test_base.h"
+#include "ui/views/test/widget_test.h"
+#include "ui/views/view_tracker.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/widget/native_widget_private.h"
 #include "ui/views/widget/widget.h"
@@ -687,23 +700,17 @@ TEST_F(MenuRunnerImplTest, NestedMenuRunnersDestroyedOutOfOrder) {
   menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(),
                          MenuAnchorPosition::kTopLeft);
 
-  std::unique_ptr<TestMenuDelegate> menu_delegate2(new TestMenuDelegate);
-  MenuItemView* menu_item_view2 = new MenuItemView(menu_delegate2.get());
+  auto menu_delegate2 = std::make_unique<TestMenuDelegate>();
+  auto menu_item_view2 = std::make_unique<MenuItemView>(menu_delegate2.get());
   menu_item_view2->AppendMenuItem(1, u"One");
 
-  internal::MenuRunnerImpl* menu_runner2 = new internal::MenuRunnerImpl(
-      base::WrapUnique<MenuItemView>(menu_item_view2));
+  internal::MenuRunnerImpl* menu_runner2 =
+      new internal::MenuRunnerImpl(std::move(menu_item_view2));
   menu_runner2->RunMenuAt(
       owner(), nullptr, gfx::Rect(), MenuAnchorPosition::kTopLeft,
       ui::mojom::MenuSourceType::kNone, MenuRunner::IS_NESTED);
 
-  // Hide the controller so we can test out of order destruction.
-  MenuControllerTestApi menu_controller;
-  menu_controller.SetShowing(false);
-
-  // This destroyed MenuController
-  menu_runner->OnMenuClosed(internal::MenuControllerDelegate::NOTIFY_DELEGATE,
-                            nullptr, 0);
+  menu_runner->Cancel();
 
   // This should not access the destroyed MenuController
   menu_runner2->Release();
@@ -782,10 +789,276 @@ TEST_F(MenuRunnerImplTest, SubmenuReentrantDestructionDuringReshow) {
   EXPECT_TRUE(fired);
 }
 
-// Tests that when there are two separate MenuControllers, and the active one is
-// deleted first, that shutting down the MenuRunner of the original
-// MenuController properly closes its controller. This should not crash on ASAN
-// bots.
+// Regression test demonstrating that MenuItemView destruction during ShowAt
+// is deferred and completes safely without crash.
+TEST_F(MenuRunnerImplTest, NestedRunnerReleasedDuringShowAtSafe) {
+  // Build a root menu containing one submenu item.
+  auto root = std::make_unique<TestMenuItemView>(menu_delegate());
+  MenuItemView* sub_item = root->AppendSubMenu(100, u"Sub");
+  sub_item->AppendMenuItem(101, u"Leaf");
+
+  internal::MenuRunnerImpl* menu_runner =
+      new internal::MenuRunnerImpl(std::move(root));
+  menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
+                         MenuAnchorPosition::kTopLeft);
+
+  MenuController* controller = MenuController::GetActiveInstance();
+  ASSERT_TRUE(controller);
+
+  // We need to create a nested runner to simulate the nested menu.
+  auto nested_root = std::make_unique<TestMenuItemView>(menu_delegate());
+  MenuItemView* nested_sub_item = nested_root->AppendSubMenu(200, u"NestedSub");
+  nested_sub_item->AppendMenuItem(201, u"NestedLeaf");
+
+  internal::MenuRunnerImpl* nested_runner =
+      new internal::MenuRunnerImpl(std::move(nested_root));
+  nested_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
+                           MenuAnchorPosition::kTopLeft,
+                           ui::mojom::MenuSourceType::kNone,
+                           MenuRunner::IS_NESTED);
+
+  bool fired = false;
+  base::WeakPtr<Widget> host_widget;
+  AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+  observer.set_shown_callback(
+      base::BindLambdaForTesting([&](views::Widget* widget) {
+        if (fired || widget->GetName() != "MenuHost") {
+          return;
+        }
+        fired = true;
+        host_widget = widget->GetWeakPtr();
+        // Release the runner. This should NOT crash, but defer deletion.
+        nested_runner->Release();
+
+        // The widget should still be alive because deletion is deferred.
+        ASSERT_TRUE(host_widget);
+      }));
+
+  nested_sub_item->GetMenuController()->SelectItemAndOpenSubmenu(
+      nested_sub_item);
+
+  EXPECT_TRUE(fired);
+
+  // After ShowSubmenuImmediately returns, the stack depth returns to 0.
+  // But since we didn't cancel the menu, the widget should still be alive.
+  EXPECT_TRUE(host_widget);
+
+  // Now cancel the menu. This should trigger OnMenuClosed, which will
+  // see delete_after_run_ is true, and delete the runner.
+  controller->Cancel(MenuController::ExitType::kAll);
+
+  // Wait for the runner to be deleted and destroy the widget.
+  if (host_widget) {
+    views::test::WidgetDestroyedWaiter(host_widget.get()).Wait();
+  }
+  EXPECT_FALSE(host_widget);
+
+  // Clean up parent.
+  menu_runner->Release();
+}
+
+// Regression test demonstrating that MenuController destruction during ShowAt
+// is blocked and results in a CHECK failure.
+using MenuRunnerImplDeathTest = MenuRunnerImplTest;
+TEST_F(MenuRunnerImplDeathTest, MenuControllerDeletedDuringShowAtCHECK) {
+  // Build a root menu containing one submenu item.
+  auto root = std::make_unique<TestMenuItemView>(menu_delegate());
+  MenuItemView* root_ptr = root.get();
+  MenuItemView* sub_item = root->AppendSubMenu(100, u"Sub");
+  sub_item->AppendMenuItem(101, u"Leaf");
+
+  internal::MenuRunnerImpl* menu_runner =
+      new internal::MenuRunnerImpl(std::move(root));
+  menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
+                         MenuAnchorPosition::kTopLeft);
+
+  MenuController* controller = MenuController::GetActiveInstance();
+  ASSERT_TRUE(controller);
+  Widget* root_widget = root_ptr->GetSubmenu()->GetWidget();
+  ASSERT_TRUE(root_widget);
+
+  // We need to create a nested runner to simulate the nested menu.
+  auto nested_root = std::make_unique<TestMenuItemView>(menu_delegate());
+  MenuItemView* nested_root_ptr = nested_root.get();
+  MenuItemView* nested_sub_item = nested_root->AppendSubMenu(200, u"NestedSub");
+  nested_sub_item->AppendMenuItem(201, u"NestedLeaf");
+
+  internal::MenuRunnerImpl* nested_runner =
+      new internal::MenuRunnerImpl(std::move(nested_root));
+  nested_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
+                           MenuAnchorPosition::kTopLeft,
+                           ui::mojom::MenuSourceType::kNone,
+                           MenuRunner::IS_NESTED);
+  Widget* nested_widget = nested_root_ptr->GetSubmenu()->GetWidget();
+  ASSERT_TRUE(nested_widget);
+
+  // We expect the deletion to crash the process.
+  EXPECT_DEATH(
+      {
+        AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+        bool fired = false;
+        observer.set_shown_callback(
+            base::BindLambdaForTesting([&](views::Widget* widget) {
+              if (fired || widget->GetName() != "MenuHost") {
+                return;
+              }
+              fired = true;
+              // Fake scenario to delete the instance while blocking the
+              // deletion.
+              MenuController::DeleteForTesting(
+                  MenuController::GetActiveInstance());
+            }));
+        MenuController::GetActiveInstance()->SelectItemAndOpenSubmenu(
+            nested_sub_item);
+      },
+      "Check failed: stack_depth_ == 0");
+
+  // Clean up in the parent process.
+  base::WeakPtr<Widget> root_weak = root_widget->GetWeakPtr();
+  base::WeakPtr<Widget> nested_weak = nested_widget->GetWeakPtr();
+
+  nested_runner->Release();
+  menu_runner->Release();
+
+  if (nested_weak) {
+    views::test::WidgetDestroyedWaiter(nested_weak.get()).Wait();
+  }
+  if (root_weak) {
+    views::test::WidgetDestroyedWaiter(root_weak.get()).Wait();
+  }
+}
+
+// Regression test demonstrating that MenuHost destruction during ShowAt
+// is deferred and completed after ShowAt returns.
+TEST_F(MenuRunnerImplTest, MenuHostDeferredDuringShowAt) {
+  // Build a root menu containing one submenu item.
+  auto root = std::make_unique<TestMenuItemView>(menu_delegate());
+  MenuItemView* sub_item = root->AppendSubMenu(100, u"Sub");
+  sub_item->AppendMenuItem(101, u"Leaf");
+
+  internal::MenuRunnerImpl* menu_runner =
+      new internal::MenuRunnerImpl(std::move(root));
+  menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
+                         MenuAnchorPosition::kTopLeft);
+
+  MenuController* controller = MenuController::GetActiveInstance();
+  ASSERT_TRUE(controller);
+
+  // We need to create a nested runner to simulate the nested menu.
+  auto nested_root = std::make_unique<TestMenuItemView>(menu_delegate());
+  MenuItemView* nested_sub_item = nested_root->AppendSubMenu(200, u"NestedSub");
+  nested_sub_item->AppendMenuItem(201, u"NestedLeaf");
+
+  internal::MenuRunnerImpl* nested_runner =
+      new internal::MenuRunnerImpl(std::move(nested_root));
+  nested_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
+                           MenuAnchorPosition::kTopLeft,
+                           ui::mojom::MenuSourceType::kNone,
+                           MenuRunner::IS_NESTED);
+
+  bool fired = false;
+  base::WeakPtr<Widget> host_widget;
+  AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+  observer.set_shown_callback(
+      base::BindLambdaForTesting([&](views::Widget* widget) {
+        if (fired || widget->GetName() != "MenuHost") {
+          return;
+        }
+        fired = true;
+        host_widget = widget->GetWeakPtr();
+
+        // Cancel the menu during ShowAt. This calls DestroyMenuHost on
+        // MenuHost. Since we are in ShowAt, the destruction should be deferred.
+        controller->Cancel(MenuController::ExitType::kAll);
+
+        // The widget should still be alive (destruction deferred).
+        ASSERT_TRUE(host_widget);
+        EXPECT_TRUE(static_cast<MenuHost*>(host_widget.get())
+                        ->destroying_for_testing());
+      }));
+
+  nested_sub_item->GetMenuController()->SelectItemAndOpenSubmenu(
+      nested_sub_item);
+
+  EXPECT_TRUE(fired);
+  // Wait for the deferred Widget::Close() to complete.
+  if (host_widget) {
+    views::test::WidgetDestroyedWaiter(host_widget.get()).Wait();
+  }
+  // After ShowSubmenuImmediately returns and waiter finishes, the deferred
+  // close should have run, destroying the widget.
+  EXPECT_FALSE(host_widget);
+
+  // Clean up
+  nested_runner->Release();
+  menu_runner->Release();
+}
+
+// Regression test demonstrating that MenuController destruction during ShowAt
+// is deferred and completed after ShowAt returns.
+TEST_F(MenuRunnerImplTest, MenuControllerDeferredDestructionDuringShowAt) {
+  // Build a root menu containing one submenu item.
+  auto root = std::make_unique<TestMenuItemView>(menu_delegate());
+  MenuItemView* sub_item = root->AppendSubMenu(100, u"Sub");
+  sub_item->AppendMenuItem(101, u"Leaf");
+
+  internal::MenuRunnerImpl* menu_runner =
+      new internal::MenuRunnerImpl(std::move(root));
+  menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
+                         MenuAnchorPosition::kTopLeft);
+
+  MenuController* controller = MenuController::GetActiveInstance();
+  ASSERT_TRUE(controller);
+  base::WeakPtr<MenuController> controller_weak = controller->AsWeakPtr();
+
+  // We need to create a nested runner to simulate the nested menu.
+  auto nested_root = std::make_unique<TestMenuItemView>(menu_delegate());
+  MenuItemView* nested_sub_item = nested_root->AppendSubMenu(200, u"NestedSub");
+  nested_sub_item->AppendMenuItem(201, u"NestedLeaf");
+
+  internal::MenuRunnerImpl* nested_runner =
+      new internal::MenuRunnerImpl(std::move(nested_root));
+  nested_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
+                           MenuAnchorPosition::kTopLeft,
+                           ui::mojom::MenuSourceType::kNone,
+                           MenuRunner::IS_NESTED);
+
+  bool fired = false;
+  AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+  observer.set_shown_callback(
+      base::BindLambdaForTesting([&](views::Widget* widget) {
+        if (fired || widget->GetName() != "MenuHost") {
+          return;
+        }
+        fired = true;
+
+        // Cancel the menu during ShowAt. This unwinds delegate stack and
+        // requests MenuController deletion.
+        controller->Cancel(MenuController::ExitType::kAll);
+
+        // The controller should still be alive (deletion deferred).
+        ASSERT_TRUE(controller_weak);
+      }));
+
+  nested_sub_item->GetMenuController()->SelectItemAndOpenSubmenu(
+      nested_sub_item);
+
+  EXPECT_TRUE(fired);
+  // After ShowSubmenuImmediately returns, the controller should be deleted.
+  EXPECT_FALSE(controller_weak);
+  EXPECT_FALSE(MenuController::GetActiveInstance());
+
+  // Clean up
+  nested_runner->Release();
+  menu_runner->Release();
+}
+
+// Tests that when a MenuRunner's MenuController becomes inactive while a
+// second MenuController is active (e.g. during drag-and-drop), releasing the
+// original MenuRunner after the active MenuController has already been
+// destroyed still properly cleans up its own MenuController rather than
+// skipping cleanup because MenuController::GetActiveInstance() is null
+// (crbug.com/683087).
 TEST_F(MenuRunnerImplTest, MenuRunnerDestroyedWithNoActiveController) {
   internal::MenuRunnerImpl* menu_runner =
       new internal::MenuRunnerImpl(CreateMenuItemView());
@@ -798,12 +1071,12 @@ TEST_F(MenuRunnerImplTest, MenuRunnerDestroyedWithNoActiveController) {
   menu_controller.SetShowing(false);
   menu_controller.ClearState();
 
-  std::unique_ptr<TestMenuDelegate> menu_delegate2(new TestMenuDelegate);
-  MenuItemView* menu_item_view2 = new MenuItemView(menu_delegate2.get());
+  auto menu_delegate2 = std::make_unique<TestMenuDelegate>();
+  auto menu_item_view2 = std::make_unique<MenuItemView>(menu_delegate2.get());
   menu_item_view2->AppendMenuItem(1, u"One");
 
-  internal::MenuRunnerImpl* menu_runner2 = new internal::MenuRunnerImpl(
-      base::WrapUnique<MenuItemView>(menu_item_view2));
+  internal::MenuRunnerImpl* menu_runner2 =
+      new internal::MenuRunnerImpl(std::move(menu_item_view2));
   menu_runner2->RunMenuAt(
       owner(), nullptr, gfx::Rect(), MenuAnchorPosition::kTopLeft,
       ui::mojom::MenuSourceType::kNone, MenuRunner::FOR_DROP);
@@ -1129,6 +1402,29 @@ class ReleaseOnHostHidden : public WidgetObserver {
   bool fired_ = false;
 };
 
+class ReleaseOnMenuClosedDelegate : public TestMenuDelegate {
+ public:
+  ReleaseOnMenuClosedDelegate() = default;
+  ReleaseOnMenuClosedDelegate(const ReleaseOnMenuClosedDelegate&) = delete;
+  ReleaseOnMenuClosedDelegate& operator=(const ReleaseOnMenuClosedDelegate&) =
+      delete;
+  ~ReleaseOnMenuClosedDelegate() override = default;
+
+  void set_menu_runner(std::unique_ptr<MenuRunner> runner) {
+    runner_ = std::move(runner);
+  }
+
+  MenuRunner* menu_runner() { return runner_.get(); }
+
+  void OnMenuClosed(MenuItemView* menu) override {
+    TestMenuDelegate::OnMenuClosed(menu);
+    runner_.reset();
+  }
+
+ private:
+  std::unique_ptr<MenuRunner> runner_;
+};
+
 }  // namespace
 
 // SubmenuView::Hide() calls host_->HideMenuHost() which invokes Widget::Hide(),
@@ -1167,6 +1463,321 @@ TEST_F(MenuRunnerImplTest, SubmenuHideUseAfterFreeViaWidgetHide) {
 
   // Only reached if Hide() has been hardened with a liveness re-check.
   EXPECT_TRUE(observer.fired());
+}
+
+namespace {
+
+// Mirrors BookmarkMenuController's ownership model for FOR_DROP menus: owns the
+// MenuRunner (and thus the MenuItemView tree) and destroys it synchronously in
+// both GetDropCallback (for_drop path) and OnMenuClosed.
+class SelfDeletingForDropDelegate : public TestMenuDelegate {
+ public:
+  void set_menu_runner(std::unique_ptr<MenuRunner> runner) {
+    runner_ = std::move(runner);
+  }
+  MenuRunner* menu_runner() { return runner_.get(); }
+  void set_submenu_tracker(ViewTracker* tracker) { submenu_tracker_ = tracker; }
+
+  ui::mojom::DragOperation GetDropOperation(MenuItemView* item,
+                                            const ui::DropTargetEvent& event,
+                                            DropPosition* position) override {
+    *position = DropPosition::kAfter;
+    return ui::mojom::DragOperation::kCopy;
+  }
+
+  views::View::DropCallback GetDropCallback(
+      MenuItemView* menu,
+      DropPosition position,
+      const ui::DropTargetEvent& event) override {
+    auto cb = TestMenuDelegate::GetDropCallback(menu, position, event);
+    runner_.reset();
+    if (submenu_tracker_) {
+      EXPECT_NE(nullptr, submenu_tracker_->view());
+    }
+    return cb;
+  }
+
+  void OnMenuClosed(MenuItemView* menu) override {
+    TestMenuDelegate::OnMenuClosed(menu);
+    runner_.reset();
+  }
+
+ private:
+  std::unique_ptr<MenuRunner> runner_;
+  raw_ptr<ViewTracker> submenu_tracker_ = nullptr;
+};
+
+}  // namespace
+
+TEST_F(MenuRunnerTest,
+       ForDropCancelDuringDragUpdatedActiveDescendantDefersDestruction) {
+  SelfDeletingForDropDelegate delegate;
+  auto root = std::make_unique<TestMenuItemView>(&delegate);
+  MenuItemView* item1 = root->AppendMenuItem(TestCommandIds::kItem1, u"One");
+
+  delegate.set_menu_runner(
+      std::make_unique<MenuRunner>(std::move(root), MenuRunner::FOR_DROP));
+  delegate.menu_runner()->RunMenuAt(owner(), /*button_controller=*/nullptr,
+                                    gfx::Rect(), MenuAnchorPosition::kTopLeft,
+                                    ui::mojom::MenuSourceType::kNone);
+
+  SubmenuView* submenu = item1->GetParentMenuItem()->GetSubmenu();
+  ViewTracker submenu_tracker(submenu);
+
+  bool active_descendant_fired = false;
+  submenu->GetViewAccessibility().set_accessibility_events_callback(
+      base::BindLambdaForTesting([&](const ui::AXPlatformNodeDelegate*,
+                                     const ax::mojom::Event event_type) {
+        if (event_type != ax::mojom::Event::kActiveDescendantChanged ||
+            active_descendant_fired) {
+          return;
+        }
+        active_descendant_fired = true;
+        MenuController::GetActiveInstance()->Cancel(
+            MenuController::ExitType::kAll);
+        EXPECT_NE(nullptr, submenu_tracker.view());
+      }));
+
+  ui::OSExchangeData drop_data;
+  const gfx::PointF location(item1->bounds().CenterPoint());
+  const ui::DropTargetEvent target_event(drop_data, location, location,
+                                         ui::DragDropTypes::DRAG_COPY);
+  EXPECT_EQ(ui::DragDropTypes::DRAG_NONE, submenu->OnDragUpdated(target_event));
+  EXPECT_TRUE(active_descendant_fired);
+  EXPECT_EQ(nullptr, submenu_tracker.view());
+}
+
+TEST_F(MenuRunnerTest,
+       ForDropReleaseInGetDropCallbackDefersDestructionUntilUnwind) {
+  SelfDeletingForDropDelegate delegate;
+  auto root = std::make_unique<TestMenuItemView>(&delegate);
+  MenuItemView* item1 = root->AppendMenuItem(TestCommandIds::kItem1, u"One");
+
+  delegate.set_menu_runner(
+      std::make_unique<MenuRunner>(std::move(root), MenuRunner::FOR_DROP));
+  delegate.menu_runner()->RunMenuAt(owner(), /*button_controller=*/nullptr,
+                                    gfx::Rect(), MenuAnchorPosition::kTopLeft,
+                                    ui::mojom::MenuSourceType::kNone);
+
+  SubmenuView* submenu = item1->GetParentMenuItem()->GetSubmenu();
+  ViewTracker submenu_tracker(submenu);
+  delegate.set_submenu_tracker(&submenu_tracker);
+
+  ui::OSExchangeData drop_data;
+  const gfx::PointF location(item1->bounds().CenterPoint());
+  const ui::DropTargetEvent target_event(drop_data, location, location,
+                                         ui::DragDropTypes::DRAG_COPY);
+  ASSERT_NE(ui::DragDropTypes::DRAG_NONE, submenu->OnDragUpdated(target_event));
+
+  auto drop_cb = submenu->GetDropCallback(target_event);
+  ASSERT_TRUE(drop_cb);
+  EXPECT_EQ(nullptr, submenu_tracker.view());
+
+  ui::mojom::DragOperation output_op = ui::mojom::DragOperation::kNone;
+  std::move(drop_cb).Run(target_event, output_op,
+                         /*drag_image_layer_owner=*/nullptr);
+  EXPECT_TRUE(delegate.is_drop_performed());
+}
+
+namespace {
+
+// Records the last MenuItemView that fired a kTextChanged accessibility event.
+// MenuItemViews fire this event synchronously when inserted into a showing
+// menu, which is where assistive technology may react (crbug.com/577364358).
+class MenuItemTextChangedRecorder : public AXUpdateObserver {
+ public:
+  MenuItemTextChangedRecorder() {
+    observation_.Observe(AXUpdateNotifier::Get());
+  }
+
+  View* last_item() { return last_item_.view(); }
+
+  // AXUpdateObserver:
+  void OnViewEvent(View* view, ax::mojom::Event event_type) override {
+    if (event_type == ax::mojom::Event::kTextChanged &&
+        IsViewClass<MenuItemView>(view)) {
+      last_item_.SetView(view);
+    }
+  }
+
+ private:
+  ViewTracker last_item_;
+  base::ScopedObservation<AXUpdateNotifier, AXUpdateObserver> observation_{
+      this};
+};
+
+// A SimpleMenuModel that runs a callback the first time MayHaveMnemonicsAt()
+// is called after the callback is set. MenuModelAdapter calls it right after
+// inserting each item into the menu, so this models code reacting
+// synchronously to an item insertion while MenuModelAdapter::BuildMenu() is on
+// the stack. (AXUpdateNotifier disallows re-entrant notifications, so the
+// reaction cannot be triggered from MenuItemTextChangedRecorder directly.)
+class OnItemAddedMenuModel : public ui::SimpleMenuModel {
+ public:
+  OnItemAddedMenuModel() : ui::SimpleMenuModel(/*delegate=*/nullptr) {
+    AddItem(TestCommandIds::kItem1, u"One");
+    AddItem(TestCommandIds::kItem2, u"Two");
+  }
+
+  void set_on_item_added(base::OnceClosure callback) {
+    on_item_added_ = std::move(callback);
+  }
+
+  bool fired() const { return fired_; }
+
+  // ui::SimpleMenuModel:
+  bool MayHaveMnemonicsAt(size_t index) const override {
+    if (on_item_added_) {
+      fired_ = true;
+      std::move(on_item_added_).Run();
+    }
+    return ui::SimpleMenuModel::MayHaveMnemonicsAt(index);
+  }
+
+ private:
+  mutable base::OnceClosure on_item_added_;
+  mutable bool fired_ = false;
+};
+
+}  // namespace
+
+// Regression test for crbug.com/577364358. Releasing the MenuRunner while
+// MenuModelAdapter::BuildMenu() rebuilds the showing menu must not destroy the
+// menu (or the MenuModelAdapter) until the rebuild has finished.
+TEST_F(MenuRunnerTest, ReleaseDuringRebuildOfShowingMenuDefersDestruction) {
+  OnItemAddedMenuModel model;
+  auto runner = std::make_unique<MenuRunner>(&model, /*run_types=*/0);
+  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, gfx::Rect(),
+                    MenuAnchorPosition::kTopLeft,
+                    ui::mojom::MenuSourceType::kNone);
+  ASSERT_TRUE(runner->IsRunning());
+
+  MenuItemTextChangedRecorder recorder;
+  ViewTracker item_tracker;
+  model.set_on_item_added(base::BindLambdaForTesting([&] {
+    // The item that was just inserted into the showing menu.
+    item_tracker.SetView(recorder.last_item());
+    ASSERT_NE(nullptr, item_tracker.view());
+    runner.reset();
+    // MenuModelAdapter::BuildMenu() is still on the call stack, so the item
+    // must remain alive.
+    EXPECT_NE(nullptr, item_tracker.view());
+    // The released menu no longer observes the model.
+    EXPECT_EQ(nullptr, model.menu_model_delegate());
+  }));
+
+  ASSERT_TRUE(model.menu_model_delegate());
+  model.menu_model_delegate()->OnMenuStructureChanged();
+
+  EXPECT_TRUE(model.fired());
+  EXPECT_EQ(nullptr, runner);
+  // The deferred destruction happens once the rebuild has unwound.
+  EXPECT_EQ(nullptr, item_tracker.view());
+  EXPECT_EQ(nullptr, MenuController::GetActiveInstance());
+  EXPECT_EQ(nullptr, model.menu_model_delegate());
+}
+
+// Like the above, but the menu is canceled (e.g. because its owner window was
+// deactivated) rather than released, and the MenuRunner is then released from
+// the menu closed callback, like EditableCombobox does.
+TEST_F(MenuRunnerTest, CancelDuringRebuildOfShowingMenuDefersDestruction) {
+  OnItemAddedMenuModel model;
+  std::unique_ptr<MenuRunner> runner;
+  runner = std::make_unique<MenuRunner>(
+      &model, /*run_types=*/0,
+      base::BindLambdaForTesting([&runner] { runner.reset(); }));
+  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, gfx::Rect(),
+                    MenuAnchorPosition::kTopLeft,
+                    ui::mojom::MenuSourceType::kNone);
+  ASSERT_TRUE(runner->IsRunning());
+
+  MenuItemTextChangedRecorder recorder;
+  ViewTracker item_tracker;
+  model.set_on_item_added(base::BindLambdaForTesting([&] {
+    // The item that was just inserted into the showing menu.
+    item_tracker.SetView(recorder.last_item());
+    ASSERT_NE(nullptr, item_tracker.view());
+    MenuController::GetActiveInstance()->Cancel(MenuController::ExitType::kAll);
+    // The menu closed callback released the MenuRunner, but
+    // MenuModelAdapter::BuildMenu() is still on the call stack, so the item
+    // must remain alive.
+    EXPECT_EQ(nullptr, runner);
+    EXPECT_NE(nullptr, item_tracker.view());
+  }));
+
+  ASSERT_TRUE(model.menu_model_delegate());
+  model.menu_model_delegate()->OnMenuStructureChanged();
+
+  EXPECT_TRUE(model.fired());
+  EXPECT_EQ(nullptr, item_tracker.view());
+  EXPECT_EQ(nullptr, MenuController::GetActiveInstance());
+  EXPECT_EQ(nullptr, model.menu_model_delegate());
+}
+
+// Regression test for crbug.com/580863747.
+TEST_F(MenuRunnerTest, DestroyAdapterDuringRebuildOfShowingMenuCrashes) {
+  OnItemAddedMenuModel model;
+  auto adapter = std::make_unique<MenuModelAdapter>(&model);
+  std::unique_ptr<MenuItemView> menu_view = adapter->CreateMenu();
+  MenuItemView* const raw_menu_view = menu_view.get();
+  auto runner =
+      std::make_unique<MenuRunner>(std::move(menu_view), /*run_types=*/0);
+  runner->RunMenuAt(owner(), /*button_controller=*/nullptr, gfx::Rect(),
+                    MenuAnchorPosition::kTopLeft,
+                    ui::mojom::MenuSourceType::kNone);
+  ASSERT_TRUE(runner->IsRunning());
+
+  model.set_on_item_added(base::BindLambdaForTesting([&] {
+    runner.reset();
+    adapter.reset();
+  }));
+
+  EXPECT_CHECK_DEATH_WITH(adapter->BuildMenu(raw_menu_view),
+                          "Check failed: !is_building_");
+}
+
+// Verifies that when a MenuDelegate resets its MenuRunner inside OnMenuClosed
+// while MenuController::SetSelection / MenuItemView::SetSelected is active on
+// the stack, MenuRunnerImpl destruction (and thus MenuItemView destruction) is
+// deferred until the active MenuController stack unwinds.
+TEST_F(MenuRunnerTest,
+       ReleaseInOnMenuClosedDuringSetSelectedDefersDestruction) {
+  ReleaseOnMenuClosedDelegate delegate;
+  auto root = std::make_unique<TestMenuItemView>(&delegate);
+  MenuItemView* item1 = root->AppendMenuItem(TestCommandIds::kItem1, u"One");
+  root->AppendMenuItem(TestCommandIds::kItem2, u"Two");
+  ViewTracker item_tracker(item1);
+
+  delegate.set_menu_runner(std::make_unique<MenuRunner>(std::move(root), 0));
+  delegate.menu_runner()->RunMenuAt(
+      /*parent=*/owner(), /*button_controller=*/nullptr, /*bounds=*/{},
+      /*anchor=*/MenuAnchorPosition::kTopLeft,
+      /*source_type=*/ui::mojom::MenuSourceType::kNone);
+
+  bool selection_event_fired = false;
+  item1->GetViewAccessibility().set_accessibility_events_callback(
+      base::BindLambdaForTesting([&](const ui::AXPlatformNodeDelegate*,
+                                     const ax::mojom::Event event_type) {
+        if (event_type != ax::mojom::Event::kSelection ||
+            selection_event_fired) {
+          return;
+        }
+        selection_event_fired = true;
+        MenuController::GetActiveInstance()->Cancel(
+            MenuController::ExitType::kAll);
+        // MenuItemView::SetSelected is still on the call stack, so `item1`
+        // must remain alive until MenuController::SetSelection unwinds.
+        EXPECT_NE(nullptr, item_tracker.view());
+      }));
+
+  ui::test::EventGenerator generator(GetContext(), owner()->GetNativeWindow());
+  generator.PressKey(ui::VKEY_DOWN, 0);
+
+  EXPECT_TRUE(selection_event_fired);
+  EXPECT_EQ(1, delegate.on_menu_closed_called());
+  EXPECT_EQ(nullptr, delegate.menu_runner());
+  EXPECT_EQ(nullptr, item_tracker.view());
+  EXPECT_EQ(nullptr, MenuController::GetActiveInstance());
 }
 
 }  // namespace views::test

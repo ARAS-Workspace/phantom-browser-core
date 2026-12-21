@@ -6,10 +6,13 @@
 
 #include <string>
 
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/picture_in_picture/scoped_picture_in_picture_occlusion_observation.h"
@@ -90,7 +93,10 @@ void CreateDesktopShortcutDelegate::OnTitleUpdated(
 void CreateDesktopShortcutDelegate::OnVisibilityChanged(
     content::Visibility visibility) {
   if (visibility == content::Visibility::HIDDEN) {
-    CloseDialogAsIgnored();
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&CreateDesktopShortcutDelegate::CloseDialogAsIgnored,
+                       weak_ptr_factory_.GetWeakPtr()));
   }
 }
 
@@ -103,10 +109,8 @@ void CreateDesktopShortcutDelegate::PrimaryPageChanged(content::Page& page) {
 }
 
 void CreateDesktopShortcutDelegate::OnOcclusionStateChanged(bool occluded) {
-  // If a picture-in-picture window is occluding the dialog, force it to close
-  // to prevent spoofing.
   if (occluded) {
-    PictureInPictureWindowManager::GetInstance()->ExitPictureInPicture();
+    PictureInPictureWindowManager::ExitPictureInPictureSoon();
   }
 }
 

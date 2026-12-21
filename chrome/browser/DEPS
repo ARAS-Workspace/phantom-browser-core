@@ -218,6 +218,8 @@ include_rules = [
   "+components/performance_manager/test_support",
   "+components/permissions",
   "+components/personal_context/core",
+  "+components/phantom_site_info",
+  "+components/phantom_strings/grit",
   "+components/sampling_profiler",
   "+components/server_certificate_database",
   "+components/webid",

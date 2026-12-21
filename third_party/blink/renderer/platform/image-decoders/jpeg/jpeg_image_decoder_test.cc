@@ -71,6 +71,7 @@ enum class JPEGExpectedDifference {
   kNone,
   kSizeAvailability,
   kLibjpegTurboDecodeFailure,
+  kRustDecodeSuccess,
 };
 
 struct JPEGComparisonTestCase {
@@ -120,6 +121,14 @@ JPEGComparisonTestCase LibjpegTurboDecodeFailure(const char* path,
   return JPEGComparisonTestCase{
       path, JPEGExpectedDifference::kLibjpegTurboDecodeFailure, 0, 0,
       description};
+}
+
+JPEGComparisonTestCase LosslessDecodeSuccess(const char* path) {
+  return JPEGComparisonTestCase{
+      path, JPEGExpectedDifference::kRustDecodeSuccess, 0, 0,
+      "Native Blink rejects lossless component-to-RGB conversion and its "
+      "libjpeg-turbo build omits arithmetic decoding. Rust must decode the "
+      "image successfully."};
 }
 
 JPEGComparisonTestCase ArithmeticDecodeDifference(const char* path) {
@@ -379,6 +388,21 @@ TEST_P(JPEGDecoderComparisonTest, CompareDecoders) {
   cpp_decoder->SetData(data.get(), true);
   rust_decoder->SetData(data.get(), true);
 
+  if (test_case.expected_difference ==
+      JPEGExpectedDifference::kRustDecodeSuccess) {
+    ImageFrame* cpp_frame = cpp_decoder->DecodeFrameBufferAtIndex(0);
+    EXPECT_TRUE(cpp_decoder->Failed()) << jpeg_path;
+    EXPECT_FALSE(cpp_frame &&
+                 cpp_frame->GetStatus() == ImageFrame::kFrameComplete)
+        << jpeg_path;
+    ASSERT_TRUE(rust_decoder->IsSizeAvailable()) << jpeg_path;
+    ImageFrame* rust_frame = rust_decoder->DecodeFrameBufferAtIndex(0);
+    ASSERT_TRUE(rust_frame) << jpeg_path;
+    EXPECT_FALSE(rust_decoder->Failed()) << jpeg_path;
+    EXPECT_EQ(rust_frame->GetStatus(), ImageFrame::kFrameComplete) << jpeg_path;
+    return;
+  }
+
   bool cpp_size_available = cpp_decoder->IsSizeAvailable();
   bool rust_size_available = rust_decoder->IsSizeAvailable();
   if (test_case.expected_difference ==
@@ -530,10 +554,8 @@ INSTANTIATE_TEST_SUITE_P(
             "/images/jpeg-suite/extended_arithmetic/32x32x8_ycbcr.jpg"),
         ArithmeticDecodeDifference("/images/jpeg-suite/extended_arithmetic/"
                                    "32x32x8_ycbcr_interleaved.jpg"),
-        SizeAvailabilityDifference(
-            "/images/jpeg-suite/extended_huffman/32x32x12_grayscale.jpg",
-            "12-bit JPEG is supported by libjpeg-turbo header parsing but not "
-            "by zune-jpeg."),
+        NoDifference(
+            "/images/jpeg-suite/extended_huffman/32x32x12_grayscale.jpg"),
         NoDifference("/images/jpeg-suite/extended_huffman/32x32x8_cmyk.jpg"),
         NoDifference(
             "/images/jpeg-suite/extended_huffman/32x32x8_cmyk_interleaved.jpg"),
@@ -567,46 +589,23 @@ INSTANTIATE_TEST_SUITE_P(
                      "32x32x8_ycbcr_interleaved.jpg"),
         NoDifference("/images/jpeg-suite/extended_huffman/"
                      "32x32x8_ycbcr_quantization.jpg"),
-        SizeAvailabilityDifference(
-            "/images/jpeg-suite/lossless_arithmetic/32x32x8_grayscale.jpg",
-            "Lossless JPEG is supported by libjpeg-turbo header parsing but "
-            "not by zune-jpeg."),
-        SizeAvailabilityDifference(
-            "/images/jpeg-suite/lossless_arithmetic/32x32x8_ycbcr.jpg",
-            "Lossless JPEG is supported by libjpeg-turbo header parsing but "
-            "not by zune-jpeg."),
-        SizeAvailabilityDifference(
-            "/images/jpeg-suite/lossless_arithmetic/"
-            "32x32x8_ycbcr_interleaved.jpg",
-            "Lossless JPEG is supported by libjpeg-turbo header parsing but "
-            "not by zune-jpeg."),
-        SizeAvailabilityDifference(
-            "/images/jpeg-suite/lossless_huffman/32x32x16_grayscale.jpg",
-            "16-bit lossless JPEG is supported by libjpeg-turbo header parsing "
-            "but not by zune-jpeg."),
-        SizeAvailabilityDifference(
-            "/images/jpeg-suite/lossless_huffman/32x32x8_grayscale.jpg",
-            "Lossless JPEG is supported by libjpeg-turbo header parsing but "
-            "not by zune-jpeg."),
-        SizeAvailabilityDifference(
-            "/images/jpeg-suite/lossless_huffman/"
-            "32x32x8_grayscale_predictor1.jpg",
-            "Lossless JPEG is supported by libjpeg-turbo header parsing but "
-            "not by zune-jpeg."),
-        SizeAvailabilityDifference(
-            "/images/jpeg-suite/lossless_huffman/"
-            "32x32x8_grayscale_predictor7.jpg",
-            "Lossless JPEG is supported by libjpeg-turbo header parsing but "
-            "not by zune-jpeg."),
-        SizeAvailabilityDifference(
-            "/images/jpeg-suite/lossless_huffman/32x32x8_ycbcr.jpg",
-            "Lossless JPEG is supported by libjpeg-turbo header parsing but "
-            "not by zune-jpeg."),
-        SizeAvailabilityDifference(
-            "/images/jpeg-suite/lossless_huffman/"
-            "32x32x8_ycbcr_interleaved.jpg",
-            "Lossless JPEG is supported by libjpeg-turbo header parsing but "
-            "not by zune-jpeg."),
+        LosslessDecodeSuccess(
+            "/images/jpeg-suite/lossless_arithmetic/32x32x8_grayscale.jpg"),
+        NoDifference(
+            "/images/jpeg-suite/lossless_arithmetic/32x32x8_ycbcr.jpg"),
+        LosslessDecodeSuccess("/images/jpeg-suite/lossless_arithmetic/"
+                              "32x32x8_ycbcr_interleaved.jpg"),
+        NoDifference(
+            "/images/jpeg-suite/lossless_huffman/32x32x16_grayscale.jpg"),
+        LosslessDecodeSuccess(
+            "/images/jpeg-suite/lossless_huffman/32x32x8_grayscale.jpg"),
+        LosslessDecodeSuccess("/images/jpeg-suite/lossless_huffman/"
+                              "32x32x8_grayscale_predictor1.jpg"),
+        LosslessDecodeSuccess("/images/jpeg-suite/lossless_huffman/"
+                              "32x32x8_grayscale_predictor7.jpg"),
+        NoDifference("/images/jpeg-suite/lossless_huffman/32x32x8_ycbcr.jpg"),
+        LosslessDecodeSuccess("/images/jpeg-suite/lossless_huffman/"
+                              "32x32x8_ycbcr_interleaved.jpg"),
         ArithmeticDecodeDifference(
             "/images/jpeg-suite/progressive_arithmetic/32x32x8_grayscale.jpg"),
         ArithmeticDecodeDifference("/images/jpeg-suite/progressive_arithmetic/"
@@ -626,10 +625,8 @@ INSTANTIATE_TEST_SUITE_P(
             "/images/jpeg-suite/progressive_arithmetic/32x32x8_ycbcr.jpg"),
         ArithmeticDecodeDifference("/images/jpeg-suite/progressive_arithmetic/"
                                    "32x32x8_ycbcr_interleaved.jpg"),
-        SizeAvailabilityDifference(
-            "/images/jpeg-suite/progressive_huffman/32x32x12_grayscale.jpg",
-            "12-bit progressive JPEG is supported by libjpeg-turbo header "
-            "parsing but not by zune-jpeg."),
+        NoDifference(
+            "/images/jpeg-suite/progressive_huffman/32x32x12_grayscale.jpg"),
         LibjpegTurboDecodeFailure(
             "/images/jpeg-suite/progressive_huffman/32x32x8_cmyk.jpg",
             "Progressive CMYK JPEG: libjpeg-turbo reports decode failure in "

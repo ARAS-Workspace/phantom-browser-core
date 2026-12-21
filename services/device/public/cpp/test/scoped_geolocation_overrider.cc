@@ -56,6 +56,8 @@ class ScopedGeolocationOverrider::FakeGeolocationContext
   void OnPermissionUpdated(
       const url::Origin& origin,
       mojom::GeolocationPermissionLevel permission_level) override;
+  // Ignored: the positions of a test come from the test.
+  void SetPosition(mojom::GeopositionPtr position) override {}
   void SetOverride(mojom::GeopositionResultPtr result) override;
   void SetHighAccuracyOverride(mojom::GeopositionResultPtr result);
   void ClearOverride() override;

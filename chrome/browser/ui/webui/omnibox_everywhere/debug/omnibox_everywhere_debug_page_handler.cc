@@ -21,7 +21,8 @@ OmniboxEverywhereDebugPageHandler::OmniboxEverywhereDebugPageHandler(
     : profile_(profile),
       page_(std::move(page)),
       receiver_(this, std::move(receiver)) {
-  PrefService* local_state = g_browser_process->local_state();
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
   if (local_state) {
     pref_change_registrar_.Init(local_state);
     pref_change_registrar_.Add(
@@ -43,7 +44,8 @@ OmniboxEverywhereDebugPageHandler::~OmniboxEverywhereDebugPageHandler() =
     default;
 
 void OmniboxEverywhereDebugPageHandler::SetBackgroundModeEnabled(bool enabled) {
-  PrefService* local_state = g_browser_process->local_state();
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
   if (local_state) {
     local_state->SetBoolean(
         omnibox_everywhere::prefs::kOmniboxEverywhereBackgroundMode, enabled);
@@ -52,7 +54,8 @@ void OmniboxEverywhereDebugPageHandler::SetBackgroundModeEnabled(bool enabled) {
 
 void OmniboxEverywhereDebugPageHandler::GetBackgroundModeEnabled(
     GetBackgroundModeEnabledCallback callback) {
-  PrefService* local_state = g_browser_process->local_state();
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
   bool enabled =
       local_state
           ? local_state->GetBoolean(
@@ -62,7 +65,8 @@ void OmniboxEverywhereDebugPageHandler::GetBackgroundModeEnabled(
 }
 
 void OmniboxEverywhereDebugPageHandler::SetHotkeyEnabled(bool enabled) {
-  PrefService* local_state = g_browser_process->local_state();
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
   if (local_state) {
     local_state->SetBoolean(omnibox_everywhere::prefs::kHotkeyEnabled, enabled);
   }
@@ -70,7 +74,8 @@ void OmniboxEverywhereDebugPageHandler::SetHotkeyEnabled(bool enabled) {
 
 void OmniboxEverywhereDebugPageHandler::GetHotkeyEnabled(
     GetHotkeyEnabledCallback callback) {
-  PrefService* local_state = g_browser_process->local_state();
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
   bool enabled =
       local_state
           ? local_state->GetBoolean(omnibox_everywhere::prefs::kHotkeyEnabled)
@@ -79,7 +84,8 @@ void OmniboxEverywhereDebugPageHandler::GetHotkeyEnabled(
 }
 
 void OmniboxEverywhereDebugPageHandler::SetEphemeralModelEnabled(bool enabled) {
-  PrefService* local_state = g_browser_process->local_state();
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
   if (local_state) {
     local_state->SetBoolean(
         omnibox_everywhere::prefs::kOmniboxEverywhereEphemeralModel, enabled);
@@ -88,7 +94,8 @@ void OmniboxEverywhereDebugPageHandler::SetEphemeralModelEnabled(bool enabled) {
 
 void OmniboxEverywhereDebugPageHandler::GetEphemeralModelEnabled(
     GetEphemeralModelEnabledCallback callback) {
-  PrefService* local_state = g_browser_process->local_state();
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
   bool enabled =
       local_state
           ? local_state->GetBoolean(
@@ -120,7 +127,8 @@ void OmniboxEverywhereDebugPageHandler::InvokeOmniboxEverywhere(
 
 void OmniboxEverywhereDebugPageHandler::OnPrefChanged(
     const std::string& pref_name) {
-  PrefService* local_state = g_browser_process->local_state();
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
   if (!local_state || !page_.is_bound()) {
     return;
   }

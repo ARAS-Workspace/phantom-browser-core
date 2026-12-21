@@ -49,6 +49,7 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/blocked_content/popup_blocker_tab_helper.h"
 #include "components/content_settings/core/common/features.h"
 #include "components/omnibox/browser/tab_matcher.h"
 #include "components/policy/core/common/policy_pref_names.h"
@@ -61,6 +62,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/bindings_policy.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
@@ -76,10 +78,14 @@
 #include "net/test/scoped_mutually_exclusive_feature_list.h"
 #include "services/network/public/cpp/resource_request_body.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/display/screen_base.h"
 
 #if BUILDFLAG(IS_OZONE)
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_conversions.h"
 #include "ui/ozone/public/ozone_platform.h"
 #endif
 
@@ -2056,6 +2062,47 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
   Navigate(&params);
 
   EXPECT_EQ(params.browser, nullptr);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    BrowserNavigatorPictureInPictureTest,
+    Disposition_PictureInPicture_CantFromPipChildInNormalBrowser) {
+  auto pip_options = blink::mojom::PictureInPictureWindowOptions::New();
+  WebContents::CreateParams web_contents_params(browser()->GetProfile());
+  web_contents_params.picture_in_picture_options = *pip_options;
+
+  ASSERT_TRUE(embedded_test_server()->Start());
+  WebContents* tab = browser()->GetTabStripModel()->GetActiveWebContents();
+  const GURL url = embedded_test_server()->GetURL("/simple.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  // Create `pip_child` and navigate it to a supported URL before setting its
+  // PiP options or entering Document PiP (since
+  // `DocumentPictureInPictureNavigationThrottle` cancels cross-document
+  // navigations on any WebContents with `GetPictureInPictureOptions()`). This
+  // simulates a compromised renderer spoofing a supported URL via
+  // same-document replaceState on an active Document PiP child.
+  std::unique_ptr<WebContents> owned_pip_child =
+      WebContents::Create(WebContents::CreateParams(browser()->GetProfile()));
+  WebContents* pip_child = owned_pip_child.get();
+  ASSERT_TRUE(content::NavigateToURL(pip_child, url));
+
+  auto* manager = PictureInPictureWindowManager::GetInstance();
+  manager->EnterDocumentPictureInPicture(tab, pip_child);
+  ASSERT_EQ(pip_child, manager->GetChildWebContents());
+  ASSERT_TRUE(PictureInPictureWindowManager::IsChildWebContents(pip_child));
+
+  // Attempt to open another Document PiP window with `browser()` (a TYPE_NORMAL
+  // window) as `params.browser` and `pip_child` as `params.source_contents`.
+  NavigateParams second_params = MakeNavigateParams(browser());
+  second_params.disposition = WindowOpenDisposition::NEW_PICTURE_IN_PICTURE;
+  second_params.source_contents = pip_child;
+  second_params.contents_to_insert = WebContents::Create(web_contents_params);
+  EXPECT_EQ(nullptr, Navigate(&second_params));
+  EXPECT_EQ(nullptr, second_params.browser);
+  EXPECT_EQ(pip_child, manager->GetChildWebContents());
+
+  manager->ExitPictureInPicture();
 }
 
 IN_PROC_BROWSER_TEST_F(

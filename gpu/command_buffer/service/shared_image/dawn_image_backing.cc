@@ -91,7 +91,12 @@ std::unique_ptr<DawnImageRepresentation> DawnImageBacking::ProduceDawn(
     std::vector<wgpu::TextureFormat> view_formats,
     scoped_refptr<SharedContextState> context_state) {
   if (!device_) {
+    // DawnCopyStrategy copies from and to this texture with internal usages.
+    wgpu::DawnTextureInternalUsageDescriptor internal_usage_desc;
+    internal_usage_desc.internalUsage =
+        wgpu::TextureUsage::CopySrc | wgpu::TextureUsage::CopyDst;
     wgpu::TextureDescriptor descriptor;
+    descriptor.nextInChain = &internal_usage_desc;
     descriptor.usage =
         static_cast<wgpu::TextureUsage>(wgpu::TextureUsage::RenderAttachment |
                                         wgpu::TextureUsage::TextureBinding);
@@ -117,7 +122,12 @@ std::unique_ptr<DawnImageRepresentation> DawnImageBacking::ProduceDawn(
 void DawnImageBacking::Update(std::unique_ptr<gfx::GpuFence> in_fence) {}
 
 void DawnImageBacking::InitializeForTesting(const wgpu::Device& device) {
+  // DawnCopyStrategy copies from and to this texture with internal usages.
+  wgpu::DawnTextureInternalUsageDescriptor internal_usage_desc;
+  internal_usage_desc.internalUsage =
+      wgpu::TextureUsage::CopySrc | wgpu::TextureUsage::CopyDst;
   wgpu::TextureDescriptor descriptor;
+  descriptor.nextInChain = &internal_usage_desc;
   descriptor.usage =
       static_cast<wgpu::TextureUsage>(wgpu::TextureUsage::RenderAttachment |
                                       wgpu::TextureUsage::TextureBinding);

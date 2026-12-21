@@ -492,6 +492,7 @@ void HTMLMediaElement::Dispose() {
   // doesn't get dispatched during the object destruction.
   // See Document::isDelayingLoadEvent().
   // Also see http://crbug.com/275223 for more details.
+  is_disposing_ = true;
   ClearMediaPlayerAndAudioSourceProviderClientWithoutLocking();
 
   progress_event_timer_.Shutdown();
@@ -914,8 +915,7 @@ Node::InsertionNotificationRequest HTMLMediaElement::InsertedInto(
     if (lazy_media_load_state_ == LazyMediaLoadState::kDeferred) {
       LazyMediaHelper::StartMonitoring(this);
     } else if ((!FastGetAttribute(html_names::kSrcAttr).empty() ||
-                src_object_stream_descriptor_ ||
-                src_object_media_source_handle_) &&
+                HasSrcObject()) &&
                network_state_ == kNetworkEmpty) {
       ignore_preload_none_ = false;
       InvokeLoadAlgorithm();
@@ -998,14 +998,14 @@ void HTMLMediaElement::ScheduleEvent(Event* event) {
 void HTMLMediaElement::LoadTimerFired(TimerBase*) {
   // Text track selection is scheduled separately on the kMediaElementEvent
   // task source via ScheduleAutomaticTextTrackSelection().
-  if (pending_action_flags_ & kLoadMediaResource) {
-    if (load_state_ == kLoadingFromSourceElement)
+  const PendingActionFlags actions = std::exchange(pending_action_flags_, 0);
+  if (actions & kLoadMediaResource) {
+    if (load_state_ == kLoadingFromSourceElement) {
       LoadNextSourceChild();
-    else
+    } else {
       LoadInternal();
+    }
   }
-
-  pending_action_flags_ = 0;
 }
 
 MediaError* HTMLMediaElement::error() const {
@@ -1314,7 +1314,7 @@ void HTMLMediaElement::SelectMediaResource() {
 
   // 6 - If the media element has an assigned media provider object, then let
   //     mode be object.
-  if (src_object_stream_descriptor_ || src_object_media_source_handle_) {
+  if (HasSrcObject()) {
     mode = kObject;
   } else if (FastHasAttribute(html_names::kSrcAttr)) {
     // Otherwise, if the media element has no assigned media provider object
@@ -1362,6 +1362,7 @@ void HTMLMediaElement::SelectMediaResource() {
       LazyMediaHelper::ShouldDeferMediaLoad(*GetDocument().GetFrame(), this)) {
     DVLOG(3) << "selectMediaResource(" << *this
              << "), deferring due to lazy loading";
+    ResetActiveLoadIfNeeded();
     lazy_media_load_state_ = LazyMediaLoadState::kDeferred;
     // Only start IntersectionObserver monitoring if the element is connected
     // to the document. Disconnected elements remain deferred until they are
@@ -1405,7 +1406,9 @@ void HTMLMediaElement::SelectMediaResource() {
 }
 
 void HTMLMediaElement::LoadSourceFromObject() {
-  DCHECK(src_object_stream_descriptor_ || src_object_media_source_handle_);
+  if (!src_object_stream_descriptor_ && !src_object_media_source_handle_) {
+    return;
+  }
   load_state_ = kLoadingFromSrcObject;
 
   if (src_object_media_source_handle_) {
@@ -1540,10 +1543,15 @@ void HTMLMediaElement::LoadResource(const WebMediaPlayerSource& source,
 
   StartProgressEventTimer();
 
+  // Ensure any previously deferred load, active player, or MediaSource
+  // attachment is torn down before attaching a new resource so an existing
+  // MediaSourceAttachment can never be overwritten without Close().
+  ResetActiveLoadIfNeeded();
+
   SetPlayerPreload();
 
-  DCHECK(!media_source_attachment_);
-  DCHECK(!media_source_tracer_);
+  CHECK(!media_source_attachment_);
+  CHECK(!media_source_tracer_);
   DCHECK(!error_);
 
   bool attempt_load = true;
@@ -1591,7 +1599,7 @@ void HTMLMediaElement::LoadResource(const WebMediaPlayerSource& source,
   bool can_load_resource =
       source.IsMediaStream() || CanLoadURL(url, content_type);
   if (attempt_load && can_load_resource) {
-    DCHECK(!web_media_player_);
+    CHECK(!web_media_player_);
 
     // Conditionally defer the load if effective preload is 'none'.
     // Skip this optional deferral for MediaStream sources or any blob URL,
@@ -1632,11 +1640,12 @@ bool HTMLMediaElement::IsValidBuiltinCommand(HTMLElement& invoker,
 }
 
 bool HTMLMediaElement::HandleCommandInternal(HTMLElement& invoker,
-                                             CommandEventType command) {
+                                             CommandEventType command,
+                                             UIEvent* activate_event) {
   if (!IsValidBuiltinCommand(invoker, command)) {
     return false;
   }
-  if (HTMLElement::HandleCommandInternal(invoker, command)) {
+  if (HTMLElement::HandleCommandInternal(invoker, command, activate_event)) {
     return true;
   }
 
@@ -1688,7 +1697,7 @@ bool HTMLMediaElement::HandleCommandInternal(HTMLElement& invoker,
 }
 
 void HTMLMediaElement::StartPlayerLoad() {
-  DCHECK(!web_media_player_);
+  CHECK(!web_media_player_);
 
   // OOM interventions may destroy the JavaScript context while still allowing
   // the page to operate without JavaScript. The media element is too
@@ -1816,6 +1825,13 @@ void HTMLMediaElement::StartPlayerLoad() {
                          &is_cache_disabled);
   auto load_timing = web_media_player_->Load(GetLoadType(), source, CorsMode(),
                                              is_cache_disabled);
+  // WebMediaPlayer::Load() can synchronously report a network or ready state
+  // change (e.g., an immediate load failure), which notifies MediaControls via
+  // SetNetworkState() and may re-entrantly invoke load() / ClearMediaPlayer(),
+  // clearing `web_media_player_`.
+  if (!web_media_player_) {
+    return;
+  }
   if (load_timing == WebMediaPlayer::LoadTiming::kDeferred) {
     // Deferred media loading is not part of the spec, but intuition is that
     // this should not hold up the Window's "load" event (similar to user
@@ -1883,6 +1899,8 @@ void HTMLMediaElement::ExecuteDeferredLoad() {
   SetNetworkState(kNetworkLoading);
 
   StartProgressEventTimer();
+
+  ResetActiveLoadIfNeeded();
 
   StartPlayerLoad();
 }
@@ -3046,17 +3064,24 @@ void HTMLMediaElement::LoadDeferredMediaIfNeededInternal() {
   DCHECK(RuntimeEnabledFeatures::LazyLoadVideoAndAudioEnabled());
   // Check that we're still in the right state (element may have been removed
   // or state changed since the microtask was queued).
-  if (lazy_media_load_state_ != LazyMediaLoadState::kFullMedia) {
+  if (!GetExecutionContext() || GetExecutionContext()->IsContextDestroyed() ||
+      lazy_media_load_state_ != LazyMediaLoadState::kFullMedia) {
     return;
   }
 
   // Notify subclass (e.g., HTMLVideoElement for poster loading).
   OnLazyLoadResumed();
 
+  // Cancel any pending load_timer_ so resource selection cannot run twice
+  // (e.g. if a <source> was appended after loading="eager" queued this
+  // microtask).
+  pending_action_flags_ &= ~kLoadMediaResource;
+  load_timer_.Stop();
+
   // Continue with normal resource selection.
   // Note: Autoplay is handled by existing AutoplayPolicy which already
   // uses IntersectionObserver to defer muted autoplay until visible.
-  SelectMediaResource();
+  LoadInternal();
 
   // Load any deferred track elements.
   LoadDeferredTracks();
@@ -3078,8 +3103,7 @@ void HTMLMediaElement::LoadDeferredTracks() {
 }
 
 bool HTMLMediaElement::HasMediaSources() const {
-  return FastHasAttribute(html_names::kSrcAttr) ||
-         src_object_stream_descriptor_ || src_object_media_source_handle_ ||
+  return FastHasAttribute(html_names::kSrcAttr) || HasSrcObject() ||
          Traversal<HTMLSourceElement>::FirstChild(*this);
 }
 
@@ -3324,12 +3348,14 @@ void HTMLMediaElement::FlingingStopped() {
 }
 
 void HTMLMediaElement::CloseMediaSource() {
-  if (!media_source_attachment_)
+  if (!media_source_attachment_) {
     return;
+  }
 
-  media_source_attachment_->Close(media_source_tracer_);
-  media_source_attachment_.reset();
-  media_source_tracer_ = nullptr;
+  scoped_refptr<MediaSourceAttachment> attachment =
+      std::move(media_source_attachment_);
+  MediaSourceTracer* tracer = media_source_tracer_.Release();
+  attachment->Close(tracer);
 }
 
 bool HTMLMediaElement::Loop() const {
@@ -3868,13 +3894,11 @@ KURL HTMLMediaElement::SelectNextSourceChild(
     // 2. If candidate does not have a src attribute, or if its src
     // attribute's value is the empty string ... jump down to the failed
     // step below
-    const AtomicString& src_value =
-        source->FastGetAttribute(html_names::kSrcAttr);
     if (should_log) {
       DVLOG(3) << "selectNextSourceChild(" << *this << ") - 'src' is "
                << UrlForLoggingMedia(media_url);
     }
-    if (src_value.empty()) {
+    if (source->FastGetAttribute(html_names::kSrcAttr).empty()) {
       goto checkAgain;
     }
 
@@ -3889,7 +3913,11 @@ KURL HTMLMediaElement::SelectNextSourceChild(
     // 4. Let urlRecord be the result of encoding-parsing a URL given
     // candidate's src attribute's value, relative to candidate's node document
     // when the src attribute was last changed.
-    media_url = source->GetDocument().CompleteURL(src_value);
+    // Note: Do not cache `kSrcAttr` in a local reference across step 3, as
+    // `MediaQueryMatches()` can trigger style/layout updates that mutate
+    // attributes or reallocate the element's attribute buffer.
+    media_url = source->GetDocument().CompleteURL(
+        source->FastGetAttribute(html_names::kSrcAttr));
 
     // 5. If urlRecord is failure, then end the synchronous section, and jump
     // down to the failed with elements step below.
@@ -3945,10 +3973,11 @@ void HTMLMediaElement::SourceWasAdded(HTMLSourceElement* source) {
   DVLOG(3) << "sourceWasAdded(" << *this << ") - 'src' is "
            << UrlForLoggingMedia(url);
 
-  // We should only consider a <source> element when there is not src attribute
-  // at all.
-  if (FastHasAttribute(html_names::kSrcAttr))
+  // We should only consider a <source> element when there is neither a
+  // srcObject nor a src attribute at all.
+  if (FastHasAttribute(html_names::kSrcAttr) || HasSrcObject()) {
     return;
+  }
 
   // 4.8.8 - If a source element is inserted as a child of a media element that
   // has no src attribute and whose networkState has the value NETWORK_EMPTY,
@@ -3974,8 +4003,17 @@ void HTMLMediaElement::SourceWasAdded(HTMLSourceElement* source) {
   if (next_child_node_to_consider_)
     return;
 
-  if (load_state_ != kWaitingForSource)
+  // Step 21 ("Wait until the node after pointer is a node other than the end of
+  // the list") only applies when the resource selection algorithm is in the
+  // source elements section and waiting at the Wait step, which sets
+  // networkState to NETWORK_NO_SOURCE. If networkState is not NETWORK_NO_SOURCE
+  // (e.g. NETWORK_IDLE after a decode error where MediaEngineError() aborted
+  // resource selection but set load_state_ = kWaitingForSource), we must not
+  // resume candidate selection.
+  if (load_state_ != kWaitingForSource ||
+      network_state_ != HTMLMediaElement::kNetworkNoSource) {
     return;
+  }
 
   // 4.8.9.5, resource selection algorithm, source elements section:
   // 21. Wait until the node after pointer is a node other than the end of the
@@ -4009,6 +4047,12 @@ void HTMLMediaElement::SourceWasRemoved(HTMLSourceElement* source) {
   KURL url = source->GetNonEmptyURLAttribute(html_names::kSrcAttr);
   DVLOG(3) << "sourceWasRemoved(" << *this << ") - 'src' is "
            << UrlForLoggingMedia(url);
+
+  // We should only consider a <source> element when there is neither a
+  // srcObject nor a src attribute at all.
+  if (FastHasAttribute(html_names::kSrcAttr) || HasSrcObject()) {
+    return;
+  }
 
   if (source != current_source_node_ && source != next_child_node_to_consider_)
     return;
@@ -4755,6 +4799,16 @@ void HTMLMediaElement::ResetMediaPlayerAndMediaSource() {
     GetAudioSourceProvider().SetClient(audio_source_node_);
 }
 
+void HTMLMediaElement::ResetActiveLoadIfNeeded() {
+  if (LoadIsDeferred()) {
+    CancelDeferredLoad();
+  }
+  if (media_source_attachment_ || web_media_player_) {
+    ForgetResourceSpecificTracks();
+    ResetMediaPlayerAndMediaSource();
+  }
+}
+
 void HTMLMediaElement::SetAudioSourceNode(
     AudioSourceProviderClient* source_node) {
   DCHECK(IsMainThread());
@@ -4787,6 +4841,9 @@ void HTMLMediaElement::SetCcLayer(cc::Layer* cc_layer) {
 void HTMLMediaElement::MediaSourceOpened(
     std::unique_ptr<WebMediaSource> web_media_source) {
   SetShouldDelayLoadEvent(false);
+  if (!media_source_attachment_) {
+    return;
+  }
   media_source_attachment_->CompleteAttachingToMediaElement(
       media_source_tracer_, std::move(web_media_source));
 }
@@ -5337,13 +5394,9 @@ void HTMLMediaElement::RequestPlay(bool triggered_by_user) {
 }
 
 void HTMLMediaElement::RequestPause(bool triggered_by_user) {
-  if (triggered_by_user) {
-    LocalFrame* frame = GetDocument().GetFrame();
-    if (frame) {
-      LocalFrame::NotifyUserActivation(
-          frame, mojom::blink::UserActivationNotificationType::kInteraction);
-    }
-  }
+  // Never grant user activation for pause actions. Pausing media never requires
+  // user activation and should not allow websites to trigger restricted APIs
+  // like popups or clipboard writes on pause events.
   PauseInternal(triggered_by_user
                     ? WebMediaPlayer::PauseReason::kPauseRequestedByUser
                     : WebMediaPlayer::PauseReason::kPauseRequestedInternally);

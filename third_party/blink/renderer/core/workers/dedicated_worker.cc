@@ -80,6 +80,15 @@ DedicatedWorker* DedicatedWorker::Create(
     return nullptr;
   }
 
+  if (auto* window = DynamicTo<LocalDOMWindow>(context)) {
+    if (window->GetFrame() && window->GetFrame()->Client() &&
+        window->GetFrame()->Client()->AreDedicatedWorkersDisabled()) {
+      exception_state.ThrowSecurityError(
+          "Dedicated workers are not supported in this document.");
+      return nullptr;
+    }
+  }
+
   String compliant_url = TrustedTypesCheckForScriptURL(
       url, context, trusted_types_names::kWorker,
       trusted_types_names::kConstructor, exception_state);
@@ -360,8 +369,13 @@ void DedicatedWorker::OnScriptLoadStarted(
     CrossVariantMojoReceiver<mojom::blink::ReportingObserverInterfaceBase>
         coep_reporting_observer,
     CrossVariantMojoReceiver<mojom::blink::ReportingObserverInterfaceBase>
-        dip_reporting_observer) {
+        dip_reporting_observer,
+    const std::optional<WebSecurityOrigin>& updated_origin) {
   TRACE_EVENT("blink.worker", "DedicatedWorker::OnScriptLoadStarted");
+  if (updated_origin) {
+    origin_ = blink::SecurityOrigin::CreateFromUrlOrigin(
+        url::Origin(*updated_origin));
+  }
   // Specify empty source code here because scripts will be fetched on the
   // worker thread.
   ContinueStart(script_request_url_, std::move(worker_main_script_load_params),
@@ -585,7 +599,10 @@ DedicatedWorker::CreateGlobalScopeCreationParams(
       /*interface_registry=*/nullptr,
       std::move(agent_group_scheduler_compositor_task_runner),
       top_level_frame_security_origin,
-      execution_context->GetStorageAccessApiStatus(),
+      (origin_ && origin_->IsOpaque() &&
+       base::FeatureList::IsEnabled(features::kCSPSandboxedWorkerOpaqueOrigin))
+          ? net::StorageAccessApiStatus::kNone
+          : execution_context->GetStorageAccessApiStatus(),
       /*require_cross_site_request_for_cookies=*/false,
       origin_ ? origin_->IsolatedCopy() : nullptr,
       std::move(coep_reporting_observer), std::move(dip_reporting_observer));

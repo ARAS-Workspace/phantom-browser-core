@@ -1448,12 +1448,17 @@ class NotificationPlatformBridgeLinuxImpl : public NotificationPlatformBridge {
           /*action_index=*/std::nullopt, /*by_user=*/std::nullopt,
           /*reply=*/std::nullopt, data->profile_id, data->is_incognito);
     } else if (action == kCloseButtonId) {
+      NotificationHandler::Type notification_type = data->notification_type;
+      GURL origin_url = data->origin_url;
+      std::string notification_id = data->notification_id;
+      std::string profile_id = data->profile_id;
+      bool is_incognito = data->is_incognito;
+
+      CloseImpl(profile_id, notification_id);
       ForwardNotificationOperation(
-          NotificationOperation::kClose, data->notification_type,
-          data->origin_url, data->notification_id,
-          /*action_index=*/std::nullopt, /*by_user=*/true,
-          /*reply=*/std::nullopt, data->profile_id, data->is_incognito);
-      CloseImpl(data->profile_id, data->notification_id);
+          NotificationOperation::kClose, notification_type, origin_url,
+          notification_id, /*action_index=*/std::nullopt, /*by_user=*/true,
+          /*reply=*/std::nullopt, profile_id, is_incognito);
     } else {
       size_t button_index;
       if (!base::StringToSizeT(action, &button_index)) {
@@ -1510,12 +1515,17 @@ class NotificationPlatformBridgeLinuxImpl : public NotificationPlatformBridge {
           /*action_index=*/std::nullopt, /*by_user=*/std::nullopt,
           /*reply=*/std::nullopt, data->profile_id, data->is_incognito);
     } else if (action == kCloseButtonId) {
+      NotificationHandler::Type notification_type = data->notification_type;
+      GURL origin_url = data->origin_url;
+      std::string notification_id = data->notification_id;
+      std::string profile_id = data->profile_id;
+      bool is_incognito = data->is_incognito;
+
+      CloseImpl(profile_id, notification_id);
       ForwardNotificationOperation(
-          NotificationOperation::kClose, data->notification_type,
-          data->origin_url, data->notification_id,
-          /*action_index=*/std::nullopt, /*by_user=*/true,
-          /*reply=*/std::nullopt, data->profile_id, data->is_incognito);
-      CloseImpl(data->profile_id, data->notification_id);
+          NotificationOperation::kClose, notification_type, origin_url,
+          notification_id, /*action_index=*/std::nullopt, /*by_user=*/true,
+          /*reply=*/std::nullopt, profile_id, is_incognito);
     } else {
       size_t id;
       if (!base::StringToSizeT(action, &id)) {
@@ -1566,13 +1576,19 @@ class NotificationPlatformBridgeLinuxImpl : public NotificationPlatformBridge {
       return;
     }
 
-    // TODO(peter): Can we support `by_user` appropriately here?
-    ForwardNotificationOperation(
-        NotificationOperation::kClose, data->notification_type,
-        data->origin_url, data->notification_id, std::nullopt, true,
-        std::nullopt, data->profile_id, data->is_incognito);
+    NotificationHandler::Type notification_type = data->notification_type;
+    GURL origin_url = data->origin_url;
+    std::string notification_id = data->notification_id;
+    std::string profile_id = data->profile_id;
+    bool is_incognito = data->is_incognito;
 
     notifications_.erase(data);
+
+    // TODO(peter): Can we support `by_user` appropriately here?
+    ForwardNotificationOperation(NotificationOperation::kClose,
+                                 notification_type, origin_url, notification_id,
+                                 std::nullopt, true, std::nullopt, profile_id,
+                                 is_incognito);
   }
 
   // Called once the connection has been set up (or not).

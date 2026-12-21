@@ -76,6 +76,11 @@ class CORE_EXPORT TimeZoneController final
   // only if no other override is currently active.
   static TimeZoneOverrideResult SetTimeZoneOverride(const String& timezone_id);
 
+  // Sets the time zone that the user chose for sites. It takes the place of the
+  // host system time zone, below an override. An empty or unknown id brings the
+  // one of the host system back.
+  static void SetSiteTimeZone(const String& timezone_id);
+
   static void ChangeTimeZoneForTesting(const String&);
 
  private:
@@ -89,6 +94,9 @@ class CORE_EXPORT TimeZoneController final
 
   const String& GetHostTimezoneId();
 
+  // The time zone without an override.
+  const String& GetBaseTimezoneId();
+
   // device::mojom::blink::TimeZoneMonitorClient:
   void OnTimeZoneChange(const String& timezone_id) override;
 
@@ -99,6 +107,7 @@ class CORE_EXPORT TimeZoneController final
   base::Lock lock_;
 
   String host_timezone_id_ GUARDED_BY(lock_);
+  String site_timezone_id_ GUARDED_BY(lock_);
   String override_timezone_id_ GUARDED_BY(lock_);
 };
 

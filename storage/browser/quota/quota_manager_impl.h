@@ -163,9 +163,9 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
   static constexpr int64_t kMBytes = 1024 * 1024;
 
   // A "typical" amount of usage expected for a bucket. This is used to
-  // dynamically limit the number of buckets that may be created: the quota for
-  // a site divided by this number is an upper bound for the number of buckets
-  // it's allowed.
+  // dynamically limit the number of buckets that may be created: the quota that
+  // a site reads divided by this number is an upper bound for the number of
+  // buckets it's allowed.
   static constexpr int64_t kTypicalBucketUsage = 20 * kMBytes;
 
   static constexpr int kMinutesInMilliSeconds = 60 * 1000;
@@ -181,6 +181,11 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
 
   const QuotaSettings& settings() const { return settings_; }
   void SetQuotaSettings(const QuotaSettings& settings);
+
+  // Sets the quota that sites read, in bytes and without their usage, in place
+  // of the static or the real one. Zero clears it. The storage backends keep
+  // the real quota.
+  void SetReportedQuota(int64_t quota);
 
   // Returns a proxy object that can be used on any thread.
   QuotaManagerProxy* proxy() { return proxy_.get(); }
@@ -748,6 +753,11 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
       GetVolumeInfoFn get_volume_info_fn,
       const base::FilePath& path);
 
+  // Whether sites read another quota than the real one.
+  bool ReportsOtherQuota() const {
+    return report_static_storage_quota_ || reported_quota_;
+  }
+
   const bool is_incognito_;
   const base::FilePath profile_path_;
 
@@ -844,6 +854,9 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
 
   // Whether to report static values for storage quota estimate APIs.
   const bool report_static_storage_quota_;
+
+  // The quota of SetReportedQuota().
+  int64_t reported_quota_ = 0;
 
   std::unique_ptr<EvictionRoundInfoHelper> eviction_helper_;
   std::map<BucketSetDataDeleter*, std::unique_ptr<BucketSetDataDeleter>>

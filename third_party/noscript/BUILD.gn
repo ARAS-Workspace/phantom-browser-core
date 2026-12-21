@@ -1,0 +1,17 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//phantom/builtin_extension.gni")
+import("//third_party/noscript/noscript_files.gni")
+
+# NoScript is a separate program under GPL-3.0 (MODIFICATIONS.txt). The id that
+# the key gives it is kNoScriptExtensionId (extensions/common/constants.h).
+builtin_extension("noscript") {
+  files = noscript_files
+  key = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArn9JvhREdhMgptrV/OSc36WkI5Kwfhc2GuYx9piH6dmXPRXrUo/7Q8d4VOY82glo0seuOxXNoTrSo1cPj7lI7TyJDS9mie7Zegy/QY8FbH16CbgY8iwTSmYzajU9HMnkbdKfkJwN4B/F1Z//KUbdCDYTqnpa8Ubt5r0ZUbaCaRfZRyYSD3JjB8MPHNvEQ2igKHTYChh8HnmUXqCnkNaskMNQkvIYHAGUDfX4DISqjM+2MFg3UuP/mnfYr/lPHviiezf1FXvXrnp94kwzYBQCcN18cq8e8aDU5U+gqrSSkmnceoD+xpB+kW/rgsrjfHBV4zYjh0K5UDJR979G0e6TOQIDAQAB"
+
+  # It lets an extension control each tab through the DevTools protocol.
+  # NoScript uses it to apply the WebGL and WebAssembly settings in workers.
+  remove_permissions = [ "debugger" ]
+}

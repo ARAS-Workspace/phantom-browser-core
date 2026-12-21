@@ -126,6 +126,10 @@ ImagePaintTimingDetector::TakePaintTimingCallback() {
 void ImagePaintTimingDetector::NotifyImageRemoved(
     const LayoutObject& object,
     const MediaTiming* media_timing) {
+  if (paint_timing::ShouldIgnoreImageContentForPaintTiming(object,
+                                                           media_timing)) {
+    return;
+  }
   ImageRecord* record =
       RemoveRecord(MediaRecordId::GenerateHash(&object, media_timing));
   if (auto* manager = GetLargestContentfulPaintManager()) {
@@ -225,6 +229,11 @@ bool ImagePaintTimingDetector::RecordImage(
     const gfx::Rect& image_border) {
   Node* node = object.GetNode();
   if (!node) {
+    return false;
+  }
+
+  if (paint_timing::ShouldIgnoreImageContentForPaintTiming(object,
+                                                           &media_timing)) {
     return false;
   }
 
@@ -395,6 +404,10 @@ bool ImagePaintTimingDetector::RecordImage(
 void ImagePaintTimingDetector::NotifyImageFinished(
     const LayoutObject& object,
     const MediaTiming* media_timing) {
+  if (paint_timing::ShouldIgnoreImageContentForPaintTiming(object,
+                                                           media_timing)) {
+    return;
+  }
   auto hash(MediaRecordId::GenerateHash(&object, media_timing));
   const auto& insertion_result =
       image_finished_times_.insert(hash, base::TimeTicks());

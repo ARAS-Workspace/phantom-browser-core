@@ -10,10 +10,14 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/one_shot_event.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/test/test_future.h"
 #include "base/values.h"
+#include "chrome/browser/extensions/test_extension_system.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/guest_view/buildflags/buildflags.h"
 #include "components/version_info/channel.h"
 #include "components/version_info/version_info.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -21,6 +25,8 @@
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/api/declarative/test_rules_registry.h"
 #include "extensions/browser/api/declarative_webrequest/webrequest_constants.h"
+#include "extensions/browser/api/web_request/extension_web_request_event_router.h"
+#include "extensions/browser/extension_system.h"
 #include "extensions/browser/rules_registry_ids.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/api/declarative/declarative_constants.h"
@@ -30,6 +36,10 @@
 #include "extensions/common/features/feature_channel.h"
 #include "extensions/common/features/feature_provider.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+#include "extensions/browser/guest_view/web_view/web_view_guest.h"
+#endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -170,11 +180,43 @@ TEST_F(RulesRegistryServiceTest, DefaultRulesRegistryRegistered) {
         declarative_content_constants::kOnPageChanged));
     EXPECT_TRUE(registry_service.content_rules_registry());
 
-    // Rules registries for web views should always be created.
+    // Rules registries for web views should always be created for `kOnRequest`,
+    // and rejected for listener-only event names such as `kOnMessage`.
     const int kWebViewRulesRegistryID = 1;
     EXPECT_TRUE(registry_service.GetRulesRegistry(
         kWebViewRulesRegistryID, declarative_webrequest_constants::kOnRequest));
+    EXPECT_FALSE(registry_service.GetRulesRegistry(
+        kWebViewRulesRegistryID, declarative_webrequest_constants::kOnMessage));
   }
 }
+
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+TEST_F(RulesRegistryServiceTest, WebViewRulesRegistryIDsUniqueAcrossEmbedders) {
+  constexpr int kFirstEmbedderProcessId = 10001;
+  constexpr int kSecondEmbedderProcessId = 10002;
+  constexpr int kWebViewInstanceId = 1;
+
+  const int id1 = WebViewGuest::GetOrGenerateRulesRegistryID(
+      kFirstEmbedderProcessId, kWebViewInstanceId);
+  const int id2 = WebViewGuest::GetOrGenerateRulesRegistryID(
+      kSecondEmbedderProcessId, kWebViewInstanceId);
+
+  EXPECT_GT(id1, rules_registry_ids::kDefaultRulesRegistryID);
+  EXPECT_GT(id2, rules_registry_ids::kDefaultRulesRegistryID);
+  EXPECT_NE(id1, id2);
+  EXPECT_EQ(id1, WebViewGuest::GetOrGenerateRulesRegistryID(
+                     kFirstEmbedderProcessId, kWebViewInstanceId));
+  EXPECT_EQ(
+      rules_registry_ids::kInvalidRulesRegistryID,
+      WebViewGuest::GetOrGenerateRulesRegistryID(kFirstEmbedderProcessId,
+                                                 /*web_view_instance_id=*/0));
+  EXPECT_EQ(rules_registry_ids::kInvalidRulesRegistryID,
+            WebViewGuest::GetOrGenerateRulesRegistryID(
+                /*embedder_process_id=*/0, kWebViewInstanceId));
+  EXPECT_EQ(rules_registry_ids::kInvalidRulesRegistryID,
+            WebViewGuest::GetOrGenerateRulesRegistryID(
+                /*embedder_process_id=*/-1, kWebViewInstanceId));
+}
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
 }  // namespace extensions

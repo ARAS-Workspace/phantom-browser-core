@@ -24,7 +24,7 @@ BASE_FEATURE(kApiContentSettingsClipboard, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kApiEnterpriseKioskInput, base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kApiMimeHandler, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kApiMimeHandler, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kApiRuntimeActionData, base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -64,6 +64,12 @@ BASE_FEATURE(kCheckingNoExtensionIdInExtensionIpcs,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kComponentExtensionAllowWorkerChromeResources,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kCrxInstallerVerifyReloadedManifest,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kDeclarativeNetRequestRestrictResponseHeaderValueMatching,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kExtensionAutoRejectIncognitoConnectability,
@@ -178,5 +184,11 @@ BASE_FEATURE(kSearchEngineUnconditionalDialog,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kOptimizeWebRequestProxy, base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kRestrictGeneratedPathsInWebAccessibleResources,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kRestrictMessagingReceiverFramesToExtensionProcesses,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 }  // namespace extensions_features

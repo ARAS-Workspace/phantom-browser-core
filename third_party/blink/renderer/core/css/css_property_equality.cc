@@ -9,6 +9,7 @@
 #include "third_party/blink/renderer/core/animation/property_handle.h"
 #include "third_party/blink/renderer/core/css/css_property_names.h"
 #include "third_party/blink/renderer/core/css/css_value.h"
+#include "third_party/blink/renderer/core/css/css_variable_data.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/style/shadow_list.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
@@ -204,6 +205,13 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
                                           const ComputedStyle& b) {
   if (property.IsCSSCustomProperty()) {
     const AtomicString& name = property.CustomPropertyName();
+    const CSSVariableData* a_data = a.GetVariableData(name);
+    const CSSVariableData* b_data = b.GetVariableData(name);
+    const bool a_tainted = a_data && a_data->IsAttrTainted();
+    const bool b_tainted = b_data && b_data->IsAttrTainted();
+    if (a_tainted != b_tainted) {
+      return false;
+    }
     return base::ValuesEquivalent(a.GetVariableValue(name),
                                   b.GetVariableValue(name));
   }
@@ -429,7 +437,8 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
     case CSSPropertyID::kFloat:
       return a.Floating() == b.Floating();
     case CSSPropertyID::kFloodColor:
-      return a.FloodColor() == b.FloodColor();
+      return a.FloodColor() == b.FloodColor() &&
+             a.InternalVisitedFloodColor() == b.InternalVisitedFloodColor();
     case CSSPropertyID::kFloodOpacity:
       return a.FloodOpacity() == b.FloodOpacity();
     case CSSPropertyID::kFontFamily:
@@ -596,7 +605,8 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
     case CSSPropertyID::kLetterSpacing:
       return a.ComputedLetterSpacing() == b.ComputedLetterSpacing();
     case CSSPropertyID::kLightingColor:
-      return a.LightingColor() == b.LightingColor();
+      return a.LightingColor() == b.LightingColor() &&
+             a.InternalVisitedLightingColor() == b.InternalVisitedLightingColor();
     case CSSPropertyID::kLineBreak:
       return a.GetLineBreak() == b.GetLineBreak();
     case CSSPropertyID::kLineClamp:
@@ -788,7 +798,8 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
     case CSSPropertyID::kSpeak:
       return a.Speak() == b.Speak();
     case CSSPropertyID::kStopColor:
-      return a.StopColor() == b.StopColor();
+      return a.StopColor() == b.StopColor() &&
+             a.InternalVisitedStopColor() == b.InternalVisitedStopColor();
     case CSSPropertyID::kStopOpacity:
       return a.StopOpacity() == b.StopOpacity();
     case CSSPropertyID::kStroke:
@@ -1368,7 +1379,10 @@ bool CSSPropertyEquality::PropertiesEqual(const PropertyHandle& property,
     case CSSPropertyID::kInternalVisitedColor:
     case CSSPropertyID::kInternalVisitedColumnRuleColor:
     case CSSPropertyID::kInternalVisitedFill:
+    case CSSPropertyID::kInternalVisitedFloodColor:
+    case CSSPropertyID::kInternalVisitedLightingColor:
     case CSSPropertyID::kInternalVisitedOutlineColor:
+    case CSSPropertyID::kInternalVisitedStopColor:
     case CSSPropertyID::kInternalVisitedStroke:
     case CSSPropertyID::kInternalVisitedTextDecorationColor:
     case CSSPropertyID::kInternalVisitedTextEmphasisColor:

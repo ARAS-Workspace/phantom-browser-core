@@ -1147,10 +1147,14 @@ void ExtensionPrefs::ClearDisableReasons(const ExtensionId& extension_id) {
 
 void ExtensionPrefs::ClearInapplicableDisableReasonsForComponentExtension(
     const ExtensionId& component_extension_id) {
-  const DisableReasonSet kAllowDisableReasons = {
+  DisableReasonSet allowed_disable_reasons = {
       disable_reason::DISABLE_RELOAD,
       disable_reason::DISABLE_UNSUPPORTED_REQUIREMENT,
       disable_reason::DISABLE_CORRUPTED, disable_reason::DISABLE_REINSTALL};
+  if (extension_misc::IsUserControlledComponentExtension(
+          component_extension_id)) {
+    allowed_disable_reasons.insert(disable_reason::DISABLE_USER_ACTION);
+  }
 
   const base::flat_set<int> current_disable_reasons =
       ReadDisableReasonsFromPrefs(component_extension_id);
@@ -1161,7 +1165,7 @@ void ExtensionPrefs::ClearInapplicableDisableReasonsForComponentExtension(
   ReplaceRawDisableReasons(disable_reason_raw_manipulation_passkey_,
                            component_extension_id,
                            base::STLSetIntersection<base::flat_set<int>>(
-                               current_disable_reasons, kAllowDisableReasons));
+                               current_disable_reasons, allowed_disable_reasons));
 }
 
 void ExtensionPrefs::ModifyBitMapPrefBits(const ExtensionId& extension_id,
@@ -1414,6 +1418,14 @@ bool ExtensionPrefs::IsExtensionDisabled(const ExtensionId& id) const {
 }
 
 ExtensionIdList ExtensionPrefs::GetPinnedExtensions() const {
+  // The buttons of the built-in extensions are in the toolbar until the user
+  // changes the pinned buttons. An extension that is off has no button.
+  if (!prefs_->HasPrefPath(pref_names::kPinnedExtensions) &&
+      HasPrefForExtension(extension_misc::kUblockOriginExtensionId)) {
+    return {extension_misc::kUblockOriginExtensionId,
+            extension_misc::kNoScriptExtensionId};
+  }
+
   ExtensionIdList id_list_out;
   GetUserExtensionPrefIntoContainer(pref_names::kPinnedExtensions,
                                     &id_list_out);
@@ -1962,6 +1974,11 @@ void ExtensionPrefs::OnDisableReasonsChanged(
         extension_id, CollapseUnknownDisableReasons(new_reasons));
   }
 
+  if (blocklist_prefs::IsExtensionBlocklisted(extension_id, this)) {
+    // If the extension is blocklisted, return early since we should not change
+    // the enabled state based on the disable reasons.
+    return;
+  }
   const bool new_enabled = new_reasons.empty();
   const bool old_enabled = old_reasons.empty();
 
@@ -2325,7 +2342,9 @@ void ExtensionPrefs::InitExtensionControlledPrefs(
     const ExtensionId& extension_id = info.extension_id;
 
     base::Time install_time = GetLastUpdateTime(this, extension_id);
-    bool is_enabled = !IsExtensionDisabled(extension_id);
+    bool is_enabled =
+        !IsExtensionDisabled(extension_id) &&
+        !blocklist_prefs::IsExtensionBlocklisted(extension_id, this);
     bool is_incognito_enabled = IsIncognitoEnabled(extension_id);
     extension_pref_value_map_->RegisterExtension(
         extension_id, install_time, is_enabled, is_incognito_enabled);
@@ -2423,12 +2442,13 @@ void ExtensionPrefs::FinishExtensionInfoPrefs(
     app_sorting()->EnsureValidOrdinals(extension_id, suggested_page_ordinal);
   }
 
-  bool is_enabled = true;
+  bool is_enabled =
+      !blocklist_prefs::IsExtensionBlocklisted(extension_id, this);
   base::ListValue* disable_reasons = nullptr;
   extension_dict->GetListWithoutPathExpansion(kPrefDisableReasons,
                                               &disable_reasons);
   if (disable_reasons) {
-    is_enabled = disable_reasons->empty();
+    is_enabled = is_enabled && disable_reasons->empty();
   }
 
   bool is_incognito_enabled = IsIncognitoEnabled(extension_id);

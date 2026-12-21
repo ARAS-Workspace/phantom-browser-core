@@ -100,7 +100,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/security_state/core/security_state.h"
-#include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
@@ -1576,6 +1575,13 @@ void LocationBarView::OnPopupStateChanged(OmniboxPopupState old_state,
       }
       break;
     case OmniboxPopupState::kNone:
+      if (base::FeatureList::IsEnabled(omnibox::kWebUIOmniboxFullPopup)) {
+        // When the popup is closed, remove focus from the location bar.
+        if (GetFocusManager()) {
+          GetFocusManager()->ClearFocus();
+        }
+        GetOmniboxController()->edit_model()->OnKillFocus();
+      }
       break;
   }
 
@@ -1663,6 +1669,14 @@ void LocationBarView::OnChanged() {
   TRACE_EVENT("omnibox", "LocationBarView::OnChanged");
   // Ensure that background colors get updated on tab-switch.
   RefreshBackground();
+
+  // In Full WebUI Omnibox popup mode, ensure the focus ring's visibility
+  // matches the final tab focus state on tab switches.
+  if (base::FeatureList::IsEnabled(omnibox::kWebUIOmniboxFullPopup) &&
+      views::FocusRing::Get(this)) {
+    views::FocusRing::Get(this)->Refresh();
+  }
+
   location_icon_view_->Update(
       /*suppress_animations=*/false, GetOmniboxController()->IsPopupOpen());
   clear_all_button_->SetVisible(
@@ -1785,11 +1799,18 @@ void LocationBarView::OnMiddleClickPaste(base::TimeTicks event_timestamp,
     return;
   }
 
+  // Classify for the same page as PasteAndGo() below, so that the URL checked
+  // here is the one that is opened.
+  const metrics::OmniboxEventProto::PageClassification page_classification =
+      GetOmniboxController()->client()->GetPageClassification(
+          /*is_prefetch=*/false);
   AutocompleteMatch match;
   AutocompleteClassifierFactory::GetForProfile(GetProfile())
-      ->Classify(text, false, false, metrics::OmniboxEventProto::BLANK, &match);
-  if (!content::ChildProcessSecurityPolicy::GetInstance()->IsWebSafeScheme(
-          std::string(match.destination_url.scheme()))) {
+      ->Classify(text, /*in_keyword_mode=*/false,
+                 /*allow_exact_keyword_match=*/false, page_classification,
+                 &match);
+  if (!match.destination_url.is_valid() ||
+      !match.destination_url.SchemeIsHTTPOrHTTPS()) {
     return;
   }
 

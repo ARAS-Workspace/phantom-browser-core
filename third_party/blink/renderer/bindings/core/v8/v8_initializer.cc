@@ -170,69 +170,6 @@ String ToBlinkString(v8::Local<v8::Context> context,
 // "8MB" text.
 const size_t kWasmWireBytesLimit = 1 << 23;
 
-void AddCrashKey(v8::CrashKeyId id, const std::string& value) {
-  using base::debug::AllocateCrashKeyString;
-  using base::debug::CrashKeySize;
-  using base::debug::SetCrashKeyString;
-
-  switch (id) {
-    case v8::CrashKeyId::kIsolateAddress:
-      static auto* const isolate_address =
-          AllocateCrashKeyString("v8_isolate_address", CrashKeySize::Size32);
-      SetCrashKeyString(isolate_address, value);
-      break;
-    case v8::CrashKeyId::kReadonlySpaceFirstPageAddress:
-      static auto* const ro_space_firstpage_address = AllocateCrashKeyString(
-          "v8_ro_space_firstpage_address", CrashKeySize::Size32);
-      SetCrashKeyString(ro_space_firstpage_address, value);
-      break;
-    case v8::CrashKeyId::kMapSpaceFirstPageAddress:
-      static auto* const map_space_firstpage_address = AllocateCrashKeyString(
-          "v8_map_space_firstpage_address", CrashKeySize::Size32);
-      SetCrashKeyString(map_space_firstpage_address, value);
-      break;
-    case v8::CrashKeyId::kCodeSpaceFirstPageAddress:
-      static auto* const code_space_firstpage_address = AllocateCrashKeyString(
-          "v8_code_space_firstpage_address", CrashKeySize::Size32);
-      SetCrashKeyString(code_space_firstpage_address, value);
-      break;
-    case v8::CrashKeyId::kDumpType:
-      static auto* const dump_type =
-          AllocateCrashKeyString("dump-type", CrashKeySize::Size32);
-      SetCrashKeyString(dump_type, value);
-      break;
-    default:
-      // Doing nothing for new keys is a valid option. Having this case allows
-      // to introduce new CrashKeyId's without triggering a build break.
-      break;
-  }
-}
-
-base::debug::CrashKeySize ToCrashKeySize(v8::CrashKeySize size) {
-  using base::debug::CrashKeySize;
-
-  switch (size) {
-    case v8::CrashKeySize::Size32:
-      return CrashKeySize::Size32;
-    case v8::CrashKeySize::Size64:
-      return CrashKeySize::Size64;
-    case v8::CrashKeySize::Size256:
-      return CrashKeySize::Size256;
-    case v8::CrashKeySize::Size1024:
-      return CrashKeySize::Size1024;
-    default:
-      NOTREACHED();
-  }
-}
-
-v8::CrashKey AllocateCrashKeyString(const char key[], v8::CrashKeySize size) {
-  return AllocateCrashKeyString(key, ToCrashKeySize(size));
-}
-
-void SetCrashKeyString(v8::CrashKey key, std::string_view value) {
-  SetCrashKeyString(reinterpret_cast<base::debug::CrashKeyString*>(key), value);
-}
-
 }  // namespace
 
 void V8Initializer::MessageHandlerInMainThread(v8::Local<v8::Message> message,
@@ -488,22 +425,6 @@ static bool ContentSecurityPolicyCodeGenerationCheck(
   return false;
 }
 
-// Check whether Content Security Policy allows 'eval' in a Trusted Types
-// context, via the "script-src 'trusted-types-eval'" directive + keyword.
-static bool ContentSecurityPolicyTrustedTypesCodeGenerationCheck(
-    v8::Local<v8::Context> context) {
-  if (ExecutionContext* execution_context = ToExecutionContext(context)) {
-    if (ContentSecurityPolicy* policy =
-            execution_context->GetContentSecurityPolicyForCurrentWorld()) {
-      v8::Context::Scope scope(context);
-      return policy->AllowTrustedTypesEval(
-          ReportingDisposition::kReport,
-          ContentSecurityPolicy::kWillThrowException);
-    }
-  }
-  return false;
-}
-
 std::pair<bool, v8::MaybeLocal<v8::String>> TrustedTypesCodeGenerationCheck(
     v8::Local<v8::Context> context,
     v8::Local<v8::Value> source,
@@ -513,14 +434,6 @@ std::pair<bool, v8::MaybeLocal<v8::String>> TrustedTypesCodeGenerationCheck(
   if (!source->IsString() && !is_code_like &&
       !V8TrustedScript::HasInstance(isolate, source)) {
     return {true, v8::MaybeLocal<v8::String>()};
-  }
-
-  // If CSP allows eval in a Trusted Types environment ('trusted-types-eval'),
-  // then pass it through.
-  if (RuntimeEnabledFeatures::TrustedTypesHTMLEnabled()) {
-    if (ContentSecurityPolicyTrustedTypesCodeGenerationCheck(context)) {
-      return {true, v8::MaybeLocal<v8::String>()};
-    }
   }
 
   v8::TryCatch try_catch(isolate);
@@ -610,7 +523,9 @@ bool V8Initializer::WasmCodeGenerationCheckCallback(
   if (!execution_context) {
     return false;
   }
-  ContentSecurityPolicy* policy = execution_context->GetContentSecurityPolicy();
+  ContentSecurityPolicy* policy =
+      execution_context->GetContentSecurityPolicyForWorld(
+          &DOMWrapperWorld::World(execution_context->GetIsolate(), context));
   if (!policy || !policy->AllowWasmCodeGeneration(
                      ReportingDisposition::kReport,
                      ContentSecurityPolicy::kWillThrowException,
@@ -676,13 +591,12 @@ void ThrowRangeException(v8::Isolate* isolate, const char* message) {
 BASE_FEATURE(kWebAssemblyUnlimitedSyncCompilation,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-bool WasmModuleOverride(const v8::FunctionCallbackInfo<v8::Value>& args) {
+bool WasmModuleOverride(v8::Isolate* isolate, v8::Local<v8::Value> source) {
   // Return false if we want the base behavior to proceed.
-  if (!IsMainThread() || args.Length() < 1 ||
+  if (!IsMainThread() ||
       base::FeatureList::IsEnabled(kWebAssemblyUnlimitedSyncCompilation)) {
     return false;
   }
-  v8::Local<v8::Value> source = args[0];
   if ((source->IsArrayBuffer() &&
        v8::Local<v8::ArrayBuffer>::Cast(source)->ByteLength() >
            kWasmWireBytesLimit) ||
@@ -690,7 +604,7 @@ bool WasmModuleOverride(const v8::FunctionCallbackInfo<v8::Value>& args) {
        v8::Local<v8::ArrayBufferView>::Cast(source)->ByteLength() >
            kWasmWireBytesLimit)) {
     ThrowRangeException(
-        args.GetIsolate(),
+        isolate,
         "WebAssembly.Compile is disallowed on the main thread, "
         "if the buffer size is larger than 8MB. Use "
         "WebAssembly.compile, compile on a worker thread, or use the flag "
@@ -702,13 +616,12 @@ bool WasmModuleOverride(const v8::FunctionCallbackInfo<v8::Value>& args) {
   return false;
 }
 
-bool WasmInstanceOverride(const v8::FunctionCallbackInfo<v8::Value>& args) {
+bool WasmInstanceOverride(v8::Isolate* isolate, v8::Local<v8::Value> source) {
   // Return false if we want the base behavior to proceed.
-  if (!IsMainThread() || args.Length() < 1 ||
+  if (!IsMainThread() ||
       base::FeatureList::IsEnabled(kWebAssemblyUnlimitedSyncCompilation)) {
     return false;
   }
-  v8::Local<v8::Value> source = args[0];
   if (!source->IsWasmModuleObject())
     return false;
 
@@ -716,7 +629,7 @@ bool WasmInstanceOverride(const v8::FunctionCallbackInfo<v8::Value>& args) {
       v8::Local<v8::WasmModuleObject>::Cast(source)->GetCompiledModule();
   if (compiled_module.GetWireBytesRef().size() > kWasmWireBytesLimit) {
     ThrowRangeException(
-        args.GetIsolate(),
+        isolate,
         "WebAssembly.Instance is disallowed on the main thread, "
         "if the buffer size is larger than 8MB. Use "
         "WebAssembly.instantiate, or use the flag "
@@ -1138,11 +1051,6 @@ v8::Isolate* V8Initializer::InitializeMainThread() {
     // the isolate is in background. This reduces memory usage.
     isolate->SetPriority(v8::Isolate::Priority::kBestEffort);
   }
-
-  // Crash key API is not thread-safe, so we only set it up on the main thread.
-  isolate->SetAddCrashKeyCallback(AddCrashKey);
-  isolate->SetCrashKeyStringCallbacks(AllocateCrashKeyString,
-                                      SetCrashKeyString);
 
   return isolate;
 }

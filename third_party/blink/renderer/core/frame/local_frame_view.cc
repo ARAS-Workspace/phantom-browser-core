@@ -31,11 +31,13 @@
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/timer/lap_timer.h"
 #include "base/trace_event/typed_macros.h"
@@ -72,6 +74,7 @@
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/dom/scroll_marker_group_pseudo_element.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/dom/static_node_list.h"
 #include "third_party/blink/renderer/core/editing/drag_caret.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
@@ -224,8 +227,14 @@ std::optional<cc::PaintRecord> GetCanvasSnapshot(DOMNodeId id) {
     if (!nested_canvas->OriginClean() || !nested_canvas->GetLayoutObject()) {
       return cc::PaintRecord();
     }
-    if (scoped_refptr<StaticBitmapImage> snapshot =
-            nested_canvas->Snapshot(kFrontBuffer)) {
+    scoped_refptr<StaticBitmapImage> snapshot =
+        nested_canvas->Snapshot(kFrontBuffer);
+    if (snapshot) {
+      // GraphicsContext cannot handle gpu resource serialization.
+      snapshot = snapshot->MakeUnaccelerated();
+    }
+    if (snapshot) {
+      DCHECK(!snapshot->IsTextureBacked());
       PaintRecordBuilder builder;
       gfx::RectF dest_rect(gfx::SizeF(nested_canvas->Size()));
       gfx::RectF src_rect(gfx::SizeF(nested_canvas->Size()));
@@ -387,17 +396,51 @@ void LocalFrameView::Trace(Visitor* visitor) const {
   visitor->Trace(pending_scroll_marker_selection_updates_);
 }
 
+void LocalFrameView::ForAllPlugins(
+    base::FunctionRef<void(WebPluginContainerImpl&)> function) {
+  if (plugins_.empty()) {
+    return;
+  }
+  if (RuntimeEnabledFeatures::LocalFrameViewCheckPluginsIterationEnabled()) {
+    base::AutoReset<int> iterating_plugins(
+        &plugins_iteration_count_,
+        base::CheckAdd(plugins_iteration_count_, 1).ValueOrDie());
+    for (const auto& plugin : plugins_) {
+      function(*plugin);
+    }
+    return;
+  }
+  // Kill-switch fallback: iterate a snapshot so mutating `plugins_` does not
+  // invalidate active iterators.
+  HeapVector<Member<WebPluginContainerImpl>, 4> plugins(plugins_);
+  for (const auto& plugin : plugins) {
+    if (plugins_.Contains(plugin)) {
+      function(*plugin);
+    }
+  }
+}
+
 void LocalFrameView::ForAllChildViewsAndPlugins(
     base::FunctionRef<void(EmbeddedContentView&)> function) {
+#if DCHECK_IS_ON()
+  const unsigned initial_child_count = frame_->Tree().ChildCount();
+#endif
   for (Frame* child = frame_->Tree().FirstChild(); child;
        child = child->Tree().NextSibling()) {
+#if DCHECK_IS_ON()
+    Frame* next_sibling = child->Tree().NextSibling();
+#endif
     if (child->View())
       function(*child->View());
+#if DCHECK_IS_ON()
+    DCHECK_EQ(child->Tree().Parent(), frame_);
+    DCHECK_EQ(child->Tree().NextSibling(), next_sibling);
+    DCHECK_EQ(frame_->Tree().ChildCount(), initial_child_count);
+#endif
   }
 
-  for (const auto& plugin : plugins_) {
-    function(*plugin);
-  }
+  ForAllPlugins(
+      [&function](WebPluginContainerImpl& plugin) { function(plugin); });
 
   if (Document* document = frame_->GetDocument()) {
     if (DocumentFencedFrames* fenced_frames =
@@ -729,6 +772,7 @@ void LocalFrameView::PerformLayout() {
   const bool has_subtree_layout_roots = HasSubtreeLayoutRoots();
 
   Document* document = GetFrame().GetDocument();
+  SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(*document);
   if (!has_subtree_layout_roots) {
     Node* body = document->body();
     if (IsA<HTMLFrameSetElement>(body) && body->GetLayoutObject()) {
@@ -1398,7 +1442,16 @@ void LocalFrameView::ViewportSizeChanged() {
     // specially notified.
     if (GetFrame().IsOutermostMainFrame()) {
       if (auto* scrollable_area = layout_view->GetScrollableArea()) {
-        scrollable_area->ClampScrollOffsetAfterOverflowChange();
+        using ClampScope =
+            PaintLayerScrollableArea::DelayScrollOffsetClampScope;
+        if (auto_size_info_ &&
+            RuntimeEnabledFeatures::
+                AutoSizeUsesScrollWidthForOverflowEnabled() &&
+            ClampScope::ClampingIsDelayed()) {
+          ClampScope::SetNeedsClamp(scrollable_area);
+        } else {
+          scrollable_area->ClampScrollOffsetAfterOverflowChange();
+        }
         scrollable_area->EnqueueForSnapUpdateIfNeeded();
       }
     }
@@ -1511,8 +1564,7 @@ void LocalFrameView::ProcessUrlFragment(const KURL& url,
       FragmentAnchor::TryCreate(url, *frame_, should_scroll);
 
   if (anchor) {
-    fragment_anchor_ = anchor;
-    fragment_anchor_->Installed();
+    SetFragmentAnchor(anchor);
     // Post-load, same-document navigations need to schedule a frame in which
     // the fragment anchor will be invoked. It will be done after layout as
     // part of the lifecycle.
@@ -1807,6 +1859,12 @@ void LocalFrameView::UpdateBaseBackgroundColorRecursively(
       [base_background_color](LocalFrameView& frame_view) {
         frame_view.SetBaseBackgroundColor(base_background_color);
       });
+}
+
+void LocalFrameView::SetFragmentAnchor(FragmentAnchor* anchor) {
+  DCHECK(anchor);
+  fragment_anchor_ = anchor;
+  fragment_anchor_->Installed();
 }
 
 void LocalFrameView::InvokeFragmentAnchor() {
@@ -2809,7 +2867,11 @@ bool LocalFrameView::RunStyleAndLayoutLifecyclePhases(
     frame_view.PerformScrollAnchoringAdjustments();
   });
 
-  ExecutePendingSnapUpdates();
+  {
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(
+        *frame_->GetDocument());
+    ExecutePendingSnapUpdates();
+  }
 
   ExecutePendingScrollMarkerSelectionUpdates();
 
@@ -3318,7 +3380,7 @@ void LocalFrameView::PushPaintArtifactToCompositor(bool repainted) {
     }
   }
 
-  StackScrollTranslationVector scroll_translation_nodes;
+  StackTransformPaintPropertyNodeVector scroll_translation_nodes;
   ForAllNonThrottledLocalFrameViews([&scroll_translation_nodes](
                                         LocalFrameView& frame_view) {
     // Skip scroll nodes from detached frames, or any subframe of a detached
@@ -3390,9 +3452,9 @@ void LocalFrameView::UpdateStyleAndLayoutIfNeededRecursive() {
   // TODO(rendering-core) This currently runs the entire lifecycle on plugin
   // WebViews. We should have a way to only run these other Documents to the
   // same lifecycle stage as this frame.
-  for (const auto& plugin : plugins_) {
-    plugin->UpdateAllLifecyclePhases();
-  }
+  ForAllPlugins([](WebPluginContainerImpl& plugin) {
+    plugin.UpdateAllLifecyclePhases();
+  });
   CheckDoesNotNeedLayout();
 
   // FIXME: Calling layout() shouldn't trigger script execution or have any
@@ -3454,6 +3516,13 @@ void LocalFrameView::UpdateStyleAndLayout() {
     return;
   }
 
+  std::optional<PaintLayerScrollableArea::DelayScrollOffsetClampScope>
+      delay_scroll_offset_clamp_scope;
+  if (auto_size_info_ &&
+      RuntimeEnabledFeatures::AutoSizeUsesScrollWidthForOverflowEnabled()) {
+    delay_scroll_offset_clamp_scope.emplace();
+  }
+
   gfx::Size visual_viewport_size =
       GetScrollableArea()->VisibleContentRect(kExcludeScrollbars).size();
 
@@ -3469,13 +3538,23 @@ void LocalFrameView::UpdateStyleAndLayout() {
   // generated ::scroll-markers.
   frame_->GetDocument()->GetStyleEngine().UpdateCounters();
 
-  // Second pass: run autosize until it stabilizes
+  // Second pass: run autosize until it stabilizes.
   if (auto_size_info_) {
-    bool should_reset_for_layout = did_layout;
-    while (auto_size_info_->AutoSizeIfNeeded(should_reset_for_layout)) {
-      should_reset_for_layout = false;
+    bool should_reset_for_content = did_layout || needs_autosize_for_overflow_;
+    bool did_run_autosize_layout = false;
+    {
       base::AutoReset<bool> reset(&is_being_auto_sized_, true);
-      did_layout |= UpdateStyleAndLayoutInternal();
+      while (auto_size_info_->AutoSizeIfNeeded(should_reset_for_content)) {
+        should_reset_for_content = false;
+        did_layout |= UpdateStyleAndLayoutInternal();
+        did_run_autosize_layout = true;
+      }
+    }
+    // Suppress notifications during scroll-width autosizing, then report any
+    // stable size change.
+    if (did_run_autosize_layout && frame_->IsMainFrame() &&
+        RuntimeEnabledFeatures::AutoSizeUsesScrollWidthForOverflowEnabled()) {
+      frame_->GetChromeClient().ResizeAfterLayout();
     }
     // We may have a mismatch as we impose an additional min-content constraint
     // while auto-sizing, set the view as needing layout which will then fall
@@ -3495,6 +3574,11 @@ void LocalFrameView::UpdateStyleAndLayout() {
     base::AutoReset<bool> suppress(&suppress_adjust_view_size_, true);
     did_layout |= UpdateStyleAndLayoutInternal();
   }
+  delay_scroll_offset_clamp_scope.reset();
+
+  // Clear the overflow invalidation flag so changes caused by this sizing
+  // sequence do not trigger another measurement sequence.
+  needs_autosize_for_overflow_ = false;
 
 #if DCHECK_IS_ON()
   if (!Lifecycle().LifecyclePostponed() && !ShouldThrottleRendering()) {
@@ -4000,6 +4084,12 @@ void LocalFrameView::DetachFromLayout() {
 }
 
 void LocalFrameView::AddPlugin(WebPluginContainerImpl* plugin) {
+  // Mutating `plugins_` while iterating it (e.g., via lazy slot assignment
+  // recalc detaching a plugin during lifecycle updates) can rehash the set and
+  // invalidate active iterators.
+  if (RuntimeEnabledFeatures::LocalFrameViewCheckPluginsIterationEnabled()) {
+    CHECK_EQ(plugins_iteration_count_, 0);
+  }
   DCHECK(!plugins_.Contains(plugin));
   plugins_.insert(plugin);
   plugin->UpdateRenderThrottlingStatus(IsHiddenForThrottling(),
@@ -4007,6 +4097,10 @@ void LocalFrameView::AddPlugin(WebPluginContainerImpl* plugin) {
 }
 
 void LocalFrameView::RemovePlugin(WebPluginContainerImpl* plugin) {
+  // See comment in `AddPlugin()`.
+  if (RuntimeEnabledFeatures::LocalFrameViewCheckPluginsIterationEnabled()) {
+    CHECK_EQ(plugins_iteration_count_, 0);
+  }
   DCHECK(plugins_.Contains(plugin));
   plugins_.erase(plugin);
 }
@@ -4037,8 +4131,13 @@ void LocalFrameView::SetCursor(const ui::Cursor& cursor) {
 
 void LocalFrameView::PropagateFrameRects() {
   TRACE_EVENT0("blink", "LocalFrameView::PropagateFrameRects");
-  if (LayoutSizeFixedToFrameSize())
-    SetLayoutSizeInternal(Size());
+  if (LayoutSizeFixedToFrameSize()) {
+    SetLayoutSizeInternal(
+        Size(), {.should_suppress_events =
+                     is_being_auto_sized_ &&
+                     RuntimeEnabledFeatures::
+                         AutoSizeUsesScrollWidthForOverflowEnabled()});
+  }
 
   ForAllChildViewsAndPlugins([](EmbeddedContentView& view) {
     auto* local_frame_view = DynamicTo<LocalFrameView>(view);
@@ -4755,6 +4854,7 @@ void LocalFrameView::RenderThrottlingStatusChanged() {
     }
   }
 
+  SetIntersectionObservationState(kDesired);
   if (!CanThrottleRendering()) {
     // Start ticking animation frames again if necessary.
     if (GetPage())
@@ -4840,8 +4940,19 @@ unsigned LocalFrameView::GetIntersectionObservationFlags(
     flags |= IntersectionObservation::kReportImplicitRootBounds;
   }
 
-  if (!target_frame.IsLocalRoot() && !target_frame.OwnerLayoutObject())
+  if (!target_frame.IsLocalRoot() && !target_frame.OwnerLayoutObject()) {
     flags |= IntersectionObservation::kAncestorFrameIsDetachedFromLayout;
+  }
+
+  // If this is true, then we skipped lifecycle update work and we should not
+  // try to do any geometry computation, but should still queue degenerate
+  // "not intersecting" notifications for any observations that were previously
+  // intersecting.
+  if (RuntimeEnabledFeatures::
+          StaleIntersectionGeometryForThrottledFramesEnabled() &&
+      intersection_observation_state_ != kRequired && CanThrottleRendering()) {
+    flags |= IntersectionObservation::kStaleGeometry;
+  }
 
   // Observers with explicit roots only need to be checked on the same frame,
   // since in this case target and root must be in the same document.
@@ -4936,10 +5047,10 @@ void LocalFrameView::UpdateRenderThrottlingStatus(bool hidden_for_throttling,
   if (was_hidden != IsHiddenForThrottling() ||
       was_subtree_throttled != IsSubtreeThrottled() ||
       was_display_locked != IsDisplayLocked()) {
-    for (const auto& plugin : plugins_) {
-      plugin->UpdateRenderThrottlingStatus(
+    ForAllPlugins([this](WebPluginContainerImpl& plugin) {
+      plugin.UpdateRenderThrottlingStatus(
           IsHiddenForThrottling(), IsSubtreeThrottled(), IsDisplayLocked());
-    }
+    });
   }
 }
 
@@ -5566,38 +5677,55 @@ void LocalFrameView::RemovePendingSnapUpdate(PaintLayerScrollableArea* object) {
   if (pending_snap_updates_) {
     pending_snap_updates_->erase(object);
   }
+  if (pending_perform_snap_) {
+    pending_perform_snap_->erase(object);
+  }
 }
 
 void LocalFrameView::ExecutePendingSnapUpdates() {
-  if (pending_snap_updates_) {
-    // Some scroll containers might be mid-scroll animation. Defer snapping
-    // those containers until after the scroll animation is done.
-    HeapHashSet<Member<PaintLayerScrollableArea>> deferred_updates;
+  if (pending_snap_updates_ && !pending_snap_updates_->empty()) {
+    // Move to a local set before iterating, since updating snap container data
+    // may detach layout objects and mutate `pending_snap_updates_`.
+    HeapHashSet<Member<PaintLayerScrollableArea>> snap_updates;
+    pending_snap_updates_->swap(snap_updates);
+
     // Iteration order of the objects doesn't matter as the snap-areas are
     // contained within each scroll-container.
-    for (PaintLayerScrollableArea* scrollable_area : *pending_snap_updates_) {
+    for (PaintLayerScrollableArea* scrollable_area : snap_updates) {
       auto* snap_container = scrollable_area->GetLayoutBox();
+      if (!snap_container) {
+        continue;
+      }
       DCHECK(snap_container->IsScrollContainer());
       if (SnapCoordinator::UpdateSnapContainerData(*snap_container)) {
-        if (!pending_perform_snap_) {
-          pending_perform_snap_ = MakeGarbageCollected<
-              GCedHeapHashSet<Member<PaintLayerScrollableArea>>>();
+        if (!scrollable_area->GetLayoutBox()) {
+          continue;
         }
         if (scrollable_area->HasRunningAnimation()) {
-          deferred_updates.insert(scrollable_area);
+          // Some scroll containers might be mid-scroll animation. Defer
+          // snapping those containers until after the scroll animation is done.
+          pending_snap_updates_->insert(scrollable_area);
         } else {
+          if (!pending_perform_snap_) {
+            pending_perform_snap_ = MakeGarbageCollected<
+                GCedHeapHashSet<Member<PaintLayerScrollableArea>>>();
+          }
           pending_perform_snap_->insert(scrollable_area);
         }
       }
     }
-    pending_snap_updates_->swap(deferred_updates);
   }
 
-  if (pending_perform_snap_ && !ShouldDeferLayoutSnap()) {
-    for (PaintLayerScrollableArea* scrollable_area : *pending_perform_snap_) {
+  if (pending_perform_snap_ && !pending_perform_snap_->empty() &&
+      !ShouldDeferLayoutSnap()) {
+    HeapHashSet<Member<PaintLayerScrollableArea>> perform_snap;
+    pending_perform_snap_->swap(perform_snap);
+    for (PaintLayerScrollableArea* scrollable_area : perform_snap) {
+      if (!scrollable_area->GetLayoutBox()) {
+        continue;
+      }
       scrollable_area->SnapAfterLayout();
     }
-    pending_perform_snap_->clear();
   }
 }
 

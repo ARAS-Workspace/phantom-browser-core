@@ -43,6 +43,7 @@ class GeolocationContext : public mojom::GeolocationContext {
       const url::Origin& origin,
       mojom::GeolocationPermissionLevel permission_level) override;
 
+  void SetPosition(mojom::GeopositionPtr position) override;
   void SetOverride(mojom::GeopositionResultPtr geoposition_result) override;
   void ClearOverride() override;
 
@@ -50,9 +51,14 @@ class GeolocationContext : public mojom::GeolocationContext {
   // is no longer safe to access |impl|.
   void OnConnectionError(GeolocationImpl* impl);
 
+  // Returns the position of SetPosition() with the time of now, or an error if
+  // there is none.
+  mojom::GeopositionResultPtr GetPosition() const;
+
  private:
   std::vector<std::unique_ptr<GeolocationImpl>> impls_;
 
+  mojom::GeopositionPtr position_;
   mojom::GeopositionResultPtr geoposition_override_;
 };
 

@@ -24,15 +24,20 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
+#include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/permissions/permission_recovery_success_rate_tracker.h"
+#include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/referrer.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/picture_in_picture_window_options/picture_in_picture_window_options.mojom.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/animation/animation_test_api.h"
@@ -493,16 +498,64 @@ TEST_F(DocumentPipFrameViewTest, OriginChipPresent) {
   EXPECT_TRUE(GetWindowTitle(frame_view));
 }
 
-// The window title shows the opener URL formatted the omnibox way: scheme and
-// trivial subdomain omitted, path preserved.
-TEST_F(DocumentPipFrameViewTest, WindowTitleShowsFormattedUrl) {
+// The window title shows only the host of the opener URL: scheme, trivial
+// subdomain and path omitted.
+TEST_F(DocumentPipFrameViewTest, WindowTitleShowsFormattedHost) {
   content::WebContentsTester::For(opener())->NavigateAndCommit(
       GURL("https://www.example.com/some/path?query=1"));
 
   auto* frame_view =
       CreatePipAndGetFrameView(/*disallow_return_to_opener=*/false);
 
-  EXPECT_EQ(std::u16string(u"example.com/some/path?query=1"),
+  EXPECT_EQ(std::u16string(u"example.com"),
+            GetWindowTitle(frame_view)->GetText());
+}
+
+// When a browser-initiated navigation is pending in the opener, the PiP window
+// title must show the opener's last committed URL rather than the pending URL
+// (crbug.com/577272290).
+TEST_F(DocumentPipFrameViewTest,
+       WindowTitleUsesLastCommittedUrlWhenNavigationPending) {
+  content::WebContentsTester::For(opener())->NavigateAndCommit(
+      GURL("https://www.example.com/page"));
+  opener()->GetController().LoadURL(
+      GURL("https://pending.example.org/"), content::Referrer(),
+      ui::PAGE_TRANSITION_TYPED, /*extra_headers=*/std::string());
+  ASSERT_TRUE(opener()->GetController().GetPendingEntry());
+  ASSERT_EQ(GURL("https://pending.example.org/"), opener()->GetVisibleURL());
+
+  auto* frame_view =
+      CreatePipAndGetFrameView(/*disallow_return_to_opener=*/false);
+
+  EXPECT_EQ(std::u16string(u"example.com"),
+            GetWindowTitle(frame_view)->GetText());
+}
+
+// When opened from chrome://newtab (or an extension New Tab Page override whose
+// virtual URL is chrome://newtab), the PiP window title displays the URL rather
+// than hiding it like the omnibox does (crbug.com/577264504).
+TEST_F(DocumentPipFrameViewTest, WindowTitleDisplaysNewTabPageUrl) {
+  content::WebContentsTester::For(opener())->NavigateAndCommit(
+      GURL("chrome://newtab"));
+
+  auto* frame_view =
+      CreatePipAndGetFrameView(/*disallow_return_to_opener=*/false);
+
+  EXPECT_EQ(std::u16string(u"phantom://newtab"),
+            GetWindowTitle(frame_view)->GetText());
+}
+
+// The PiP window title always trims the URL after the hostname, even when the
+// omnibox "Always show full URLs" preference is enabled.
+TEST_F(DocumentPipFrameViewTest, WindowTitleIgnoresPreventUrlElisionsPref) {
+  profile_.GetPrefs()->SetBoolean(omnibox::kPreventUrlElisionsInOmnibox, true);
+  content::WebContentsTester::For(opener())->NavigateAndCommit(
+      GURL("https://www.example.com/some/path?query=1#fragment"));
+
+  auto* frame_view =
+      CreatePipAndGetFrameView(/*disallow_return_to_opener=*/false);
+
+  EXPECT_EQ(std::u16string(u"example.com"),
             GetWindowTitle(frame_view)->GetText());
 }
 

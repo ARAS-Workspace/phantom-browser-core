@@ -148,7 +148,7 @@ std::string GetDesktopName(base::Environment* env) {
   if (name.has_value() && !name.value().empty()) {
     return name.value();
   }
-  return "chromium-browser.desktop";
+  return "phantom-browser.desktop";
 #endif
 }
 #endif  // BUILDFLAG(IS_LINUX)

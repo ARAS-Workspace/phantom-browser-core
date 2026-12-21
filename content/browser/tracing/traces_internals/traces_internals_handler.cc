@@ -26,7 +26,8 @@
 #include "third_party/perfetto/protos/perfetto/config/trace_config.gen.h"
 #include "third_party/snappy/src/snappy.h"
 #include "third_party/webrtc_overrides/init_webrtc.h"
-#include "v8/include/v8-trace-categories.h"
+// V8 lists this public header in a target that only V8 can depend on.
+#include "v8/include/v8-trace-categories.h"  // nogncheck
 
 namespace content {
 

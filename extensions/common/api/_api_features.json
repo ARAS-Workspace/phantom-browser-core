@@ -187,8 +187,7 @@
     "internal": true,
     "channel": "stable",
     "extension_types": ["platform_app", "extension"],
-    "contexts": "all",
-    "matches": ["<all_urls>"]
+    "contexts": ["privileged_extension"]
   },
   "fileSystem": {
     "dependencies": ["permission:fileSystem"],
@@ -220,17 +219,6 @@
         "chrome://password-change/*",
         "chrome://lock-reauth/*"
       ]
-    }, {
-      "internal": true,
-      "channel": "stable",
-      "contexts": [
-        "webui_untrusted"
-      ],
-      "matches": [
-        "chrome-untrusted://lens/*"
-      ],
-      // "desktop_android" is not supported.
-      "platforms": ["chromeos", "linux", "mac", "win"]
     }, {
       // This feature is used by the Controlled Frame API and is specifically
       // enabled by //chrome.
@@ -439,7 +427,24 @@
     "dependencies": ["manifest:mime_types_handler"],
     "contexts": ["privileged_extension"],
     // "desktop_android" is not supported.
-    "platforms": ["chromeos", "linux", "mac", "win"]
+    "platforms": ["chromeos", "linux", "mac", "win"],
+    // The public `mimeHandler` API made `mime_types_handler` available to
+    // any extension, so this API needs its own allowlist. It holds the
+    // hashed IDs of the extensions in `kMIMETypeHandlersAllowlist`.
+    // LINT.IfChange(MimeHandlerPrivateAllowlist)
+    "allowlist": [
+      // browser_tests
+      "787000072C6FBB934AF5A42275CDE73FC977D995",
+      // QuickOffice
+      "2FC374607C2DF285634B67C64A2E356C607091C3",
+      // QuickOffice component extension
+      "12E618C3C6E97495AAECF2AC12DEB082353241C6",
+      // QuickOffice Editor
+      "3727DD3E564B6055387425027AD74C58784ACC15",
+      // PDF
+      "CBCC42ABED43A4B58FE3810E62AFFA010EB0349F"
+    ]
+    // LINT.ThenChange(//extensions/common/manifest_handlers/mime_types_handler.cc:MimeTypeHandlersAllowlist)
   },
   "mojoPrivate": {
     "contexts": ["privileged_extension"],
@@ -842,15 +847,6 @@
       "chrome://lock-reauth/*"
     ]
   }, {
-    "internal": true,
-    "channel": "stable",
-    "contexts": [
-      "webui_untrusted"
-    ],
-    "matches": [
-      "chrome-untrusted://lens/*"
-    ]
-  }, {
     // This feature is used by the Controlled Frame API and is specifically
     // enabled by //chrome.
     "internal": true,
@@ -885,15 +881,6 @@
       "chrome://lock-reauth/*"
     ]
   }, {
-    "internal": true,
-    "channel": "stable",
-    "contexts": [
-      "webui_untrusted"
-    ],
-    "matches": [
-      "chrome-untrusted://lens/*"
-    ]
-  }, {
     // This feature is used by the Controlled Frame API and is specifically
     // enabled by //chrome.
     "internal": true,
@@ -922,14 +909,6 @@
       "chrome://oobe/*",
       "chrome://os-settings/*",
       "chrome://parent-access/*"
-    ]
-  }, {
-    "channel": "stable",
-    "contexts": [
-      "webui_untrusted"
-    ],
-    "matches": [
-      "chrome-untrusted://lens/*"
     ]
   }]
 }

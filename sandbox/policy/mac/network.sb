@@ -18,6 +18,9 @@
           (param (string-append network-service-storage-path-n (number->string i)))))
         (loop (+ i 1))))))
 
+; Disallow creating symbolic links.
+(deny file-write-create (vnode-type SYMLINK))
+
 ; DNS configuration watcher entries. This is a nesty mess of symlinks.
 (allow file-read*
   (path "/")

@@ -253,6 +253,17 @@ class PLATFORM_EXPORT NetworkStateNotifier {
   void SetSaveDataEnabledOverride(bool enabled);
   void ClearOverride();
 
+  // Whether the values are the ones of such an override. Can be called on any
+  // thread.
+  bool HasOverride() const {
+    base::AutoLock locker(lock_);
+    return has_override_;
+  }
+
+  // Calls the connection observers with the state as it is, after a change of
+  // the connection that sites read in place of it. That one is in WebSiteInfo.
+  void NotifySiteConnectionChange();
+
   // Must be called on the given task runner. An added observer must be removed
   // before the observer or its execution context goes away. It's possible for
   // an observer to be called twice for the same event if it is first removed

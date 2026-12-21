@@ -16,11 +16,13 @@
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
@@ -70,6 +72,36 @@ class WebUiThirdPartyNtpBrowserTest : public InProcessBrowserTest {
   test::ScopedPrewarmFeatureList scoped_prewarm_feature_list_{
       test::ScopedPrewarmFeatureList::PrewarmState::kDisabled};
 };
+
+// The page shows the ghost and has no element to act on, with a visited site in
+// the history.
+IN_PROC_BROWSER_TEST_F(WebUiThirdPartyNtpBrowserTest, ShowsOnlyTheGhost) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/simple.html")));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL(chrome::kChromeUINewTabPageThirdPartyURL)));
+
+  content::WebContents* tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  EXPECT_EQ("svg script", content::EvalJs(tab, R"(
+      Array.from(document.body.children, e => e.localName).join(' '))"));
+  EXPECT_EQ(0, content::EvalJs(tab, R"(
+      document.querySelectorAll('a, button, input, [tabindex]').length)"));
+
+  // The ghost is in the middle, inside the window, in the text color.
+  EXPECT_EQ(true, content::EvalJs(tab, R"(
+      (() => {
+        const ghost = document.querySelector('#ghost');
+        const rect = ghost.getBoundingClientRect();
+        const center = [rect.x + rect.width / 2, rect.y + rect.height / 2];
+        return rect.width > 0 && rect.x >= 0 && rect.y >= 0 &&
+            Math.abs(center[0] - innerWidth / 2) < 1 &&
+            Math.abs(center[1] - innerHeight / 2) < 1 &&
+            getComputedStyle(ghost).fill ===
+                getComputedStyle(document.documentElement).color;
+      })())"));
+}
 
 // Verify that the local third party NTP uses process-per-site.
 IN_PROC_BROWSER_TEST_F(WebUiThirdPartyNtpBrowserTest, ProcessPerSite) {

@@ -9,6 +9,7 @@
 #define CHROME_BROWSER_EXTENSIONS_API_DEBUGGER_DEBUGGER_API_H_
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -26,6 +27,13 @@ using extensions::api::debugger::DebuggerSession;
 
 namespace extensions {
 class ExtensionDevToolsClientHost;
+
+// Returns `extension_name` prepared for the warning shown while the extension
+// is debugging the browser: truncated to a maximum length, with any directional
+// formatting left open by the truncation terminated so that the name can't
+// visually reorder the rest of the warning. See https://crbug.com/514078071.
+std::u16string GetExtensionNameForDevToolsWarning(
+    std::u16string_view extension_name);
 
 class DebuggerFunction : public ExtensionFunction {
  protected:

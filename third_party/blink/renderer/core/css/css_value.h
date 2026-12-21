@@ -35,6 +35,7 @@ namespace blink {
 
 class Document;
 class Length;
+class ResourceFetcher;
 class TreeScope;
 
 class CORE_EXPORT CSSValue : public GarbageCollected<CSSValue> {
@@ -248,7 +249,7 @@ class CORE_EXPORT CSSValue : public GarbageCollected<CSSValue> {
 
   bool IsRepeatValue() const { return class_type_ == kRepeatClass; }
 
-  bool HasFailedOrCanceledSubresources() const;
+  bool HasFailedOrCanceledSubresources(ResourceFetcher*) const;
   bool MayContainUrl() const;
   void ReResolveUrl(const Document&) const;
 

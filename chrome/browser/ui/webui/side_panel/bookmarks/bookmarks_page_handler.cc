@@ -614,18 +614,21 @@ void BookmarksPageHandler::OpenBookmark(
     return;
   }
 
-  WindowOpenDisposition open_location = ui::DispositionFromClick(
-      click_modifiers->middle_button, click_modifiers->alt_key,
-      click_modifiers->ctrl_key, click_modifiers->meta_key,
-      click_modifiers->shift_key);
-  bookmarks::OpenAllIfAllowed(browser_window_interface_, {bookmark_node},
-                              open_location);
+  // Opening a bookmark may synchronously close the side panel and destroy
+  // `this`, so record metrics prior to open.
   base::RecordAction(base::UserMetricsAction("SidePanel.Bookmarks.Navigation"));
   RecordBookmarkLaunch(parent_folder_depth > 0
                            ? BookmarkLaunchLocation::kSidePanelSubfolder
                            : BookmarkLaunchLocation::kSidePanelFolder,
                        profile_metrics::GetBrowserProfileType(
                            browser_window_interface_->GetProfile()));
+
+  WindowOpenDisposition open_location = ui::DispositionFromClick(
+      click_modifiers->middle_button, click_modifiers->alt_key,
+      click_modifiers->ctrl_key, click_modifiers->meta_key,
+      click_modifiers->shift_key);
+  bookmarks::OpenAllIfAllowed(browser_window_interface_, {bookmark_node},
+                              open_location);
 }
 
 void BookmarksPageHandler::Undo() {

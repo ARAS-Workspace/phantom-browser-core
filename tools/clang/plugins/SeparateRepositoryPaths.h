@@ -20,8 +20,6 @@
 //      grep -v '^$' | \
 //      sort | uniq > ~/scratch/git-paths
 constexpr const char* const kSeparateRepositoryPaths[] = {
-    "chrome/app/theme/default_100_percent/google_chrome/",
-    "chrome/app/theme/default_200_percent/google_chrome/",
     "chrome/app/theme/google_chrome/",
     "chrome/browser/internal/",
     "chrome/browser/media/engagement_internal/",

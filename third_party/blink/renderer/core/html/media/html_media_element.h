@@ -106,6 +106,7 @@ class TextTrackList;
 class TimeRanges;
 class VideoTrack;
 class VideoTrackList;
+class UIEvent;
 class V8CanPlayTypeResult;
 class V8TextTrackKind;
 
@@ -201,6 +202,9 @@ class CORE_EXPORT HTMLMediaElement
       std::variant<MediaStreamDescriptor*, MediaSourceHandle*>;
   void SetSrcObjectVariant(SrcObjectVariant src_object_variant);
   SrcObjectVariant GetSrcObjectVariant() const;
+  bool HasSrcObject() const {
+    return src_object_stream_descriptor_ || src_object_media_source_handle_;
+  }
 
   enum NetworkState {
     kNetworkEmpty,
@@ -443,7 +447,8 @@ class CORE_EXPORT HTMLMediaElement
   bool IsValidBuiltinCommand(HTMLElement& invoker,
                              CommandEventType command) override;
   bool HandleCommandInternal(HTMLElement& invoker,
-                             CommandEventType command) override;
+                             CommandEventType command,
+                             UIEvent* activate_event) override;
 
   // media::RemotePlaybackClientWrapper overrides:
   std::string GetActivePresentationId() override;
@@ -468,6 +473,7 @@ class CORE_EXPORT HTMLMediaElement
   HTMLMediaElement(const QualifiedName&, Document&);
   ~HTMLMediaElement() override;
   void Dispose();
+  bool IsDisposing() const { return is_disposing_; }
 
   // Returns a constant reference to the HeapMojoAssociatedRemoteSet holding all
   // the bound remotes for the media::mojom::blink::MediaPlayerObserver
@@ -520,6 +526,7 @@ class CORE_EXPORT HTMLMediaElement
   LazyMediaLoadState GetLazyMediaLoadState() const {
     return lazy_media_load_state_;
   }
+  bool LoadIsDeferred() const;
 
  private:
   // Friend class for testing.
@@ -705,6 +712,7 @@ class CORE_EXPORT HTMLMediaElement
   void LoadNextSourceChild();
   void ClearMediaPlayer();
   void ClearMediaPlayerAndAudioSourceProviderClientWithoutLocking();
+  void ResetActiveLoadIfNeeded();
   bool HavePotentialSourceChild();
   void NoneSupported(const String&);
   void MediaEngineError(MediaError*);
@@ -717,7 +725,6 @@ class CORE_EXPORT HTMLMediaElement
   void MediaLoadingFailed(WebMediaPlayer::NetworkState, const String&);
 
   // deferred loading (preload=none)
-  bool LoadIsDeferred() const;
   void DeferLoad();
   void CancelDeferredLoad();
   void StartDeferredLoad();
@@ -1112,6 +1119,8 @@ class CORE_EXPORT HTMLMediaElement
       HeapMojoAssociatedReceiverSet<media::mojom::blink::MediaPlayer,
                                     HTMLMediaElement>>>
       media_player_receiver_set_;
+
+  bool is_disposing_ = false;
 };
 
 template <>

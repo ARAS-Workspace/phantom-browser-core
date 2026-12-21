@@ -28,6 +28,14 @@
         sub-label="$i18n{siteSettingsSublabel}"
         on-click="onSiteSettingsLinkRowClick_"
         role-description="$i18n{subpageArrowRoleDescription}"></cr-link-row>
+    <cr-link-row id="siteInfoLinkRow" start-icon="cr:computer"
+        class="hr" label="$i18n{siteInfoTitle}"
+        sub-label="[[getSiteInfoSubLabel_(siteInfoChangedCount_)]]"
+        on-click="onSiteInfoClick_"></cr-link-row>
+    <template is="dom-if" if="[[showSiteInfoDialog_]]" restamp>
+      <settings-site-info-dialog on-close="onSiteInfoDialogClosed_">
+      </settings-site-info-dialog>
+    </template>
     <cr-toast id="deleteBrowsingDataToast" duration="5000">
       <div>[[dbdDeletionConfirmationToastLabel_]]</div>
     </cr-toast>

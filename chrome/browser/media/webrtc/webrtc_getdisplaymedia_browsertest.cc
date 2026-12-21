@@ -1001,6 +1001,22 @@ IN_PROC_BROWSER_TEST_P(GetDisplayMediaHiDpiBrowserTest, Capture) {
   // The HiDPI scale change only occurs once the capture has actually started
   // and the size information was propagated back to the browser process.
   // Waiting for the video to start playing helps ensure that this is the case.
+  // The page captures itself and has no animation: once the mirrored image
+  // settles, its frames are identical and the video detector reads them as a
+  // stalled video. A fixed square that changes color on each animation frame
+  // keeps the captured content moving without changing the layout.
+  ASSERT_TRUE(content::ExecJs(Tab(), R"(
+      const square = document.createElement('div');
+      square.style.cssText =
+          'position: fixed; left: 0; top: 0; width: 64px; height: 64px;';
+      document.body.appendChild(square);
+      let hue = 0;
+      (function paint() {
+        hue = (hue + 37) % 360;
+        square.style.backgroundColor = `hsl(${hue}, 100%, 50%)`;
+        requestAnimationFrame(paint);
+      })();
+  )"));
   StartDetectingVideo(Tab(), "video");
   WaitForVideoToPlay(Tab());
 

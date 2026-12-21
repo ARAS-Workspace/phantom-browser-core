@@ -21,6 +21,7 @@ import {PrefsMixin} from '/shared/settings/prefs/prefs_mixin.js';
 import type {CrLinkRowElement} from 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
 import type {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 import {I18nMixin} from 'chrome://resources/cr_elements/i18n_mixin.js';
+import {WebUiListenerMixin} from 'chrome://resources/cr_elements/web_ui_listener_mixin.js';
 import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
 import {afterNextRender, PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -34,17 +35,20 @@ import {SettingsViewMixin} from '../settings_page/settings_view_mixin.js';
 import {CookieControlsMode} from '../site_settings/constants.js';
 
 import {getTemplate} from './privacy_page.html.js';
+import {SiteInfoBrowserProxyImpl} from './site_info_browser_proxy.js';
 
 export interface SettingsPrivacyPageElement {
   $: {
     clearBrowsingData: CrLinkRowElement,
+    siteInfoLinkRow: CrLinkRowElement,
     siteSettingsLinkRow: CrLinkRowElement,
     securityLinkRow: CrLinkRowElement,
   };
 }
 
 const SettingsPrivacyPageElementBase =
-    SettingsViewMixin(RouteObserverMixin(I18nMixin(PrefsMixin(PolymerElement))));
+    SettingsViewMixin(RouteObserverMixin(
+        WebUiListenerMixin(I18nMixin(PrefsMixin(PolymerElement)))));
 
 export class SettingsPrivacyPageElement extends SettingsPrivacyPageElementBase {
   static get is() {
@@ -58,6 +62,16 @@ export class SettingsPrivacyPageElement extends SettingsPrivacyPageElementBase {
   static get properties() {
     return {
       showClearBrowsingDataDialog_: Boolean,
+
+      showSiteInfoDialog_: {
+        type: Boolean,
+        value: false,
+      },
+
+      siteInfoChangedCount_: {
+        type: Number,
+        value: 0,
+      },
 
       // The label of the confirmation toast that is displayed after deletion
       // from 'Delete Browsing data' is completed.
@@ -74,11 +88,23 @@ export class SettingsPrivacyPageElement extends SettingsPrivacyPageElementBase {
   }
 
   declare private showClearBrowsingDataDialog_: boolean;
+  declare private showSiteInfoDialog_: boolean;
+  declare private siteInfoChangedCount_: number;
   declare private dbdDeletionConfirmationToastLabel_: string;
   declare private shouldShowDbdDeletionConfirmationToast_: boolean;
 
   private metricsBrowserProxy_: MetricsBrowserProxy =
       MetricsBrowserProxyImpl.getInstance();
+
+  override connectedCallback() {
+    super.connectedCallback();
+
+    const setCount = (count: number) => {
+      this.siteInfoChangedCount_ = count;
+    };
+    this.addWebUiListener('site-info-changed-count', setCount);
+    SiteInfoBrowserProxyImpl.getInstance().getChangedCount().then(setCount);
+  }
 
   override currentRouteChanged(newRoute: Route, oldRoute?: Route) {
     super.currentRouteChanged(newRoute, oldRoute);
@@ -120,6 +146,20 @@ export class SettingsPrivacyPageElement extends SettingsPrivacyPageElementBase {
 
   private onSiteSettingsLinkRowClick_() {
     Router.getInstance().navigateTo(routes.SITE_SETTINGS);
+  }
+
+  private getSiteInfoSubLabel_(count: number): string {
+    return count ? this.i18n('siteInfoChangedCount', String(count)) :
+                   this.i18n('siteInfoSubLabel');
+  }
+
+  private onSiteInfoClick_() {
+    this.showSiteInfoDialog_ = true;
+  }
+
+  private onSiteInfoDialogClosed_() {
+    this.showSiteInfoDialog_ = false;
+    focusWithoutInk(this.$.siteInfoLinkRow);
   }
 
   private onSecurityPageClick_() {

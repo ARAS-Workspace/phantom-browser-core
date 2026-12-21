@@ -9,6 +9,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/user_metrics.h"
+#include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/custom_handlers/protocol_handler_registry.h"
 #include "components/permissions/permission_decision.h"
@@ -19,6 +20,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace custom_handlers {
 
@@ -26,13 +28,13 @@ RegisterProtocolHandlerPermissionRequest::
     RegisterProtocolHandlerPermissionRequest(
         custom_handlers::ProtocolHandlerRegistry* registry,
         const ProtocolHandler& handler,
-        GURL url,
+        const url::Origin& requesting_origin,
         base::ScopedClosureRunner fullscreen_block)
     : PermissionRequest(
           std::make_unique<permissions::PermissionRequestData>(
               permissions::RequestType::kRegisterProtocolHandler,
               /*user_gesture=*/false,
-              url.DeprecatedGetOriginAsURL()),
+              requesting_origin.GetURL()),
           base::BindRepeating(
               &RegisterProtocolHandlerPermissionRequest::PermissionDecided,
               base::Unretained(this))),
@@ -57,13 +59,22 @@ bool RegisterProtocolHandlerPermissionRequest::IsDuplicateOf(
 std::u16string
 RegisterProtocolHandlerPermissionRequest::GetMessageTextFragment() const {
   ProtocolHandler old_handler = registry_->GetHandlerFor(handler_.protocol());
+  std::u16string protocol_name = handler_.GetProtocolDisplayName();
+  if (!url::IsSameOriginWith(handler_.url(), requesting_origin())) {
+    // The prompt names the requesting origin, so also show the host that will
+    // handle the links when it is a different one.
+    protocol_name =
+        base::StrCat({protocol_name, u" (",
+                      base::UTF8ToUTF16(handler_.url().host()), u")"});
+  }
+
   return old_handler.IsEmpty()
              ? l10n_util::GetStringFUTF16(
                    IDS_REGISTER_PROTOCOL_HANDLER_CONFIRM_FRAGMENT,
-                   handler_.GetProtocolDisplayName())
+                   protocol_name)
              : l10n_util::GetStringFUTF16(
                    IDS_REGISTER_PROTOCOL_HANDLER_CONFIRM_REPLACE_FRAGMENT,
-                   handler_.GetProtocolDisplayName(),
+                   protocol_name,
                    base::UTF8ToUTF16(old_handler.url().host()));
 }
 

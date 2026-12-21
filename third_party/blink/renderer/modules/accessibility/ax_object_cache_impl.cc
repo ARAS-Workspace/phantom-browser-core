@@ -903,6 +903,8 @@ void AXObjectCacheImpl::Dispose() {
   weak_factory_for_serialization_pipeline_.Invalidate();
   weak_factory_for_loc_updates_pipeline_.Invalidate();
 
+  dirty_radio_button_peers_.clear();
+
   lifecycle_.AdvanceTo(AXObjectCacheLifecycle::kDisposed);
 }
 
@@ -1842,7 +1844,7 @@ void AXObjectCacheImpl::RemoveFromRadioButtonGroupCache(AXID ax_id) {
         if (peer_id != ax_id) {
           if (AXObject* peer = ObjectFromAXID(peer_id)) {
             if (lifecycle().StateAllowsImmediateTreeUpdates()) {
-              MarkAXObjectDirtyWithCleanLayout(peer);
+              dirty_radio_button_peers_.insert(peer_id);
             } else {
               MarkAXObjectDirty(peer);
             }
@@ -1856,12 +1858,27 @@ void AXObjectCacheImpl::RemoveFromRadioButtonGroupCache(AXID ax_id) {
         if (AXObject* radio_obj = Get(radio)) {
           if (radio_obj != obj) {
             if (lifecycle().StateAllowsImmediateTreeUpdates()) {
-              MarkAXObjectDirtyWithCleanLayout(radio_obj);
+              dirty_radio_button_peers_.insert(radio_obj->AXObjectID());
             } else {
               MarkAXObjectDirty(radio_obj);
             }
           }
         }
+      }
+    }
+  }
+}
+
+void AXObjectCacheImpl::MarkRadioButtonPeersDirty() {
+  // Marking a peer dirty can remove objects and record more peers, so process
+  // until none remain.
+  while (!dirty_radio_button_peers_.empty()) {
+    HashSet<AXID> peer_ids;
+    peer_ids.swap(dirty_radio_button_peers_);
+    for (AXID peer_id : peer_ids) {
+      if (AXObject* peer = ObjectFromAXID(peer_id);
+          peer && !peer->IsDetached()) {
+        MarkAXObjectDirtyWithCleanLayout(peer);
       }
     }
   }
@@ -1939,6 +1956,10 @@ void AXObjectCacheImpl::Remove(AXID ax_id, bool notify_parent) {
 #if AX_FAIL_FAST_BUILD()
   DCHECK(!nodes_requiring_cache_update_.Contains(ax_id));
 #endif
+  if (!in_remove_subtree_ && relation_cache_ &&
+      lifecycle_.StateAllowsImmediateTreeUpdates() && !IsDisposing()) {
+    relation_cache_->RestorePendingParents();
+  }
 }
 
 void AXObjectCacheImpl::Remove(LayoutObject* layout_object,
@@ -2094,11 +2115,21 @@ void AXObjectCacheImpl::RemoveIncludedSubtree(AXObject* object,
     return;
   }
 
-  for (const auto& ax_child : object->CachedChildrenIncludingIgnored()) {
-    RemoveIncludedSubtree(ax_child, /* remove_root */ true);
+  {
+    base::AutoReset<bool> in_remove_subtree(&in_remove_subtree_, true);
+    for (const auto& ax_child :
+         object->GuardedCachedChildrenIncludingIgnored()) {
+      RemoveIncludedSubtree(ax_child, /*remove_root=*/true);
+    }
+    // Removing the children can remove |object|.
+    if (remove_root && !object->IsDetached()) {
+      Remove(object, /*notify_parent=*/false);
+    }
   }
-  if (remove_root) {
-    Remove(object, /* notify_parent */ false);
+
+  if (!in_remove_subtree_ && relation_cache_ &&
+      lifecycle_.StateAllowsImmediateTreeUpdates()) {
+    relation_cache_->RestorePendingParents();
   }
 }
 
@@ -2126,9 +2157,17 @@ void AXObjectCacheImpl::RemoveSubtree(const Node* node) {
 void AXObjectCacheImpl::RemoveSubtree(const Node* node,
                                       bool remove_root,
                                       bool notify_parent) {
-  HashSet<AXID> removing_subtree_axids;
-  RemoveSubtreeInternal(node, remove_root, notify_parent,
-                        removing_subtree_axids);
+  {
+    base::AutoReset<bool> in_remove_subtree(&in_remove_subtree_, true);
+    HashSet<AXID> removing_subtree_axids;
+    RemoveSubtreeInternal(node, remove_root, notify_parent,
+                          removing_subtree_axids);
+  }
+
+  if (!in_remove_subtree_ && relation_cache_ &&
+      lifecycle_.StateAllowsImmediateTreeUpdates()) {
+    relation_cache_->RestorePendingParents();
+  }
 }
 
 void AXObjectCacheImpl::RemoveSubtreeInternal(
@@ -2167,7 +2206,14 @@ void AXObjectCacheImpl::RemoveSubtreeInternal(
       // **important**: this call must come before the node traversal remove
       // below since that could remove a child which would cause it to not point
       // to its image parent, making it impossible to notify the parent.
-      NotifyParentChildrenChanged(image_ax_object);
+      if (lifecycle_.GetState() ==
+          AXObjectCacheLifecycle::kProcessDeferredUpdates) {
+        if (AXObject* ancestor = InvalidateChildren(image_ax_object)) {
+          ancestor->ChildrenChangedWithCleanLayout();
+        }
+      } else {
+        NotifyParentChildrenChanged(image_ax_object);
+      }
     }
   }
 
@@ -2184,7 +2230,8 @@ void AXObjectCacheImpl::RemoveSubtreeInternal(
 
   // When removing children, use the cached children to avoid creating a child
   // just to destroy it.
-  for (AXObject* ax_included_child : object->CachedChildrenIncludingIgnored()) {
+  for (AXObject* ax_included_child :
+       object->GuardedCachedChildrenIncludingIgnored()) {
     if (ax_included_child->ParentObjectIfPresent() != object) {
       continue;
     }
@@ -2200,6 +2247,11 @@ void AXObjectCacheImpl::RemoveSubtreeInternal(
     } else {
       RemoveIncludedSubtree(ax_included_child, /* remove_root */ true);
     }
+  }
+
+  // Removing the children can remove |object|.
+  if (object->IsDetached()) {
+    return;
   }
 
   // The code below uses ChildrenChangedWithCleanLayout() instead of
@@ -3712,6 +3764,11 @@ bool AXObjectCacheImpl::CommitAXUpdates(Document& document, bool force) {
         MarkDocumentDirtyWithCleanLayout();
         mark_all_dirty_ = false;
       }
+      relation_cache_->ProcessUpdatesWithCleanLayout();
+
+      // Now that tree updates and aria-owns relations have been processed, mark
+      // the radio buttons that lost a group member dirty.
+      MarkRadioButtonPeersDirty();
 
       CHECK(tree_update_callback_queue_main_.empty());
       CHECK(tree_update_callback_queue_popup_.empty());
@@ -5800,8 +5857,11 @@ void AXObjectCacheImpl::MarkAXSubtreeDirtyWithCleanLayout(AXObject* obj) {
     return;
   }
   if (!obj->IsIncludedInTree()) {
-    for (const auto& included_child : obj->ChildrenIncludingIgnored()) {
-      MarkAXSubtreeDirtyWithCleanLayout(included_child);
+    HeapVector<Member<AXObject>> children = obj->ChildrenIncludingIgnored();
+    for (AXObject* included_child : children) {
+      if (!included_child->IsDetached()) {
+        MarkAXSubtreeDirtyWithCleanLayout(included_child);
+      }
     }
     return;
   }
@@ -5969,6 +6029,9 @@ void AXObjectCacheImpl::RestoreParentOrPruneWithCleanLayout(Node* child_node) {
       // Mark the parent dirty so it picks up this child on next update.
       if (parent) {
         ChildrenChangedWithCleanLayout(parent);
+        if (!parent->IsDetached() && !parent->IsMissingParent()) {
+          parent->UpdateChildrenIfNecessary();
+        }
       }
       return;
     }

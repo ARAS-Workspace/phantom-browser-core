@@ -104,6 +104,7 @@
 #include "third_party/blink/renderer/core/html/custom/custom_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
 #include "third_party/blink/renderer/core/html/html_dialog_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
@@ -1530,9 +1531,20 @@ bool Node::ShouldSkipMarkingStyleDirty() const {
     }
     // This is an element outside the flat tree without a parent. Should only
     // mark dirty if it has a computed style.
-    return !element->GetComputedStyle();
+    //
+    // We may end up with a ComputedStyle outside the flat tree for moveBefore
+    // if we move an element under a shadow host or a slot while slot assignment
+    // is pending recalc. If the element remains outside the flat tree after
+    // slot assignment recalc, it will be detached there.
+    const Element* parent = parentElement();
+    if (parent && parent->GetComputedStyle() &&
+        (GetSlotAssignmentRoot() ||
+         ToHTMLSlotElementIfSupportsAssignmentOrNull(*parent))) {
+      return !element->GetComputedStyle();
+    }
   }
-  // Text nodes outside the flat tree do not need to be marked for style recalc.
+  // Node is outside the flat tree and does not need to be marked for style
+  // recalc.
   return true;
 }
 
@@ -3054,6 +3066,14 @@ void Node::WillMoveToNewDocument(Document& new_document) {
   Document& old_document = GetDocument();
   DCHECK_NE(&old_document, &new_document);
 
+  // A disconnected <input> can have an open popup via showPicker() that is not
+  // closed by RemovedFrom() or DetachLayoutTree(). Close it here rather than in
+  // HTMLInputElement::DidMoveToNewDocument() so popup teardown (such as
+  // AXObjectCache cleanup) runs while GetDocument() is still `old_document`.
+  if (auto* input = DynamicTo<HTMLInputElement>(this)) {
+    input->ClosePopupView();
+  }
+
   // In rare situations, this node may be the focused element of the old
   // document. In this case, we need to clear the focused element of the old
   // document, and since we are currently in an event forbidden scope, we can't
@@ -3793,20 +3813,18 @@ void Node::FlatTreeParentChanged() {
       // will skip MarkAncestorsWithChildNeedsStyleRecalc() if the node was
       // already dirty.
       MarkAncestorsWithChildNeedsStyleRecalc();
-    } else {
-      // We retain the ComputedStyles for elements moved with moveBefore(), but
-      // need to invalidate all styles in the subtree since any element in the
-      // subtree may have styles changed via e.g. selector matching changes or
-      // @container query changes. Also, DynamicRestyleFlags potentially need
-      // updating, which happens during style recalc.
-      StyleChangeType change_type =
-          GetDocument().StatePreservingAtomicMoveInProgress()
-              ? kSubtreeStyleChange
-              : kLocalStyleChange;
-      SetNeedsStyleRecalc(change_type,
-                          StyleChangeReasonForTracing::Create(
-                              style_change_reason::kFlatTreeChange));
     }
+    // We retain the ComputedStyles for elements moved with moveBefore(), but
+    // need to invalidate all styles in the subtree since any element in the
+    // subtree may have styles changed via e.g. selector matching changes or
+    // @container query changes. Also, DynamicRestyleFlags potentially need
+    // updating, which happens during style recalc.
+    StyleChangeType change_type =
+        GetDocument().StatePreservingAtomicMoveInProgress()
+            ? kSubtreeStyleChange
+            : kLocalStyleChange;
+    SetNeedsStyleRecalc(change_type, StyleChangeReasonForTracing::Create(
+                                         style_change_reason::kFlatTreeChange));
     // We also need to force a layout tree re-attach since the layout tree
     // parent box may have changed.
     SetForceReattachLayoutTree();

@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/dom/node_rare_data.h"
 
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/core/animation/element_animations.h"
 #include "third_party/blink/renderer/core/animation/scroll_timeline.h"
 #include "third_party/blink/renderer/core/css/container_query_data.h"
@@ -80,8 +81,9 @@ NodeRareData* NodeRareData::SetField(FieldId field_id,
       // reallocate.
       size_t new_size = std::max<size_t>(current_size * 2, 1);
       vec = MakeGarbageCollected<NodeRareData>(
-          AdditionalBytes(kSlotSizeBytes * new_size), PassKey(),
-          std::move(*this));
+          AdditionalBytes(
+              base::checked_cast<uint32_t>(kSlotSizeBytes * new_size)),
+          PassKey(), std::move(*this));
     }
 
     // Update the bitfield first, so that if we're tracing in parallel,
@@ -401,8 +403,9 @@ NodeRareData::EnsureElementInternals(HTMLElement& target) {
 }
 
 std::pair<std::reference_wrapper<DisplayLockContext>, NodeRareData*>
-NodeRareData::EnsureDisplayLockContext(Element* element) {
-  return EnsureField<DisplayLockContext>(FieldId::kDisplayLockContext, element);
+NodeRareData::SetDisplayLockContext(DisplayLockContext& context) {
+  CHECK(!GetDisplayLockContext());
+  return {context, SetField(FieldId::kDisplayLockContext, &context)};
 }
 DisplayLockContext* NodeRareData::GetDisplayLockContext() const {
   return static_cast<DisplayLockContext*>(

@@ -91,6 +91,10 @@ const CompositorRenderPass& ResolvedPassData::render_pass() const {
   return *fixed_.render_pass;
 }
 
+bool ResolvedPassData::HasCopyOutputRequests() const {
+  return !fixed_.original_render_pass->copy_requests.empty();
+}
+
 void ResolvedPassData::CopyAndResetPersistentPassData() {
   previous_persistent_data_ = current_persistent_data_;
   current_persistent_data_ = PersistentPassData();
@@ -100,10 +104,12 @@ void ResolvedPassData::SetCompositorRenderPass(CompositorRenderPass* pass) {
   CHECK(pass);
   CHECK_EQ(pass->id, fixed_.render_pass_id);
   fixed_.render_pass = pass;
+  fixed_.original_render_pass = pass;
 }
 
 void ResolvedPassData::ResetCompositorRenderPass() {
   fixed_.render_pass = nullptr;
+  fixed_.original_render_pass = nullptr;
 }
 
 ResolvedFrameData::ResolvedFrameData(DisplayResourceProvider* resource_provider,
@@ -114,7 +120,7 @@ ResolvedFrameData::ResolvedFrameData(DisplayResourceProvider* resource_provider,
       surface_id_(surface->surface_id()),
       surface_(surface),
       previous_frame_index_(previous_frame_index),
-      prev_root_pass_id_(prev_root_pass_id) {
+      root_pass_id_(prev_root_pass_id) {
   DCHECK(resource_provider_);
   DCHECK(surface_);
 
@@ -160,7 +166,7 @@ void ResolvedFrameData::UpdateForAggregation(
     UpdateActiveFrame(render_pass_id_generator);
   } else if (is_valid()) {
     // The same active CompositorFrame as last aggregation.
-    ReuseActiveFrame();
+    ReuseActiveFrame(render_pass_id_generator);
   }
 }
 
@@ -211,14 +217,21 @@ void ResolvedFrameData::UpdateActiveFrame(
     FixedPassData fixed;
 
     fixed.render_pass = render_pass.get();
+    fixed.original_render_pass = render_pass.get();
 
     AggregatedRenderPassId& remapped_id = aggregated_id_map_[render_pass->id];
     if (remapped_id.is_null()) {
-      if (is_root && !prev_root_pass_id_.is_null()) {
-        remapped_id = prev_root_pass_id_;
+      if (is_root && !root_pass_id_.is_null()) {
+        remapped_id = root_pass_id_;
       } else {
         remapped_id = render_pass_id_generator.GenerateNextId();
       }
+    } else if (!is_root && remapped_id == root_pass_id_) {
+      // The CompositorRenderPassId from last frames root render pass was reused
+      // for a non-root render pass this frame. Keep using `root_pass_id_` for
+      // the root, to avoid unnecessary backing reallocations, and assign a new
+      // id to this render pass.
+      remapped_id = render_pass_id_generator.GenerateNextId();
     }
     fixed.remapped_id = remapped_id;
     fixed.is_root = is_root;
@@ -284,7 +297,7 @@ void ResolvedFrameData::UpdateActiveFrame(
 
   // Clear id mappings that weren't used in this frame.
   base::EraseIf(aggregated_id_map_, [this](auto& entry) {
-    return render_pass_id_map_.find(entry.first) == render_pass_id_map_.end();
+    return !render_pass_id_map_.contains(entry.first);
   });
 
   valid_ = true;
@@ -336,8 +349,8 @@ void ResolvedFrameData::UpdateOffsetTags(OffsetTagLookupFn lookup_value_fn) {
     // cleared elsewhere they can be reused.
     CHECK_EQ(offset_tag_render_passes_.size(), resolved_passes_.size());
     for (size_t i = 0; i < offset_tag_render_passes_.size(); ++i) {
-      resolved_passes_[i].SetCompositorRenderPass(
-          offset_tag_render_passes_[i].get());
+      resolved_passes_[i].fixed_.render_pass =
+          offset_tag_render_passes_[i].get();
     }
     // Skip running RecomputeOffsetTagDamage() since nothing changed since
     // last frame and there is no added damage.
@@ -572,6 +585,18 @@ const ResolvedPassData& ResolvedFrameData::GetRootRenderPassData() const {
   return resolved_passes_.back();
 }
 
+AggregatedRenderPassId ResolvedFrameData::TakeRootRenderPassId() {
+  DCHECK(valid_);
+  if (used_in_aggregation_) {
+    return AggregatedRenderPassId();
+  }
+
+  root_pass_id_ = AggregatedRenderPassId();
+  auto& root_pass = GetRootRenderPassData();
+  aggregated_id_map_.erase(root_pass.render_pass_id());
+  return std::exchange(root_pass.fixed_.remapped_id, AggregatedRenderPassId());
+}
+
 FrameDamageType ResolvedFrameData::GetFrameDamageType() const {
   DCHECK(valid_);
   DCHECK(used_in_aggregation_);
@@ -605,7 +630,8 @@ const gfx::Rect& ResolvedFrameData::GetOutputRect() const {
   return resolved_passes_.back().render_pass().output_rect;
 }
 
-void ResolvedFrameData::ReuseActiveFrame() {
+void ResolvedFrameData::ReuseActiveFrame(
+    AggregatedRenderPassId::Generator& render_pass_id_generator) {
   const CompositorRenderPassList& render_pass_list =
       surface_->GetActiveFrame().render_pass_list;
 
@@ -617,6 +643,16 @@ void ResolvedFrameData::ReuseActiveFrame() {
     const auto& render_pass = render_pass_list[i];
     CHECK_EQ(resolved_pass.render_pass_id(), render_pass->id);
     resolved_pass.SetCompositorRenderPass(render_pass.get());
+
+    if (resolved_pass.fixed_.remapped_id.is_null()) {
+      // The root render pass ID might have been assigned to a newer resolved
+      // frame from the same frame sink. Normally the old resolved frame won't
+      // be used again, but it was so a new ID must be assigned.
+      resolved_pass.fixed_.remapped_id =
+          render_pass_id_generator.GenerateNextId();
+      aggregated_id_map_[resolved_pass.render_pass_id()] =
+          resolved_pass.fixed_.remapped_id;
+    }
   }
 
   // OffsetTag containing rects are the same as last frame.

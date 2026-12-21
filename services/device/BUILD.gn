@@ -97,6 +97,7 @@ source_set("tests") {
     "generic_sensor/relative_orientation_euler_angles_fusion_algorithm_using_accelerometer_and_gyroscope_unittest.cc",
     "generic_sensor/relative_orientation_euler_angles_fusion_algorithm_using_accelerometer_unittest.cc",
     "generic_sensor/sensor_fusion_algorithm_using_accelerometer_unittest.cc",
+    "geolocation/geolocation_context_unittest.cc",
     "power_monitor/power_monitor_message_broadcaster_unittest.cc",
     "public/cpp/power_monitor/power_monitor_broadcast_source_unittest.cc",
     "vibration/vibration_manager_impl_unittest.cc",
@@ -126,6 +127,7 @@ source_set("tests") {
     "//services/network:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//url",
   ]
 
   if (enable_compute_pressure) {

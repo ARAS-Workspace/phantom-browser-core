@@ -636,6 +636,16 @@ void Geolocation::UpdateGeolocationState() {
     QueryNextPosition();
     updating_ = true;
   }
+  // The position does not change by itself, and the service answers a query once
+  // with it. The hint makes it answer the open query for a request that has no
+  // answer yet: one that comes with a watch, or from the callback of another
+  // request.
+  if (!one_shots_->IsEmpty() ||
+      std::ranges::any_of(watchers_->Notifiers(), [](const auto& notifier) {
+        return !notifier->InitialCallbackRun();
+      })) {
+    geolocation_->SetHighAccuracyHint(enable_high_accuracy_);
+  }
 }
 
 void Geolocation::StopUpdating() {

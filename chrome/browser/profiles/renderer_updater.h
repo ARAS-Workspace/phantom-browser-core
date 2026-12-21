@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/common/renderer_configuration.mojom-forward.h"
@@ -30,8 +31,7 @@ class RenderProcessHost;
 }
 
 // The RendererUpdater is responsible for updating renderers about state change.
-class RendererUpdater : public KeyedService
-{
+class RendererUpdater : public KeyedService {
  public:
   explicit RendererUpdater(Profile* profile);
   RendererUpdater(const RendererUpdater&) = delete;
@@ -58,12 +58,22 @@ class RendererUpdater : public KeyedService
   // Update all renderers due to a configuration change.
   void UpdateAllRenderers();
 
+  // Updates the storage quota and the position, which sites get from the
+  // browser process.
+  void UpdateStorageQuotaAndPosition();
+
+  // The dialog of the site info writes several prefs at once, for one update.
+  void OnSiteInfoChanged();
+
 #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
   // Creates bound session throttler parameters that are subset of the dynamic
   // renderer parameters.
   std::vector<chrome::mojom::BoundSessionThrottlerParamsPtr>
   GetBoundSessionThrottlerParams() const;
 #endif
+
+  // What sites read instead of the values of the computer.
+  chrome::mojom::SiteInfoPtr CreateSiteInfo() const;
 
   // Create renderer configuration that changes at runtime.
   chrome::mojom::DynamicParamsPtr CreateRendererDynamicParams() const;
@@ -83,6 +93,10 @@ class RendererUpdater : public KeyedService
   BooleanPrefMember force_google_safesearch_;
   IntegerPrefMember force_youtube_restrict_;
   StringPrefMember allowed_domains_for_apps_;
+  StringPrefMember accept_languages_;
+
+  bool is_site_info_update_pending_ = false;
+  base::WeakPtrFactory<RendererUpdater> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_PROFILES_RENDERER_UPDATER_H_

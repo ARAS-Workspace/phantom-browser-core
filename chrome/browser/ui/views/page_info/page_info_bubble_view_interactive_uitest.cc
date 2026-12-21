@@ -610,7 +610,8 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewInteractiveUiTest,
       CheckViewProperty(
           PermissionToggleRowView::kPermissionDisabledAtSystemLevelElementId,
           &views::StyledLabel::GetText,
-          u"To use your clipboard, give Chrome access in system settings."));
+          u"To use your clipboard, give Phantom Browser access in system "
+          u"settings."));
 }
 #endif  // BUILDFLAG(IS_MAC)
 

@@ -28,8 +28,6 @@ class GlobalPrivacyControlBrowserTest
       public ::testing::WithParamInterface<bool> {
  protected:
   void SetUp() override {
-    scoped_feature_list_.InitWithFeatureState(
-        blink::features::kGlobalPrivacyControlForce, GetParam());
     ContentBrowserTest::SetUp();
   }
 
@@ -194,23 +192,15 @@ IN_PROC_BROWSER_TEST_P(GlobalPrivacyControlBrowserTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          GlobalPrivacyControlBrowserTest,
-                         ::testing::Values(false, true));
+                         ::testing::Values(true));
 
 // Fixture to run renderer-source GPC tests with histogram subsampling disabled.
 class GlobalPrivacyControlSourceInRendererBrowserTest
     : public GlobalPrivacyControlBrowserTest {
  protected:
   void SetUp() override {
-    if (GetParam()) {
-      scoped_feature_list_.InitWithFeatures(
-          {blink::features::kGlobalPrivacyControlForce,
-           blink::features::kGlobalPrivacyControlAlwaysSample},
-          {});
-    } else {
-      scoped_feature_list_.InitWithFeatures(
-          {blink::features::kGlobalPrivacyControlAlwaysSample},
-          {blink::features::kGlobalPrivacyControlForce});
-    }
+    scoped_feature_list_.InitAndEnableFeature(
+        blink::features::kGlobalPrivacyControlAlwaysSample);
     ContentBrowserTest::SetUp();
   }
 
@@ -296,7 +286,7 @@ IN_PROC_BROWSER_TEST_P(GlobalPrivacyControlSourceInRendererBrowserTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          GlobalPrivacyControlSourceInRendererBrowserTest,
-                         ::testing::Values(false, true));
+                         ::testing::Values(true));
 
 }  // namespace
 }  // namespace content

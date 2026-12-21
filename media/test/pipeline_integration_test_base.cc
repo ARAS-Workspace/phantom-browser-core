@@ -145,7 +145,7 @@ class CrossOriginFileDataSourceWrapper : public CrossOriginDataSource {
   // FileDataSource-like initialization.
   bool Initialize(const base::FilePath& file_path) {
     std::string path_utf8 = file_path.AsUTF8Unsafe();
-    std::string url_str = "file://";
+    std::string url_str = "https://media.com";
     url_str += path_utf8;
     url_ = GURL(url_str);
     return file_data_source_.Initialize(file_path);
@@ -166,9 +166,8 @@ class TestDataSourceFactory : public CrossOriginDataSource::Factory {
                   callback) override {
     auto file_data_source =
         std::make_unique<CrossOriginFileDataSourceWrapper>();
-    base::FilePath file_path(
-        uri.GetContent()
-    );
+    // Strip the leading `media.com`.
+    base::FilePath file_path(uri.GetContent().erase(0, 9));
     CHECK(file_data_source->Initialize(file_path))
         << "Is " << file_path.value() << " missing?";
     std::move(callback).Run(std::move(file_data_source));
@@ -380,7 +379,7 @@ PipelineStatus PipelineIntegrationTestBase::StartPipelineWithHlsManifest(
   hashing_enabled_ = true;
 
   auto full_path = GetTestDataFilePath(filename);
-  std::string file_url = "file://" + full_path.MaybeAsASCII();
+  std::string file_url = "https://media.com" + full_path.MaybeAsASCII();
   GURL manifest_root{file_url};
 
   auto multibuffer_factory = std::make_unique<TestDataSourceFactory>();

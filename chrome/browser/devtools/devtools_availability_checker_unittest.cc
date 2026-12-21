@@ -272,9 +272,12 @@ TEST_F(DevToolsAvailabilityCheckerTest, ExtensionForceInstalledButAllowlisted) {
 }
 
 TEST_F(DevToolsAvailabilityCheckerTest, IsInspectionAllowedNullWebContents) {
-  // Passing nullptr for WebContents should default to allowed.
+  // Passing nullptr for WebContents or RenderFrameHost should default to
+  // allowed.
   EXPECT_TRUE(IsInspectionAllowed(profile_.get(),
                                   static_cast<content::WebContents*>(nullptr)));
+  EXPECT_TRUE(IsInspectionAllowed(
+      profile_.get(), static_cast<content::RenderFrameHost*>(nullptr)));
 }
 
 TEST_F(DevToolsAvailabilityCheckerTest, IsInspectionAllowedNullExtension) {
@@ -330,10 +333,13 @@ TEST_F(DevToolsAvailabilityCheckerTest, SubframeBlockedByBlocklistPolicy) {
           ->AppendChild("subframe");
   content::RenderFrameHostTester::For(subframe)
       ->InitializeRenderFrameIfNeeded();
-  content::NavigationSimulator::NavigateAndCommitFromDocument(
+  subframe = content::NavigationSimulator::NavigateAndCommitFromDocument(
       GURL("https://blocked.com/iframe"), subframe);
 
   EXPECT_FALSE(IsInspectionAllowed(profile_.get(), web_contents_.get()));
+  EXPECT_FALSE(IsInspectionAllowed(profile_.get(),
+                                   web_contents_->GetPrimaryMainFrame()));
+  EXPECT_FALSE(IsInspectionAllowed(profile_.get(), subframe));
 }
 
 TEST_F(DevToolsAvailabilityCheckerTest, SubframeAllowlistPrecedence) {

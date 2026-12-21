@@ -149,27 +149,6 @@ class TestGetParts(unittest.TestCase):
             | model.CodeSignOptions.HARDENED_RUNTIME,
             all_parts['helper-alerts'].options,
         )
-        self.assertEqual(
-            model.CodeSignOptions.RESTRICT
-            | model.CodeSignOptions.LIBRARY_VALIDATION
-            | model.CodeSignOptions.KILL
-            | model.CodeSignOptions.HARDENED_RUNTIME,
-            all_parts['app-mode-app'].options,
-        )
-        self.assertEqual(
-            model.CodeSignOptions.RESTRICT
-            | model.CodeSignOptions.LIBRARY_VALIDATION
-            | model.CodeSignOptions.KILL
-            | model.CodeSignOptions.HARDENED_RUNTIME,
-            all_parts['web-app-shortcut-copier'].options,
-        )
-        self.assertEqual(
-            model.CodeSignOptions.RESTRICT
-            | model.CodeSignOptions.LIBRARY_VALIDATION
-            | model.CodeSignOptions.KILL
-            | model.CodeSignOptions.HARDENED_RUNTIME,
-            all_parts['privileged-helper'].options,
-        )
 
 
 def _get_plist_read(other_version):
@@ -248,13 +227,12 @@ class TestSignChrome(unittest.TestCase):
             set(signed_paths),
         )
 
-        # Make sure that the framework, helper, and the app are the last three
-        # parts that are signed.
+        # Make sure that the framework and the app are the last two parts that
+        # are signed.
         self.assertEqual(
-            signed_paths[-3:],
+            signed_paths[-2:],
             [
                 'App Product.app/Contents/Frameworks/Product Framework.framework',
-                'App Product.app/Contents/Library/LaunchServices/test.signing.bundle_id.UpdaterPrivilegedHelper',
                 'App Product.app',
             ],
         )
@@ -379,13 +357,7 @@ class TestSignChrome(unittest.TestCase):
         signed_paths = [
             call[1][2].path for call in kwargs['sign_part'].mock_calls
         ]
-        self.assertEqual(
-            signed_paths,
-            [
-                'App Product.app/Contents/Library/LaunchServices/test.signing.bundle_id.UpdaterPrivilegedHelper',
-                'App Product.app',
-            ],
-        )
+        self.assertEqual(signed_paths, ['App Product.app'])
 
         self.assertEqual(
             kwargs['run_command'].mock_calls,

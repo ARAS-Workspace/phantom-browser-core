@@ -707,6 +707,13 @@ NetworkContext::NetworkContext(
       params_->bound_network);
   url_request_context_ = url_request_context_owner_.url_request_context.get();
 
+  for (const auto& entry : params_->socks5_proxy_credentials) {
+    url_request_context_->http_transaction_factory()
+        ->GetSession()
+        ->http_auth_cache()
+        ->SetSocks5ProxyCredentials(entry->proxy_server, entry->credentials);
+  }
+
   cookie_manager_ = std::make_unique<CookieManager>(
       url_request_context_, &first_party_sets_access_delegate_,
       std::move(session_cleanup_cookie_store),
@@ -1281,6 +1288,10 @@ void NetworkContext::ClearTrustTokenSessionOnlyData(
 
   DeleteCookiePredicate cookie_predicate =
       cookie_manager_->cookie_settings().CreateDeleteCookieOnExitPredicate();
+  if (!cookie_predicate) {
+    std::move(callback).Run(false);
+    return;
+  }
 
   auto store_predicate = base::BindRepeating(
       [](DeleteCookiePredicate predicate, const std::string& origin) {
@@ -2518,6 +2529,17 @@ void NetworkContext::AddAuthCacheEntry(
   std::move(callback).Run();
 }
 
+void NetworkContext::SetSocks5ProxyCredentials(
+    const net::HostPortPair& proxy_server,
+    const std::optional<net::AuthCredentials>& credentials,
+    SetSocks5ProxyCredentialsCallback callback) {
+  url_request_context_->http_transaction_factory()
+      ->GetSession()
+      ->http_auth_cache()
+      ->SetSocks5ProxyCredentials(proxy_server, credentials);
+  std::move(callback).Run();
+}
+
 void NetworkContext::SetCorsNonWildcardRequestHeadersSupport(bool value) {
   if (!base::FeatureList::IsEnabled(
           features::kCorsNonWildcardRequestHeadersSupport)) {
@@ -2584,6 +2606,11 @@ void NetworkContext::OnHttpAuthDynamicParamsChanged(
   url_matcher::util::AddAllowFiltersWithLimit(
       url_matcher_.get(), http_auth_dynamic_network_service_params
                               ->patterns_allowed_to_use_all_schemes);
+  proxy_url_matcher_ = std::make_unique<url_matcher::URLMatcher>();
+  url_matcher::util::AddAllowFiltersWithLimit(
+      proxy_url_matcher_.get(),
+      http_auth_dynamic_network_service_params
+          ->patterns_allowed_to_use_all_schemes_for_proxies);
   http_auth_merged_preferences_.set_http_auth_scheme_filter(
       base::BindRepeating(&NetworkContext::IsAllowedToUseAllHttpAuthSchemes,
                           base::Unretained(this)));
@@ -3155,6 +3182,10 @@ GURL NetworkContext::GetHSTSRedirectForPreconnect(const GURL& original_url) {
 void NetworkContext::DestroySocketManager(P2PSocketManager* socket_manager) {
   auto iter = socket_managers_.find(socket_manager);
   CHECK(iter != socket_managers_.end());
+  // Move out of `socket_managers_` before erasing so `~P2PSocketManager()`
+  // never runs while `flat_map::erase()` is mutating the container.
+  std::unique_ptr<P2PSocketManager> owned_socket_manager =
+      std::move(iter->second);
   socket_managers_.erase(iter);
 }
 #endif  // BUILDFLAG(IS_P2P_ENABLED)
@@ -3225,8 +3256,13 @@ void NetworkContext::FinishConstructingTrustTokenStore(
 }
 
 bool NetworkContext::IsAllowedToUseAllHttpAuthSchemes(
-    const url::SchemeHostPort& scheme_host_port) {
-  DCHECK(url_matcher_);
+    const url::SchemeHostPort& scheme_host_port,
+    net::HttpAuth::Target target) {
+  if (target == net::HttpAuth::AUTH_PROXY) {
+    CHECK(proxy_url_matcher_);
+    return !proxy_url_matcher_->MatchURL(scheme_host_port.GetURL()).empty();
+  }
+  CHECK(url_matcher_);
   return !url_matcher_->MatchURL(scheme_host_port.GetURL()).empty();
 }
 

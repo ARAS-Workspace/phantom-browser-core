@@ -84,6 +84,7 @@
 #include "chrome/browser/navigation_predictor/search_engine_preconnector.h"
 #include "chrome/browser/navigation_predictor/search_engine_preconnector_keyed_service_factory.h"
 #include "chrome/browser/net/profile_network_context_service_factory.h"
+#include "chrome/browser/net/proxy_credentials_service_factory.h"
 #include "chrome/browser/notifications/metrics/notification_metrics_logger_factory.h"
 #include "chrome/browser/notifications/notification_display_service_factory.h"
 #include "chrome/browser/notifications/notifier_state_tracker_factory.h"
@@ -264,6 +265,7 @@
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "apps/browser_context_keyed_service_factories.h"
 #include "chrome/browser/apps/platform_apps/browser_context_keyed_service_factories.h"
+#include "chrome/browser/controlled_frame/controlled_frame_media_permission_cache_factory.h"
 #include "chrome/browser/ui/web_applications/web_app_metrics_factory.h"
 #include "chrome/browser/web_applications/web_app_provider_factory.h"
 #include "components/webapps/isolated_web_apps/reading/response_reader_registry_factory.h"  // nogncheck
@@ -411,6 +413,9 @@ void ChromeBrowserMainExtraPartsProfiles::
   ConsentAuditorFactory::GetInstance();
 
   ContentIndexProviderFactory::GetInstance();
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+  controlled_frame::ControlledFrameMediaPermissionCacheFactory::GetInstance();
+#endif
   CookieSettingsFactory::GetInstance();
   metrics::CriticalUserJourneyServiceFactory::GetInstance();
   critical_actions::CriticalActionFactory::GetInstance();
@@ -527,6 +532,7 @@ void ChromeBrowserMainExtraPartsProfiles::
   PrivacyMetricsServiceFactory::GetInstance();
   PrivacySandboxServiceFactory::GetInstance();
   PrivacySandboxSettingsFactory::GetInstance();
+  phantom_proxy::ProxyCredentialsServiceFactory::GetInstance();
   ProfileNetworkContextServiceFactory::GetInstance();
   ProfileStatisticsFactory::GetInstance();
   ProtocolHandlerRegistryFactory::GetInstance();

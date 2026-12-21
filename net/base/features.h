@@ -35,6 +35,13 @@ NET_EXPORT BASE_DECLARE_FEATURE(kAsyncRetryOnTooManyConnectionErrors);
 // Disable H2 reprioritization, in order to measure its impact.
 NET_EXPORT BASE_DECLARE_FEATURE(kAvoidH2Reprioritization);
 
+// If enabled, when an HttpNetworkTransaction retries a request and the new
+// attempt uses a different proxy chain, the proxy auth controller is discarded,
+// as is server auth state for non-cryptographic schemes. Requests fail if this
+// discards auth state too many times. Also, 407 responses are rejected when not
+// talking to a proxy using GET.
+NET_EXPORT BASE_DECLARE_FEATURE(kClearAuthControllersOnProxyChange);
+
 // Derives Android connection type from NetworkCapabilities inside
 // NetworkCallbacks instead of calling synchronous ConnectivityManager methods.
 NET_EXPORT BASE_DECLARE_FEATURE(kDeriveConnectionTypeFromCapabilities);
@@ -658,6 +665,12 @@ NET_EXPORT BASE_DECLARE_FEATURE_PARAM(int,
 
 // If enabled, ignore Strict-Transport-Security for [*.]localhost hosts.
 NET_EXPORT BASE_DECLARE_FEATURE(kIgnoreHSTSForLocalhost);
+
+// If enabled, URLRequests for http, https, ws, and wss URLs whose hostnames are
+// not valid DNS names (per IsCanonicalizedHostCompliant()) fail with
+// ERR_INVALID_URL. Without this, such requests may still be sent through a
+// proxy, bypassing HSTS, which can't be applied to such hosts.
+NET_EXPORT BASE_DECLARE_FEATURE(kRejectNonCompliantHttpHosts);
 
 // If enabled, main frame navigation resources will be prioritized in Simple
 // Cache and SQL Cache. So they will be less likely to be evicted.

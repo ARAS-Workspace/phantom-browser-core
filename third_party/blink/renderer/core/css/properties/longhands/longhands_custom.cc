@@ -88,10 +88,14 @@
 #include "third_party/blink/renderer/platform/geometry/length.h"
 #include "third_party/blink/renderer/platform/graphics/color.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/text/platform_locale.h"
 #include "third_party/blink/renderer/platform/text/quotes_data.h"
+#include "third_party/blink/renderer/platform/wtf/leak_annotations.h"
+#include "third_party/blink/renderer/platform/wtf/std_lib_extras.h"
+#include "third_party/blink/renderer/platform/wtf/thread_specific.h"
 
 // Implementations of methods in Longhand subclasses that aren't generated.
 
@@ -413,9 +417,14 @@ const CSSValue* AnimationDelay::CSSValueFromComputedStyleInternal(
 }
 
 const CSSValue* AnimationDelay::InitialValue() const {
-  DEFINE_STATIC_LOCAL(const Persistent<CSSValue>, value,
-                      (ComputedStyleUtils::ValueForAnimationDelay(
-                          CSSTimingData::InitialDelayStart())));
+  DEFINE_THREAD_SAFE_STATIC_LOCAL(ThreadSpecific<Persistent<const CSSValue>>,
+                                  thread_specific_value, ());
+  Persistent<const CSSValue>& value = *thread_specific_value;
+  if (!value) [[unlikely]] {
+    value = ComputedStyleUtils::ValueForAnimationDelay(
+        CSSTimingData::InitialDelayStart());
+    LEAK_SANITIZER_IGNORE_OBJECT(&value);
+  }
   return value;
 }
 
@@ -509,10 +518,15 @@ const CSSValue* AnimationIterationCount::CSSValueFromComputedStyleInternal(
 }
 
 const CSSValue* AnimationIterationCount::InitialValue() const {
-  DEFINE_STATIC_LOCAL(
-      const Persistent<CSSValue>, value,
-      (CSSNumericLiteralValue::Create(CSSAnimationData::InitialIterationCount(),
-                                      CSSPrimitiveValue::UnitType::kNumber)));
+  DEFINE_THREAD_SAFE_STATIC_LOCAL(ThreadSpecific<Persistent<const CSSValue>>,
+                                  thread_specific_value, ());
+  Persistent<const CSSValue>& value = *thread_specific_value;
+  if (!value) [[unlikely]] {
+    value = CSSNumericLiteralValue::Create(
+        CSSAnimationData::InitialIterationCount(),
+        CSSPrimitiveValue::UnitType::kNumber);
+    LEAK_SANITIZER_IGNORE_OBJECT(&value);
+  }
   return value;
 }
 
@@ -1459,11 +1473,17 @@ const CSSValue* BorderImageOutset::CSSValueFromComputedStyleInternal(
 }
 
 const CSSValue* BorderImageOutset::InitialValue() const {
-  DEFINE_STATIC_LOCAL(const Persistent<CSSQuadValue>, value,
-                      (MakeGarbageCollected<CSSQuadValue>(
-                          CSSNumericLiteralValue::Create(
-                              0, CSSPrimitiveValue::UnitType::kInteger),
-                          CSSQuadValue::kSerializeAsQuad)));
+  DEFINE_THREAD_SAFE_STATIC_LOCAL(
+      ThreadSpecific<Persistent<const CSSQuadValue>>, thread_specific_value,
+      ());
+  Persistent<const CSSQuadValue>& value = *thread_specific_value;
+  if (!value) [[unlikely]] {
+    value = MakeGarbageCollected<CSSQuadValue>(
+        CSSNumericLiteralValue::Create(0,
+                                       CSSPrimitiveValue::UnitType::kInteger),
+        CSSQuadValue::kSerializeAsQuad);
+    LEAK_SANITIZER_IGNORE_OBJECT(&value);
+  }
   return value;
 }
 
@@ -1483,11 +1503,17 @@ const CSSValue* BorderImageRepeat::CSSValueFromComputedStyleInternal(
 }
 
 const CSSValue* BorderImageRepeat::InitialValue() const {
-  DEFINE_STATIC_LOCAL(const Persistent<CSSValuePair>, value,
-                      (MakeGarbageCollected<CSSValuePair>(
-                          CSSIdentifierValue::Create(CSSValueID::kStretch),
-                          CSSIdentifierValue::Create(CSSValueID::kStretch),
-                          CSSValuePair::kDropIdenticalValues)));
+  DEFINE_THREAD_SAFE_STATIC_LOCAL(
+      ThreadSpecific<Persistent<const CSSValuePair>>, thread_specific_value,
+      ());
+  Persistent<const CSSValuePair>& value = *thread_specific_value;
+  if (!value) [[unlikely]] {
+    value = MakeGarbageCollected<CSSValuePair>(
+        CSSIdentifierValue::Create(CSSValueID::kStretch),
+        CSSIdentifierValue::Create(CSSValueID::kStretch),
+        CSSValuePair::kDropIdenticalValues);
+    LEAK_SANITIZER_IGNORE_OBJECT(&value);
+  }
   return value;
 }
 
@@ -1509,14 +1535,20 @@ const CSSValue* BorderImageSlice::CSSValueFromComputedStyleInternal(
 }
 
 const CSSValue* BorderImageSlice::InitialValue() const {
-  DEFINE_STATIC_LOCAL(
-      const Persistent<cssvalue::CSSBorderImageSliceValue>, value,
-      (MakeGarbageCollected<cssvalue::CSSBorderImageSliceValue>(
-          MakeGarbageCollected<CSSQuadValue>(
-              CSSNumericLiteralValue::Create(
-                  100, CSSPrimitiveValue::UnitType::kPercentage),
-              CSSQuadValue::kSerializeAsQuad),
-          /* fill */ false)));
+  DEFINE_THREAD_SAFE_STATIC_LOCAL(
+      ThreadSpecific<Persistent<const cssvalue::CSSBorderImageSliceValue>>,
+      thread_specific_value, ());
+  Persistent<const cssvalue::CSSBorderImageSliceValue>& value =
+      *thread_specific_value;
+  if (!value) [[unlikely]] {
+    value = MakeGarbageCollected<cssvalue::CSSBorderImageSliceValue>(
+        MakeGarbageCollected<CSSQuadValue>(
+            CSSNumericLiteralValue::Create(
+                100, CSSPrimitiveValue::UnitType::kPercentage),
+            CSSQuadValue::kSerializeAsQuad),
+        /* fill */ false);
+    LEAK_SANITIZER_IGNORE_OBJECT(&value);
+  }
   return value;
 }
 
@@ -1559,11 +1591,17 @@ const CSSValue* BorderImageWidth::CSSValueFromComputedStyleInternal(
 }
 
 const CSSValue* BorderImageWidth::InitialValue() const {
-  DEFINE_STATIC_LOCAL(const Persistent<CSSQuadValue>, value,
-                      (MakeGarbageCollected<CSSQuadValue>(
-                          CSSNumericLiteralValue::Create(
-                              1, CSSPrimitiveValue::UnitType::kInteger),
-                          CSSQuadValue::kSerializeAsQuad)));
+  DEFINE_THREAD_SAFE_STATIC_LOCAL(
+      ThreadSpecific<Persistent<const CSSQuadValue>>, thread_specific_value,
+      ());
+  Persistent<const CSSQuadValue>& value = *thread_specific_value;
+  if (!value) [[unlikely]] {
+    value = MakeGarbageCollected<CSSQuadValue>(
+        CSSNumericLiteralValue::Create(1,
+                                       CSSPrimitiveValue::UnitType::kInteger),
+        CSSQuadValue::kSerializeAsQuad);
+    LEAK_SANITIZER_IGNORE_OBJECT(&value);
+  }
   return value;
 }
 
@@ -4872,9 +4910,9 @@ void InternalVisitedColor::ApplyInherit(StyleResolverState& state) const {
   } else {
     // In principle, we should always inherit the InternalVisitedColor()
     // of the parent, but (as an optimization) we don't store anything in
-    // that field for elements outside of visited links.
+    // that field for elements outside of links.
     const StyleColor& inherited_color =
-        (state.ParentStyle()->InsideLink() == EInsideLink::kInsideVisitedLink)
+        (state.ParentStyle()->InsideLink() != EInsideLink::kNotInsideLink)
             ? state.ParentStyle()->InternalVisitedColor()
             : state.ParentStyle()->Color();
     builder.SetInternalVisitedColor(inherited_color);
@@ -5626,6 +5664,45 @@ const blink::Color InternalVisitedFill::ColorIncludingFallback(
   }
   return visited_fill_color.Resolve(style.GetInternalVisitedCurrentColor(),
                                     style.UsedColorScheme(), is_current_color);
+}
+
+const blink::Color InternalVisitedFloodColor::ColorIncludingFallback(
+    bool visited_link,
+    const ComputedStyle& style,
+    bool* is_current_color) const {
+  DCHECK(visited_link);
+  const StyleColor& flood_color = style.InternalVisitedFloodColor();
+  if (style.ShouldForceColor(flood_color)) {
+    return style.GetInternalForcedCurrentColor(is_current_color);
+  }
+  return flood_color.Resolve(style.GetInternalVisitedCurrentColor(),
+                             style.UsedColorScheme(), is_current_color);
+}
+
+const blink::Color InternalVisitedLightingColor::ColorIncludingFallback(
+    bool visited_link,
+    const ComputedStyle& style,
+    bool* is_current_color) const {
+  DCHECK(visited_link);
+  const StyleColor& lighting_color = style.InternalVisitedLightingColor();
+  if (style.ShouldForceColor(lighting_color)) {
+    return style.GetInternalForcedCurrentColor(is_current_color);
+  }
+  return lighting_color.Resolve(style.GetInternalVisitedCurrentColor(),
+                                style.UsedColorScheme(), is_current_color);
+}
+
+const blink::Color InternalVisitedStopColor::ColorIncludingFallback(
+    bool visited_link,
+    const ComputedStyle& style,
+    bool* is_current_color) const {
+  DCHECK(visited_link);
+  const StyleColor& stop_color = style.InternalVisitedStopColor();
+  if (style.ShouldForceColor(stop_color)) {
+    return style.GetInternalForcedCurrentColor(is_current_color);
+  }
+  return stop_color.Resolve(style.GetInternalVisitedCurrentColor(),
+                            style.UsedColorScheme(), is_current_color);
 }
 
 const CSSValue* ColumnRuleBreak::CSSValueFromComputedStyleInternal(
@@ -8773,7 +8850,7 @@ const CSSValue* ScrollMarkerGroup::CSSValueFromComputedStyleInternal(
   }
   auto* position = MakeGarbageCollected<CSSIdentifierValue>(
       style.GetScrollMarkerGroup()->Position());
-  if (!RuntimeEnabledFeatures::CSSPseudoScrollMarkersEnabled()) {
+  if (!RuntimeEnabledFeatures::CSSScrollMarkerGroupModesEnabled()) {
     return position;
   }
   auto* mode = MakeGarbageCollected<CSSIdentifierValue>(
@@ -8795,8 +8872,8 @@ const CSSValue* ScrollMarkerGroup::ParseSingleValue(
   if (position->GetValueID() == CSSValueID::kNone || stream.AtEnd()) {
     return position;
   }
-  if (!RuntimeEnabledFeatures::CSSPseudoScrollMarkersEnabled()) {
-    return position;
+  if (!RuntimeEnabledFeatures::CSSScrollMarkerGroupModesEnabled()) {
+    return nullptr;
   }
   const CSSIdentifierValue* mode =
       css_parsing_utils::ConsumeIdent<CSSValueID::kTabs, CSSValueID::kLinks>(
@@ -10583,9 +10660,14 @@ const CSSValue* TransitionDelay::CSSValueFromComputedStyleInternal(
 }
 
 const CSSValue* TransitionDelay::InitialValue() const {
-  DEFINE_STATIC_LOCAL(const Persistent<CSSValue>, value,
-                      (ComputedStyleUtils::ValueForAnimationDelay(
-                          CSSTimingData::InitialDelayStart())));
+  DEFINE_THREAD_SAFE_STATIC_LOCAL(ThreadSpecific<Persistent<const CSSValue>>,
+                                  thread_specific_value, ());
+  Persistent<const CSSValue>& value = *thread_specific_value;
+  if (!value) [[unlikely]] {
+    value = ComputedStyleUtils::ValueForAnimationDelay(
+        CSSTimingData::InitialDelayStart());
+    LEAK_SANITIZER_IGNORE_OBJECT(&value);
+  }
   return value;
 }
 
@@ -10612,10 +10694,15 @@ const CSSValue* TransitionDuration::CSSValueFromComputedStyleInternal(
 }
 
 const CSSValue* TransitionDuration::InitialValue() const {
-  DEFINE_STATIC_LOCAL(const Persistent<CSSValue>, value,
-                      (CSSNumericLiteralValue::Create(
-                          CSSTransitionData::InitialDuration().value(),
-                          CSSPrimitiveValue::UnitType::kSeconds)));
+  DEFINE_THREAD_SAFE_STATIC_LOCAL(ThreadSpecific<Persistent<const CSSValue>>,
+                                  thread_specific_value, ());
+  Persistent<const CSSValue>& value = *thread_specific_value;
+  if (!value) [[unlikely]] {
+    value = CSSNumericLiteralValue::Create(
+        CSSTransitionData::InitialDuration().value(),
+        CSSPrimitiveValue::UnitType::kSeconds);
+    LEAK_SANITIZER_IGNORE_OBJECT(&value);
+  }
   return value;
 }
 

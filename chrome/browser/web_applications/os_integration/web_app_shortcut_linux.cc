@@ -45,6 +45,7 @@
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_constants.h"
 #include "components/webapps/common/web_app_id.h"
+#include "third_party/blink/public/common/manifest/manifest_util.h"
 
 namespace web_app {
 
@@ -597,9 +598,19 @@ bool CreateDesktopShortcut(base::Environment* env,
       NOTREACHED();
   }
 
-  std::vector<std::string> mime_types(
-      shortcut_info.file_handler_mime_types.begin(),
-      shortcut_info.file_handler_mime_types.end());
+  std::vector<std::string> mime_types;
+  // Filter out invalid and "x-*" top-level pseudo-MIME types (such as
+  // "x-scheme-handler/*", "x-content/*", "x-directory/*", and "x-special/*")
+  // from file handlers. In FreeDesktop .desktop files, "x-scheme-handler/*"
+  // entries associate URL schemes and must only originate from validated
+  // protocol_handlers below, and other "x-*" pseudo-MIME types associate
+  // non-file OS actions (e.g. removable media autorun or directory handlers).
+  for (const auto& file_handler_mime_type :
+       shortcut_info.file_handler_mime_types) {
+    if (blink::IsValidFileHandlerMimeType(file_handler_mime_type)) {
+      mime_types.push_back(file_handler_mime_type);
+    }
+  }
 
   // Convert protocol handlers into mime types for registration in the
   // .desktop file.

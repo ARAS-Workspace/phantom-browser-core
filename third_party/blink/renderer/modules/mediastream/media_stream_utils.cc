@@ -9,6 +9,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "third_party/blink/public/web/modules/mediastream/media_stream_video_source.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_constraints_util_video_content.h"
@@ -75,6 +76,19 @@ gfx::Size MediaStreamUtils::GetScreenSize(LocalFrame* frame) {
     return kDefaultScreenSize;
   }
   return gfx::Size(max_width, max_height);
+}
+
+gfx::Size MediaStreamUtils::GetScreenSizeForSite(LocalFrame* frame) {
+  if (!frame || !SiteScreen::HasSingleScreen(*frame)) {
+    return GetScreenSize(frame);
+  }
+  const display::ScreenInfo screen_info = SiteScreen::GetScreenInfo(*frame);
+  if (base::FeatureList::IsEnabled(kGetDisplayMediaScreenScaleFactor) &&
+      screen_info.device_scale_factor > 0) {
+    return gfx::ScaleToCeiledSize(screen_info.rect.size(),
+                                  screen_info.device_scale_factor);
+  }
+  return screen_info.rect.size();
 }
 
 }  // namespace blink

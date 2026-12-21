@@ -1,20 +1,18 @@
-# phantom_tools: development line
+# phantom_tools: development and release line
 
-This tree is for **development**: the IDE, the debugger, running tests, a fast
-incremental loop. The production package is built in the `phantom-browser`
-repository, whose `config/flags.gn` holds the production flags. Those flags are not
-copied here, and the two trees do not share a build directory.
+The scripts here build this tree in two ways. The development build serves the
+IDE, the debugger, the tests and a fast incremental loop. The release build is
+what the release workflow packages. Each has its own flags and build directory.
 
-|                 | here (core)                                                  | phantom-browser (line)                |
-|-----------------|--------------------------------------------------------------|---------------------------------------|
-| purpose         | development, tests, debugging                                | production, CI, packaging             |
-| flags           | `flags-dev.gn`: DCHECK on, LTO and PGO off, `symbol_level=2` | `config/flags.gn`: official, LTO, PGO |
-| build directory | `out/dev`                                                    | `out/arm64`, `out/x64`                |
+|                 | development                                                  | release (`--release`)                                        |
+|-----------------|--------------------------------------------------------------|--------------------------------------------------------------|
+| flags           | `flags-dev.gn`: DCHECK on, LTO and PGO off, `symbol_level=2` | `flags-release-mac.gn`, `flags-release-linux.gn`: official, LTO, PGO, no proprietary codecs |
+| build directory | `out/dev`                                                    | `out/release`; `out/release-x64` (mac) and `out/release-arm64` (linux) for the other architecture |
 
 ## Scripts
 
-    phantom_tools/core-sync.sh [verify deps configure compdb]
-    phantom_tools/core-build-mac.sh [-j N] [target...]
+    phantom_tools/core-sync.sh [--release [--cpu arm64|x64]] [verify deps configure compdb]
+    phantom_tools/core-build-mac.sh [--release [--cpu arm64|x64]] [-j N] [target...]
     phantom_tools/core-gate-linux.sh [gen check]
     phantom_tools/bump.sh [patch|minor|major]
 
@@ -39,6 +37,10 @@ Stages of `core-sync.sh`:
   the loop, for example `"chrome unit_tests"`.
 - **compdb** links `compile_commands.json` at the root of the tree. This is what
   gives the IDE a real understanding of the code.
+
+The build scripts run `prune-builtin-extensions` before ninja. ninja leaves a file
+that was taken out of the tree in the build directory; the script removes such
+files from the uBlock Origin and NoScript directories there.
 
 `IDE.md` is the CLion how-to: what to set before opening the project, how to open
 it, and how to build and debug from inside the IDE.
@@ -99,13 +101,13 @@ A push to `ci/build` builds and tests this tree on the self-hosted linux x64
 runner (`.github/workflows/phantom-linux-build.yml`). The machine keeps the tree
 at `/srv/phantom/core` and the test runs under `/srv/phantom/ci`.
 
-    phantom_tools/core-sync-linux.sh [verify deps configure]
-    phantom_tools/core-build-linux.sh [-j N] [target...]
+    phantom_tools/core-sync-linux.sh [--release [--cpu x64|arm64]] [verify deps configure]
+    phantom_tools/core-build-linux.sh [--release [--cpu x64|arm64]] [-j N] [target...]
     phantom_tools/core-test.sh [-j N] [-b N] [-r N] [-R N] [-C N] [--base DIR] FILTER_JSON RESULT_DIR
     phantom_tools/core-ci-test.sh RUN_NAME
 
 - `core-sync-linux.sh` does for `out/ci` what `core-sync.sh` does for `out/dev`,
-  with `flags-ci-linux.gn` and a gclient checkout limited to linux x64.
+  with `flags-ci-linux.gn` and a gclient checkout limited to linux x64 and arm64.
 - `core-test.sh` runs the binaries of a filter file under `testing/xvfb.py` and
   keeps the launcher's summaries. A test counts by its last run. With `--base`
   the run fails only on tests that are red now and were not red in the earlier
@@ -122,3 +124,38 @@ flaky and does not fail the run.
 
 The machine's AppArmor profile allows the namespace sandbox to the binaries in
 `out/ci` and to no other output directory.
+
+## Releases
+
+A tag `vX.Y.Z` that matches `phantom/VERSION` starts
+`.github/workflows/phantom-release.yml`. A push to `ci/release` runs the same jobs
+as a trial and creates no GitHub release.
+
+| job           | machine                                         | result                                        |
+|---------------|-------------------------------------------------|-----------------------------------------------|
+| `mac-build`   | self-hosted mac, tree at `~/phantom/core`       | unsigned app and the packaging scripts for arm64, then for x64 |
+| `mac-sign`    | GitHub-hosted `xcode-27`                        | a signed and notarized `.dmg` for each        |
+| `mac-check`   | GitHub-hosted `xcode-27` and `macos-15-intel`   | each `.dmg` opened and the browser run once   |
+| `linux-build` | self-hosted linux x64, tree at `/srv/phantom/core` | `.deb` and `.tar.xz` for x64, then for arm64 |
+| `linux-check` | GitHub-hosted `ubuntu-26.04` and `ubuntu-24.04-arm` | each `.deb` installed, each `.tar.xz` unpacked, the browser run once from both |
+| `release`     | GitHub-hosted                                   | draft release with `SHA256SUMS`, tags only    |
+
+The self-hosted machines get no secret. The Developer ID certificate and the
+notary account are read in `mac-sign`, on a machine that is discarded after the job.
+
+    phantom_tools/release-pack.sh [--cpu x64|arm64]
+    phantom_tools/release-sign-mac.sh UNSIGNED_TAR VERSION OUTPUT_DIR
+
+Chromium brings a linux toolchain for x64 hosts only, so the x64 machine
+cross-builds the arm64 package in `out/release-arm64`. The Apple silicon mac
+cross-builds the Intel app in `out/release-x64`.
+
+`release-pack.sh` collects the output in the `dist` directory of the build.
+`release-sign-mac.sh` names the `.dmg` after the architecture of the app. It
+signs with `IDENTITY` and notarizes when `NOTARY_PROFILE` names a notarytool
+keychain profile. `DEVELOPMENT=1 IDENTITY=-` gives an ad hoc signed image for a
+local check.
+
+The `.deb` installs an AppArmor profile that allows the namespace sandbox. The
+`.tar.xz` has none, so it needs a distribution that does not restrict user
+namespaces.

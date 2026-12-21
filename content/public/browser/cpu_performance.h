@@ -17,6 +17,9 @@ using Tier = blink::mojom::PerformanceTier;
 // Returns the nominal hardware CPU performance tier.
 CONTENT_EXPORT Tier GetTier();
 
+// Returns the tier that the CPU model of the user device has with `cores`.
+CONTENT_EXPORT Tier GetTierForCores(int cores);
+
 // Returns the CPU model string of the user device.
 CONTENT_EXPORT std::string GetModel();
 

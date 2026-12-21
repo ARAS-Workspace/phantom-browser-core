@@ -7,7 +7,6 @@
 
 #include <memory>
 
-#include "build/build_config.h"
 #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -58,10 +57,30 @@ class BrowserControlsAdapterImplTest : public ChromeRenderViewHostTestHarness {
   std::unique_ptr<BrowserControlsAdapterImpl> adapter_;
 };
 
+// Matches `content::OpenURLParams` that open `url` in the active tab, which is
+// how the adapter handles every drop on the toolbar.
+MATCHER_P(OpensInCurrentTab, url, "") {
+  return arg.url == url &&
+         arg.disposition == WindowOpenDisposition::CURRENT_TAB;
+}
+
+// Matches `content::OpenURLParams` whose initiator is an opaque origin, as set
+// for drags that started in a web page so the navigation is not treated as
+// browser-initiated.
+MATCHER(HasOpaqueInitiator, "") {
+  return arg.initiator_origin.has_value() && arg.initiator_origin->opaque();
+}
+
+// Matches `content::OpenURLParams` without an initiator, as expected for drags
+// that started outside the browser.
+MATCHER(HasNoInitiator, "") {
+  return !arg.initiator_origin.has_value();
+}
+
 TEST_F(BrowserControlsAdapterImplTest, NavigateText_HTTPAllowed) {
   GURL expected_url("https://www.example.com/");
   EXPECT_CALL(browser_window_interface_,
-              OpenGURL(expected_url, WindowOpenDisposition::CURRENT_TAB));
+              OpenURL(OpensInCurrentTab(expected_url), _));
   adapter_->NavigateText("https://www.example.com/");
 }
 
@@ -70,7 +89,7 @@ TEST_F(BrowserControlsAdapterImplTest,
   webui_toolbar::WebUIToolbarDragState::GetOrCreateForWebContents(
       web_contents())
       ->set_drag_originated_from_renderer(true);
-  EXPECT_CALL(browser_window_interface_, OpenGURL(_, _)).Times(0);
+  EXPECT_CALL(browser_window_interface_, OpenURL(_, _)).Times(0);
   adapter_->NavigateText("chrome://settings");
 }
 
@@ -79,9 +98,8 @@ TEST_F(BrowserControlsAdapterImplTest,
   webui_toolbar::WebUIToolbarDragState::GetOrCreateForWebContents(
       web_contents())
       ->set_drag_originated_from_renderer(false);
-  EXPECT_CALL(
-      browser_window_interface_,
-      OpenGURL(GURL("chrome://settings"), WindowOpenDisposition::CURRENT_TAB));
+  EXPECT_CALL(browser_window_interface_,
+              OpenURL(OpensInCurrentTab(GURL("chrome://settings")), _));
   adapter_->NavigateText("chrome://settings");
 }
 
@@ -90,10 +108,55 @@ TEST_F(BrowserControlsAdapterImplTest,
   webui_toolbar::WebUIToolbarDragState::GetOrCreateForWebContents(
       web_contents())
       ->set_drag_originated_from_renderer(false);
+  EXPECT_CALL(browser_window_interface_,
+              OpenURL(OpensInCurrentTab(GURL("chrome://settings")), _));
+  adapter_->Navigate(GURL("chrome://settings"));
+}
+
+TEST_F(BrowserControlsAdapterImplTest,
+       Navigate_PrivilegedSchemeIgnoredOnRendererDrag) {
+  webui_toolbar::WebUIToolbarDragState::GetOrCreateForWebContents(
+      web_contents())
+      ->set_drag_originated_from_renderer(true);
+  EXPECT_CALL(browser_window_interface_, OpenURL(_, _)).Times(0);
+  adapter_->Navigate(GURL("chrome://settings"));
+}
+
+TEST_F(BrowserControlsAdapterImplTest,
+       Navigate_RendererDragHasOpaqueInitiator) {
+  webui_toolbar::WebUIToolbarDragState::GetOrCreateForWebContents(
+      web_contents())
+      ->set_drag_originated_from_renderer(true);
+  const GURL url("https://www.example.com/");
   EXPECT_CALL(
       browser_window_interface_,
-      OpenGURL(GURL("chrome://settings"), WindowOpenDisposition::CURRENT_TAB));
-  adapter_->Navigate(GURL("chrome://settings"));
+      OpenURL(::testing::AllOf(OpensInCurrentTab(url), HasOpaqueInitiator()),
+              _));
+  adapter_->Navigate(url);
+}
+
+TEST_F(BrowserControlsAdapterImplTest,
+       NavigateText_RendererDragHasOpaqueInitiator) {
+  webui_toolbar::WebUIToolbarDragState::GetOrCreateForWebContents(
+      web_contents())
+      ->set_drag_originated_from_renderer(true);
+  const GURL url("https://www.example.com/");
+  EXPECT_CALL(
+      browser_window_interface_,
+      OpenURL(::testing::AllOf(OpensInCurrentTab(url), HasOpaqueInitiator()),
+              _));
+  adapter_->NavigateText(url.spec());
+}
+
+TEST_F(BrowserControlsAdapterImplTest, Navigate_OsDragHasNoInitiator) {
+  webui_toolbar::WebUIToolbarDragState::GetOrCreateForWebContents(
+      web_contents())
+      ->set_drag_originated_from_renderer(false);
+  const GURL url("https://www.example.com/");
+  EXPECT_CALL(
+      browser_window_interface_,
+      OpenURL(::testing::AllOf(OpensInCurrentTab(url), HasNoInitiator()), _));
+  adapter_->Navigate(url);
 }
 
 }  // namespace

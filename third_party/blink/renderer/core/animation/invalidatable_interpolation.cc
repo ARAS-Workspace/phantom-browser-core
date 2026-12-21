@@ -42,23 +42,29 @@ PairwisePrimitiveInterpolation*
 InvalidatableInterpolation::MaybeConvertPairwise(
     const CSSInterpolationEnvironment& environment,
     const UnderlyingValueOwner& underlying_value_owner) const {
+  const InterpolationValue null_underlying(nullptr);
   for (const InterpolationType* interpolation_type : *interpolation_types_) {
     if ((start_keyframe_->IsNeutral() || end_keyframe_->IsNeutral()) &&
         (!underlying_value_owner ||
          underlying_value_owner.GetType() != interpolation_type)) {
       continue;
     }
+    const InterpolationValue& underlying =
+        (underlying_value_owner &&
+         underlying_value_owner.GetType() == interpolation_type)
+            ? underlying_value_owner.Value()
+            : null_underlying;
     ConversionCheckers conversion_checkers;
     PairwiseInterpolationValue result =
         interpolation_type->MaybeConvertPairwise(
-            *start_keyframe_, *end_keyframe_, environment,
-            underlying_value_owner.Value(), conversion_checkers);
+            *start_keyframe_, *end_keyframe_, environment, underlying,
+            conversion_checkers);
     AddConversionCheckers(interpolation_type, conversion_checkers);
     if (result) {
       return MakeGarbageCollected<PairwisePrimitiveInterpolation>(
           interpolation_type, std::move(result.start_interpolable_value),
           std::move(result.end_interpolable_value),
-          std::move(result.non_interpolable_value));
+          std::move(result.non_interpolable_value), result.is_attr_tainted);
     }
   }
   return nullptr;
@@ -71,20 +77,24 @@ TypedInterpolationValue* InvalidatableInterpolation::ConvertSingleKeyframe(
   if (keyframe.IsNeutral() && !underlying_value_owner) {
     return nullptr;
   }
+  const InterpolationValue null_underlying(nullptr);
   for (const InterpolationType* interpolation_type : *interpolation_types_) {
     if (keyframe.IsNeutral() &&
         underlying_value_owner.GetType() != interpolation_type) {
       continue;
     }
+    const InterpolationValue& underlying =
+        (underlying_value_owner &&
+         underlying_value_owner.GetType() == interpolation_type)
+            ? underlying_value_owner.Value()
+            : null_underlying;
     ConversionCheckers conversion_checkers;
     InterpolationValue result = interpolation_type->MaybeConvertSingle(
-        keyframe, environment, underlying_value_owner.Value(),
-        conversion_checkers);
+        keyframe, environment, underlying, conversion_checkers);
     AddConversionCheckers(interpolation_type, conversion_checkers);
     if (result) {
-      return MakeGarbageCollected<TypedInterpolationValue>(
-          interpolation_type, std::move(result.interpolable_value),
-          std::move(result.non_interpolable_value));
+      return MakeGarbageCollected<TypedInterpolationValue>(interpolation_type,
+                                                           std::move(result));
     }
   }
   DCHECK(keyframe.IsNeutral());
@@ -107,9 +117,8 @@ InvalidatableInterpolation::MaybeConvertUnderlyingValue(
     InterpolationValue result =
         interpolation_type->MaybeConvertUnderlyingValue(environment);
     if (result) {
-      return MakeGarbageCollected<TypedInterpolationValue>(
-          interpolation_type, std::move(result.interpolable_value),
-          std::move(result.non_interpolable_value));
+      return MakeGarbageCollected<TypedInterpolationValue>(interpolation_type,
+                                                           std::move(result));
     }
   }
   return nullptr;
@@ -156,8 +165,14 @@ bool InvalidatableInterpolation::IsConversionCacheValid(
       return false;
     }
   }
+  const InterpolationValue null_underlying(nullptr);
   for (const auto& checker : conversion_checkers_) {
-    if (!checker->IsValid(environment, underlying_value_owner.Value())) {
+    const InterpolationValue& underlying =
+        (underlying_value_owner &&
+         underlying_value_owner.GetType() == checker->GetType())
+            ? underlying_value_owner.Value()
+            : null_underlying;
+    if (!checker->IsValid(environment, underlying)) {
       return false;
     }
   }
@@ -257,12 +272,19 @@ void InvalidatableInterpolation::ApplyIterationAccumulation() const {
   if (current_iteration_ <= 0 ||
       current_iteration_composite_ !=
           EffectModel::kIterationCompositeAccumulate ||
-      !cached_end_value_ || !cached_value_ ||
-      cached_end_value_->GetType() != cached_value_->GetType()) {
+      !cached_end_value_ || !cached_value_) {
     return;
   }
 
   DCHECK(RuntimeEnabledFeatures::CSSAnimationIterationCompositeEnabled());
+
+  if (cached_end_value_->IsAttrTainted()) {
+    cached_value_->MutableValue().is_attr_tainted = true;
+  }
+
+  if (cached_end_value_->GetType() != cached_value_->GetType()) {
+    return;
+  }
 
   InterpolableValue* result_value =
       cached_value_->MutableValue().interpolable_value.Get();
@@ -324,12 +346,23 @@ void InvalidatableInterpolation::ApplyStack(
 
   // Compute the underlying value to composite onto.
   UnderlyingValueOwner underlying_value_owner;
+  bool underlying_is_attr_tainted = false;
   const auto& first_interpolation =
       To<InvalidatableInterpolation>(*interpolations.at(starting_index));
   first_interpolation.EnsureValidInterpolationTypes(environment);
   if (first_interpolation.DependsOnUnderlyingValue()) {
     underlying_value_owner.Set(
         first_interpolation.MaybeConvertUnderlyingValue(environment));
+    if (underlying_value_owner) {
+      underlying_is_attr_tainted =
+          underlying_value_owner.Value().is_attr_tainted;
+    } else if (environment.GetProperty().IsCSSCustomProperty()) {
+      const CSSVariableData* underlying_data =
+          environment.BaseStyle().GetVariableData(
+              environment.GetProperty().CustomPropertyName());
+      underlying_is_attr_tainted =
+          underlying_data && underlying_data->IsAttrTainted();
+    }
   } else {
     const TypedInterpolationValue* first_value =
         first_interpolation.EnsureValidConversion(environment,
@@ -341,7 +374,8 @@ void InvalidatableInterpolation::ApplyStack(
         first_interpolation.SetFlagIfInheritUsed(environment);
         first_value->GetType()->Apply(first_value->GetInterpolableValue(),
                                       first_value->GetNonInterpolableValue(),
-                                      environment);
+                                      environment,
+                                      first_value->IsAttrTainted());
       }
       return;
     }
@@ -365,6 +399,10 @@ void InvalidatableInterpolation::ApplyStack(
 
     should_apply = true;
     current_interpolation.SetFlagIfInheritUsed(environment);
+    bool is_attr_tainted = current_value->IsAttrTainted() ||
+                           (current_interpolation.DependsOnUnderlyingValue() &&
+                            (underlying_is_attr_tainted ||
+                             underlying_value_owner.Value().is_attr_tainted));
     if (!current_interpolation.DependsOnUnderlyingValue() ||
         !underlying_value_owner ||
         underlying_value_owner.GetType() != current_value->GetType()) {
@@ -374,13 +412,16 @@ void InvalidatableInterpolation::ApplyStack(
           underlying_value_owner, current_interpolation.UnderlyingFraction(),
           current_value->Value(), current_interpolation.current_fraction_);
     }
+    if (is_attr_tainted && !underlying_value_owner.Value().is_attr_tainted) {
+      underlying_value_owner.MutableValue().is_attr_tainted = true;
+    }
   }
 
   if (should_apply && underlying_value_owner) {
     underlying_value_owner.GetType()->Apply(
         *underlying_value_owner.Value().interpolable_value,
         underlying_value_owner.Value().non_interpolable_value.Get(),
-        environment);
+        environment, underlying_value_owner.Value().is_attr_tainted);
   }
 }
 

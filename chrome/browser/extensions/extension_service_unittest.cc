@@ -38,6 +38,7 @@
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -182,6 +183,8 @@
 #include "chrome/browser/ui/global_error/global_error_service_factory.h"
 #include "chrome/browser/ui/global_error/global_error_waiter.h"
 #endif
+
+#include "extensions/browser/install/crx_install_error.h"
 
 #if BUILDFLAG(ENABLE_PLUGINS)
 #include "content/public/browser/plugin_service.h"
@@ -4005,6 +4008,32 @@ TEST_F(ExtensionServiceTest, ManagementPolicyProhibitsInstall) {
 
   InstallCRX(data_dir().AppendASCII("good.crx"), INSTALL_FAILED);
   EXPECT_EQ(0u, registry()->enabled_extensions().size());
+}
+
+// Tests that a user-downloaded CRX installation without an install prompt
+// client fails and aborts the install (preventing silent installation).
+// Regression test for https://crbug.com/501875966.
+TEST_F(ExtensionServiceTest, UserDownloadWithoutPromptFails) {
+  InitializeEmptyExtensionService();
+
+  scoped_refptr<CrxInstaller> installer =
+      CrxInstaller::Create(profile(), /*client=*/nullptr);
+  installer->set_was_triggered_by_user_download();
+  installer->set_off_store_install_allow_reason(
+      CrxInstaller::OffStoreInstallAllowedInTest);
+
+  base::test::TestFuture<std::optional<CrxInstallError>> future;
+  installer->AddInstallerCallback(
+      future.GetCallback<const std::optional<CrxInstallError>&>());
+  installer->InstallCrx(data_dir().AppendASCII("good.crx"));
+
+  std::optional<CrxInstallError> install_error = future.Get();
+  EXPECT_TRUE(installer->did_handle_successfully());
+  ASSERT_TRUE(install_error.has_value());
+  EXPECT_EQ(CrxInstallErrorType::OTHER, install_error->type());
+  EXPECT_EQ(CrxInstallErrorDetail::USER_ABORTED, install_error->detail());
+
+  EXPECT_FALSE(registry()->GetInstalledExtension(kGoodCrx));
 }
 
 // Tests that extensions cannot be loaded from prefs if the policy provider
@@ -8172,6 +8201,53 @@ TEST_F(ExtensionServiceTest,
   ExtensionUpdater* updater = ExtensionUpdater::Get(profile());
   ASSERT_TRUE(updater);
   EXPECT_FALSE(updater->WillCheckSoon());
+}
+
+// Regression test for crbug.com/581702596: Verifies that when an installed
+// extension fails the policy minimum version requirement on startup,
+// ExtensionService::Init() starts ExtensionUpdater before
+// CheckManagementPolicy() triggers an update check for the disabled extension.
+TEST_F(ExtensionServiceTest,
+       MinimumVersionRequiredOnStartupTriggersUpdateCheck) {
+  ExtensionUpdater::ScopedSkipScheduledCheckForTest skip_scheduled_checks;
+  InitPluginService();
+  ExtensionServiceInitParams params;
+  ASSERT_TRUE(
+      params.ConfigureByTestDataDirectory(data_dir().AppendASCII("good")));
+  base::ReplaceFirstSubstringAfterOffset(
+      &params.prefs_content.value(), 0, "\"version\": \"1.0\",",
+      "\"version\": \"1.0\", "
+      "\"update_url\": \"http://example.com/update_url\",");
+  params.autoupdate_enabled = true;
+  InitializeExtensionService(std::move(params));
+
+  ExtensionDownloaderTestHelper helper;
+  NullExtensionCache extension_cache;
+  ExtensionUpdater* updater = ExtensionUpdater::Get(profile());
+  ASSERT_TRUE(updater);
+  updater->SetExtensionDownloaderForTesting(helper.CreateDownloader());
+  updater->SetExtensionCacheForTesting(&extension_cache);
+
+  {
+    ExtensionManagementPolicyUpdater pref(policy_provider());
+    pref.SetMinimumVersionRequired(kGood2, "2.0.0.0");
+  }
+
+  service()->Init();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return helper.test_url_loader_factory().NumPending() == 1; }));
+
+  EXPECT_FALSE(registry()->enabled_extensions().Contains(kGood2));
+  EXPECT_TRUE(registry()->disabled_extensions().Contains(kGood2));
+  EXPECT_THAT(prefs()->GetDisableReasons(kGood2),
+              testing::UnorderedElementsAre(
+                  disable_reason::DISABLE_UPDATE_REQUIRED_BY_POLICY));
+  EXPECT_THAT(
+      helper.test_url_loader_factory().GetPendingRequest(0)->request.url.spec(),
+      testing::HasSubstr(kGood2));
+
+  updater->SetExtensionDownloaderForTesting(nullptr);
+  updater->Stop();
 }
 
 class ExternalExtensionPriorityTest

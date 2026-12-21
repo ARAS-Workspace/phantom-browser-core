@@ -1,0 +1,111 @@
+<?xml version="1.0" ?>
+<!DOCTYPE translationbundle>
+<translationbundle lang="lv">
+<translation id="1128042164797692125">Nederīga adrese: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Ievadiet izmēru pēc ekrāna mērogošanas, tādu kā pelēkie skaitļi laukos.</translation>
+<translation id="1147403852086132870">Automātiski noteikts šajā tīklā</translation>
+<translation id="1201531400148387818">Vietnes pēc šiem nosaukumiem izvēlas funkcijas. Aizpildiet gan WebGL, gan WebGPU laukus. Kartes attēlotais saturs un tās ierobežojumi joprojām ir faktiskie.</translation>
+<translation id="1351838669648395705">Aizpildiet abus laukus, no <ph name="MIN" /> līdz <ph name="MAX" /></translation>
+<translation id="1369556353305398340">Sistēmas versija</translation>
+<translation id="147982357559798527">Ir izmaiņas</translation>
+<translation id="1881445033931614352">Tastatūras izkārtojums</translation>
+<translation id="189131262425584763">Rakstīšana nemainās. Taustiņi, ko nospiežat teksta laukā, joprojām atklāj jūsu izkārtojumu. Ja izkārtojumā nav latīņu burtu, izvēlieties latīņu izkārtojumu, ko lietojat kopā ar to.</translation>
+<translation id="1956369588904245736">Izvēlieties vērtības, kas savstarpēji saskan: neparastas kombinācijas dēļ jūs ir vieglāk atpazīt. Šie iestatījumi nepadara jūs neredzamu.</translation>
+<translation id="1967417475080096971">Garuma grādi</translation>
+<translation id="1969644121137753059">Izmantot starpniekserveri arī WebRTC savienojumiem</translation>
+<translation id="2004015559943614720">Procesoru skaits</translation>
+<translation id="2059913712424898428">Laika josla</translation>
+<translation id="2090210966621705420">http:// vietnes tiktu atvērtas bez starpniekservera. Ievadiet HTTP starpniekserveri vai SOCKS serveri.</translation>
+<translation id="2143778271340628265">Manuāla starpniekservera konfigurācija</translation>
+<translation id="2154981873823786706">Automātiskās konfigurācijas adrese</translation>
+<translation id="2236824477549245212">Bez starpniekservera</translation>
+<translation id="2270972234627274778">Piemērs: 15.5.0. Atvērtās lapas to saņem pēc atkārtotas ielādes.</translation>
+<translation id="2295089965799112237">Vietnes joprojām lūdz jūsu atļauju. Ja šeit nav ievadīta vērtība, atrašanās vietu tās nesaņem.</translation>
+<translation id="2502089770956429811">Pārlūkprogrammas logs ir lielāks par šo ekrānu. Vietnes to pamana pēc lapas izmēra.</translation>
+<translation id="2503344741188239552">Līdz 256 angļu tastatūras burtiem, cipariem un simboliem</translation>
+<translation id="2620436844016719705">Sistēma</translation>
+<translation id="2631006050119455616">Saglabāta</translation>
+<translation id="2743906541916312238">Varat izvēlēties, ko vietnes redz faktisko vērtību vietā. Ja lauks ir tukšs, vietnes saņem faktisko vērtību.</translation>
+<translation id="2766348223261098352">https:// vietnes tiktu atvērtas bez starpniekservera. Ievadiet HTTPS starpniekserveri vai SOCKS serveri.</translation>
+<translation id="2787456405556272978">Lauki ir aizpildīti no faila <ph name="FILE" />. Vērtības stāsies spēkā, kad tās saglabāsiet.</translation>
+<translation id="2805641238887118362">Tiek izmantoti datora starpniekservera iestatījumi</translation>
+<translation id="2864738694809993477">HTTPS starpniekserveris</translation>
+<translation id="2898231248519671168">Pārlūkprogrammas izmērītais</translation>
+<translation id="2959523800415091754">Izmantot datora starpniekservera iestatījumus</translation>
+<translation id="3441653493275994384">Ekrāns</translation>
+<translation id="3464574438355050527">Eksportēt vērtības</translation>
+<translation id="3547954654003013442">Starpniekservera iestatījumi</translation>
+<translation id="3589721283676262955">Piemērs: .example.org, intranet, 192.168.1.0/24. Savienojums ar šo datoru (localhost, 127.0.0.1, ::1) vienmēr tiek izveidots bez starpniekservera.</translation>
+<translation id="3644896802912593514">Platums</translation>
+<translation id="3797481770205151265">Grafikas karte</translation>
+<translation id="3895118392346302707">WebGL ražotājs</translation>
+<translation id="3914280198113113871">Ievadiet adresi, kas sākas ar http:// vai https://</translation>
+<translation id="4022162704588805604">Aizpildiet abus laukus. Platuma grādi ir no -90 līdz 90, garuma grādi ir no -180 līdz 180.</translation>
+<translation id="4059798278462901486">Krātuves ierobežojums (MB)</translation>
+<translation id="4255540211798886751">Platuma grādi</translation>
+<translation id="4275332782077303656">No <ph name="MIN" /> līdz <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Pārlūkprogramma nevar izmantot šo failu. Tas ir bojāts vai cita veida.</translation>
+<translation id="5001605210539448813">Tas ir tikai skaitlis, ko redz vietnes. Pārlūkprogramma joprojām vadās pēc faktiskās brīvās vietas.</translation>
+<translation id="5027378039654474573">Ievadiet vismaz vienu starpniekserveri</translation>
+<translation id="5049109297521609200">Lejupielādes lapas pēc tā izvēlas failu. Dažas vietnes var noteikt faktisko procesora tipu.</translation>
+<translation id="508524745428098567">Ievadiet saimniekdatora nosaukumu vai IP adresi</translation>
+<translation id="5154917547274118687">Atmiņa</translation>
+<translation id="524341258444014310">WebGPU ražotājs</translation>
+<translation id="5285220537801808980">Adreses bez starpniekservera</translation>
+<translation id="5326002934390856126">Atvērt datora iestatījumus</translation>
+<translation id="5331225357376190731">SOCKS v5 nosūta paroli serverim bez šifrēšanas.</translation>
+<translation id="547506118026638362">Automātiskās starpniekservera konfigurācijas adrese</translation>
+<translation id="5490663281875878631">Vietnēs rādītais laiks atbilst jūsu izvēlei, arī kalendāros un e-pastā.</translation>
+<translation id="5493883466032840609">WebGPU arhitektūra</translation>
+<translation id="5576447161885974762">Atsaukt importēšanu</translation>
+<translation id="5646376287012673985">Atrašanās vieta</translation>
+<translation id="5814126672212206791">Savienojuma tips</translation>
+<translation id="5860033963881614850">Izsl.</translation>
+<translation id="6110112964571667195">Šis fails ir paredzēts cita tipa datoram: <ph name="OTHER_COMPUTER" />. Šī datora tips: <ph name="THIS_COMPUTER" /></translation>
+<translation id="6136018714429107506">Mazie burti, cipari un defises, piemēram, metal-3</translation>
+<translation id="6239131942314889619">Vietnes redz tikai vienu šāda izmēra ekrānu. Lapas izmērs joprojām ir faktiskais. Dažas spēles pilnekrāna režīmā var neatbilst ekrāna izmēram.</translation>
+<translation id="6263743828275173823">Līdz 64 burtiem, cipariem un simboliem, ar vismaz vienu ciparu un bez pēdiņām</translation>
+<translation id="6358908927127562607">Vietnes vienlaikus sāk aptuveni tik daudz uzdevumu. Ja skaits ir liels, tiek izmantots vairāk atmiņas; ja tas ir mazs, resursietilpīgas lapas darbojas lēnāk.</translation>
+<translation id="6370129230652761889">Tāpat kā šajā datorā: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Pašas pārlūkprogrammas brīdinājumi un datuma lauki veidlapās nemainās.</translation>
+<translation id="646727171725540434">HTTP starpniekserveris</translation>
+<translation id="6501960642674829622">Pārlūkprogrammas valoda: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Eksportētajā failā ir norādīts šī datora tips, piemēram, macOS ARM, bet nekad nav norādīta jūsu atrašanās vieta.</translation>
+<translation id="6657585470893396449">Parole</translation>
+<translation id="6694018692653151375">Pārlūkprogrammas sistēmā Linux nosūta tukšu versiju. Ja šeit ievadīsiet vērtību, jūs izcelsieties citu vidū.</translation>
+<translation id="6818889148537449468">Datumu un skaitļu formāts</translation>
+<translation id="6839797387432217952">Vietnes var redzēt divas dažādas grafikas kartes. Aizpildiet arī pārējos laukus.</translation>
+<translation id="6841085514005402428">Izmantot šo starpniekserveri arī HTTPS savienojumiem</translation>
+<translation id="6935191100461940308">Vietnēm redzamā informācija par šo datoru</translation>
+<translation id="6965648386495488594">Ports</translation>
+<translation id="7030154770714062516">Mainīto vērtību skaits: <ph name="COUNT" /></translation>
+<translation id="7041964446309059643">Manuāla konfigurācija</translation>
+<translation id="7047626743808023828">Automātiski noteikt šī tīkla starpniekservera iestatījumus</translation>
+<translation id="7072770701895570330">SOCKS serveris</translation>
+<translation id="7234522620025253023">Izmantojot SOCKS v4, vietņu adreses pēc nosaukuma tiek noteiktas šajā datorā. Jūsu tīklā var redzēt, kuras vietnes atverat.</translation>
+<translation id="7376703799607932188">Pēc saglabāšanas vietnes atkal saņems faktisko vērtību: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Importēt vērtības</translation>
+<translation id="7488498708441521185">Ekrāna izmērs ir no ekrāna, kura mērogošana atšķiras no šī ekrāna mērogošanas. Vietnes var pamanīt atšķirību.</translation>
+<translation id="7578402376305887656">Nekas netika importēts. Pārlūkprogramma nepieņem vērtību: <ph name="FIELDS" /></translation>
+<translation id="768917650209391873">WebGL grafikas karte</translation>
+<translation id="7737669405230747768">Jūsu IP adrese tiek slēpta no vietnēm, kurās ir audiozvani un videozvani. Dažus zvanus, iespējams, neizdosies savienot.</translation>
+<translation id="7759809451544302770">Neobligāti</translation>
+<translation id="7799734129104901582">Sistēmas joslu augstums</translation>
+<translation id="7870173389894442830">SOCKS v5 atļauj katrā laukā ne vairāk kā 255 rakstzīmes</translation>
+<translation id="7925250176595237120">Pirmā vēlamā valoda: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Vietnēm redzamais valodu saraksts ir lapā “Valodas”.</translation>
+<translation id="7982283708762922719">Augstums</translation>
+<translation id="7982789257301363584">Tīkls</translation>
+<translation id="815305290464913149">Izmantot faktiskās vērtības</translation>
+<translation id="8300645172581394368">Laiks un valoda</translation>
+<translation id="8406809053728864931">Šajā sistēmā nav atslēgu saišķa, tāpēc parole tiek glabāta tikai līdz pārlūkprogrammas aizvēršanai.</translation>
+<translation id="8461914792118322307">Starpniekserveris</translation>
+<translation id="8503813439785031346">Lietotājvārds</translation>
+<translation id="855561808240326393">Procesora tips</translation>
+<translation id="8563499833961767021">Laika josla, sistēma, grafikas karte, ekrāns, atrašanās vieta un citi dati</translation>
+<translation id="8674080716101255353">Procesors un atmiņa</translation>
+<translation id="885701979325669005">Krātuve</translation>
+<translation id="8918283623107453655">No 1 līdz 65535</translation>
+<translation id="9041845219447113893">Tāpat kā šajā datorā</translation>
+<translation id="9213808641768883755">Vietnes, kurām piešķirat atļauju, saņem jūsu ievadīto atrašanās vietu. Ja tā nav ievadīta, vietnes atrašanās vietu nesaņem.</translation>
+<translation id="934607490420551900">Vietnes pēc tā izvēlas videoklipu un attēlu kvalitāti.</translation></translationbundle>

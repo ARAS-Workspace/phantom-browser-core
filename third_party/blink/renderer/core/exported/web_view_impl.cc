@@ -133,6 +133,7 @@
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/frame/web_remote_frame_impl.h"
 #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
+#include "third_party/blink/renderer/core/geometry/dom_rect.h"
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/html/html_plugin_element.h"
 #include "third_party/blink/renderer/core/html/plugin_document.h"
@@ -194,6 +195,7 @@
 #include "third_party/icu/source/common/unicode/uscript.h"
 #include "ui/base/mojom/menu_source_type.mojom-blink.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 
 #if BUILDFLAG(IS_LINUX)
@@ -655,6 +657,9 @@ WebViewImpl::WebViewImpl(
 
 WebViewImpl::~WebViewImpl() {
   DCHECK(!page_);
+  // A page popup must never outlive its opener WebViewImpl: its
+  // `opener_web_view_` is a raw pointer that would dangle.
+  CHECK(!page_popup_);
 }
 
 void WebViewImpl::SetTabKeyCyclesThroughElements(bool value) {
@@ -1073,22 +1078,73 @@ WebInputEventResult WebViewImpl::SendContextMenuEvent() {
 
 WebPagePopupImpl* WebViewImpl::OpenPagePopup(PagePopupClient* client) {
   CHECK(client);
-
-  // This guarantees there is never more than 1 PagePopup active at a time.
-  // CancelPagePopup may fire a synchronous change event when a select element
-  // is closed, but that event handler shouldn't be able to open another picker
-  // because it would require multiple user activations to be created and
-  // consumed within the same task.
-  CancelPagePopup();
-  if (RuntimeEnabledFeatures::FileColorPickerConsumeActivationEnabled()) {
-    CHECK(!page_popup_);
-  } else {
-    DCHECK(!page_popup_);
+  if (is_closing_) {
+    // In Close(), we cannot create a new page popup.
+    return nullptr;
   }
 
-  LocalFrame* opener_frame = client->OwnerElement().GetDocument().GetFrame();
+  // Make sure there is never more than one page popup active at a time.
+  CancelPagePopup();
+  // CancelPagePopup may fire a synchronous change event when a select element
+  // is closed, which may then try to open another page popup. We prevent this
+  // through this early return. Note that `WebPagePopupImpl::Create` call below
+  // asynchronously prevents multiple popups with a single user activation
+  // anyway.
+  if (is_closing_ || page_popup_) {
+    return nullptr;
+  }
+
+  auto get_valid_opener_frame = [&]() -> LocalFrame* {
+    if (!client->HasOwnerElement()) {
+      return nullptr;
+    }
+    Document& owner_document = client->OwnerElement().GetDocument();
+    LocalFrame* opener_frame = owner_document.GetFrame();
+    if (!opener_frame || opener_frame->GetPage() != page_.Get() ||
+        !owner_document.IsActive() || !owner_document.View()) {
+      return nullptr;
+    }
+    return opener_frame;
+  };
+
+  // CancelPagePopup() above (and NotifyPopupOpeningObservers() in the callers)
+  // can run author script synchronously, before the popup client has recorded
+  // the popup it is about to open. That script may detach the owner element
+  // from its client, move it into a document that belongs to a different
+  // WebView, or into one that is no longer active. A popup created in that
+  // state would be bound to `this` through `opener_web_view_` while
+  // ChromeClientImpl::DocumentDetached() no longer recognizes it as ours, so it
+  // would outlive `this`. Refuse to open the popup unless the owner still lives
+  // in an active document of our Page.
+  if (!get_valid_opener_frame()) {
+    return nullptr;
+  }
+
+  // Compute the owner element's bounding rect before creating the popup widget
+  // or sending CreateNewPopupWidget(). Updating opener style/layout can
+  // synchronously run author script (e.g., blur events and nested run loops,
+  // see crbug.com/586391223). Re-validate all invariants afterward.
+  Element& owner_element = client->OwnerElement();
+  owner_element.GetDocument().UpdateStyleAndLayoutForNode(
+      &owner_element, DocumentUpdateReason::kPagePopup);
+  if (is_closing_ || page_popup_) {
+    return nullptr;
+  }
+
+  LocalFrame* opener_frame = get_valid_opener_frame();
+  if (!opener_frame) {
+    return nullptr;
+  }
+
+  gfx::RectF owner_client_rect =
+      client->OwnerElement().GetBoundingClientRectNoLifecycleUpdate();
+
   WebLocalFrameImpl* web_opener_frame =
       WebLocalFrameImpl::FromFrame(opener_frame);
+  WebFrameWidgetImpl* opener_widget = web_opener_frame->LocalRootFrameWidget();
+  if (!opener_widget) {
+    return nullptr;
+  }
 
   mojo::PendingAssociatedRemote<mojom::blink::Widget> widget;
   mojo::PendingAssociatedReceiver<mojom::blink::Widget> widget_receiver =
@@ -1107,23 +1163,37 @@ WebPagePopupImpl* WebViewImpl::OpenPagePopup(PagePopupClient* client) {
   opener_frame->GetLocalFrameHostRemote().CreateNewPopupWidget(
       std::move(popup_widget_host_receiver), std::move(widget_host_receiver),
       std::move(widget));
-  WebFrameWidgetImpl* opener_widget = web_opener_frame->LocalRootFrameWidget();
 
   AgentGroupScheduler& agent_group_scheduler =
       opener_frame->GetPage()->GetPageScheduler()->GetAgentGroupScheduler();
-  // The returned WebPagePopup is self-referencing, so the pointer here is not
-  // an owning pointer. It is de-referenced by the PopupWidgetHost disconnecting
-  // and calling Close().
-  page_popup_ = WebPagePopupImpl::Create(
+  // The returned WebPagePopup is self-referencing, so the reference held by
+  // `page_popup_` is only one of two references. The self-reference is released
+  // when PopupWidgetHost disconnects and calls Close().
+  scoped_refptr<WebPagePopupImpl> popup = WebPagePopupImpl::Create(
       std::move(popup_widget_host), std::move(widget_host),
       std::move(widget_receiver), this, agent_group_scheduler,
-      opener_widget->GetOriginalScreenInfos(), client);
-  EnablePopupMouseWheelEventListener(web_opener_frame->LocalRoot());
+      opener_widget->GetOriginalScreenInfos(), client, owner_client_rect);
+  if (!popup) {
+    return nullptr;
+  }
+  LocalFrame* current_opener_frame = get_valid_opener_frame();
+  if (is_closing_ || page_popup_ || !current_opener_frame) {
+    popup->ClearOpenerWebView();
+    popup->ClosePopup();
+    return nullptr;
+  }
+  page_popup_ = std::move(popup);
+  EnablePopupMouseWheelEventListener(
+      WebLocalFrameImpl::FromFrame(current_opener_frame)->LocalRoot());
+  page_popup_->Show();
   return page_popup_.get();
 }
 
 void WebViewImpl::CancelPagePopup() {
   if (page_popup_) {
+    // Ensure page_popup_ lifetime lasts through the call even if the member
+    // variable is cleared by a callback during it.
+    scoped_refptr<WebPagePopupImpl> owning_reference(page_popup_);
     page_popup_->Cancel();
   }
 }
@@ -1135,16 +1205,26 @@ void WebViewImpl::ClosePagePopup(PagePopup* popup) {
   if (page_popup_.get() != popup_impl) {
     return;
   }
+  // Ensure page_popup_ lifetime lasts through the call even if the member
+  // variable is cleared by a callback during it.
+  scoped_refptr<WebPagePopupImpl> owning_reference(page_popup_);
   page_popup_->ClosePopup();
 }
 
 void WebViewImpl::CleanupPagePopup() {
-  page_popup_ = nullptr;
-  DisablePopupMouseWheelEventListener();
+  if (page_popup_) {
+    page_popup_->ClearOpenerWebView();
+    page_popup_ = nullptr;
+    DisablePopupMouseWheelEventListener();
+  }
 }
 
 void WebViewImpl::UpdatePagePopup() {
   if (page_popup_) {
+    // Ensure page_popup_ lifetime lasts through the call even if the member
+    // variable is cleared by a callback during it.
+    scoped_refptr<WebPagePopupImpl> owning_reference(page_popup_);
+
     page_popup_->Update();
   }
 }
@@ -1167,13 +1247,13 @@ void WebViewImpl::DisablePopupMouseWheelEventListener() {
   // TODO(kenrb): Concerns the same as in enablePopupMouseWheelEventListener.
   // See https://crbug.com/566130
   DCHECK(popup_mouse_wheel_event_listener_);
+  EventListener* listener = popup_mouse_wheel_event_listener_.Release();
   Document* document =
       local_root_with_empty_mouse_wheel_listener_->GetDocument();
   if (document) {
     // Document may have already removed the event listener, for instance, due
     // to a navigation, but remove it anyway.
-    document->removeEventListener(event_type_names::kMousewheel,
-                                  popup_mouse_wheel_event_listener_.Release(),
+    document->removeEventListener(event_type_names::kMousewheel, listener,
                                   false);
   }
   local_root_with_empty_mouse_wheel_listener_ = nullptr;
@@ -1196,6 +1276,8 @@ void WebViewImpl::Close() {
   CHECK(page_);
   DCHECK(AllInstances().Contains(this));
   AllInstances().erase(this);
+
+  is_closing_ = true;
 
   // Ensure if we have a page popup we cancel it immediately as we do not
   // want page popups to re-enter WebViewImpl during our shutdown.
@@ -2962,6 +3044,7 @@ void WebViewImpl::EnableAutoResizeMode(const gfx::Size& min_size,
 
 void WebViewImpl::DisableAutoResizeMode() {
   should_auto_resize_ = false;
+  size_before_suppressed_autosize_.reset();
   ConfigureAutoResizeMode();
 }
 
@@ -3965,15 +4048,41 @@ void WebViewImpl::ResizeAfterLayout() {
   if (should_auto_resize_) {
     LocalFrameView* view = MainFrameImpl()->GetFrame()->View();
     gfx::Size frame_size = view->Size();
+    const bool should_suppress_notifications =
+        view->IsBeingAutoSized() &&
+        RuntimeEnabledFeatures::AutoSizeUsesScrollWidthForOverflowEnabled();
+    if (should_suppress_notifications && !size_before_suppressed_autosize_) {
+      size_before_suppressed_autosize_ = size_;
+    }
+    const bool had_suppressed_autosize_measurements =
+        size_before_suppressed_autosize_.has_value();
+    const gfx::Size previously_reported_size =
+        size_before_suppressed_autosize_.value_or(size_);
+    bool visual_viewport_size_changed = false;
     if (frame_size != size_) {
       size_ = frame_size;
 
-      GetPage()->GetVisualViewport().SetSize(size_);
+      GetPage()->GetVisualViewport().SetSize(size_,
+                                             should_suppress_notifications);
+      visual_viewport_size_changed = true;
       GetPageScaleConstraintsSet().DidChangeInitialContainingBlockSize(size_);
+    }
 
+    if (!should_suppress_notifications) {
+      size_before_suppressed_autosize_.reset();
+    }
+    if (!should_suppress_notifications &&
+        frame_size != previously_reported_size) {
       web_view_client_->DidAutoResize(size_);
       web_widget_->DidAutoResize(size_);
       SendResizeEventForMainFrame();
+      if (!visual_viewport_size_changed) {
+        view->GetFrame().GetDocument()->EnqueueVisualViewportResizeEvent();
+      }
+      if (had_suppressed_autosize_measurements &&
+          !view->GetFrame().GetDocument()->Printing()) {
+        probe::DidResizeMainFrame(&view->GetFrame());
+      }
     }
   }
 

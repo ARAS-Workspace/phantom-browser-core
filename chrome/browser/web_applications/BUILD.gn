@@ -830,6 +830,7 @@ source_set("web_applications_unit_tests") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/profiles/keep_alive",
     "//chrome/browser/shortcuts",
+    "//chrome/browser/ui/browser_window/test:test_support",
     "//chrome/browser/ui/web_applications",
     "//chrome/browser/web_applications/isolated_web_apps/test:test_support",
     "//chrome/common",

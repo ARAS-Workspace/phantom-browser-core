@@ -1,5 +1,5 @@
-# Development flags. The production flags live in the phantom-browser repository
-# (config/flags.gn) and are not copied here; this tree is for development.
+# Development flags. The flags of the release builds are in flags-release-mac.gn
+# and flags-release-linux.gn.
 #
 # is_official_build / LTO / PGO off: linking stays cheap and the incremental
 # loop stays fast. dcheck_always_on: the condition for catching crashes, since

@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "build/buildflag.h"
 #include "extensions/buildflags/buildflags.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
@@ -26,6 +27,10 @@ class ProxyConfigWithAnnotation;
 class Profile;
 class PrefProxyConfigTracker;
 class PrefService;
+
+namespace phantom_proxy {
+class ProxyCredentialsService;
+}
 
 // Tracks the ProxyConfig to use, and passes any updates to a NetworkContext's
 // ProxyConfigClient. This also responds to errors related to proxy settings
@@ -68,6 +73,10 @@ class ProxyConfigMonitor : public net::ProxyConfigService::Observer,
   void FlushForTesting();
 
  private:
+  // Hands the proxy settings to the NetworkContexts that were created while the
+  // proxy credentials of the profile were loading.
+  void OnProxyCredentialsReady();
+
   // net::ProxyConfigService::Observer implementation:
   void OnProxyConfigChanged(
       const net::ProxyConfigWithAnnotation& config,
@@ -92,10 +101,21 @@ class ProxyConfigMonitor : public net::ProxyConfigService::Observer,
 
   mojo::RemoteSet<network::mojom::ProxyConfigClient> proxy_config_client_set_;
 
+  // Null without a profile, and in most tests.
+  raw_ptr<phantom_proxy::ProxyCredentialsService> proxy_credentials_ = nullptr;
+
+  // True while the stored proxy credentials are being decrypted. The
+  // NetworkContexts have no proxy settings then, and a NetworkContext without
+  // them defers its requests. So the first request does not reach a proxy
+  // without the credentials.
+  bool waiting_for_proxy_credentials_ = false;
+
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   mojo::ReceiverSet<network::mojom::ProxyErrorClient> error_receiver_set_;
   raw_ptr<Profile> profile_ = nullptr;
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
+  base::WeakPtrFactory<ProxyConfigMonitor> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_NET_PROXY_CONFIG_MONITOR_H_

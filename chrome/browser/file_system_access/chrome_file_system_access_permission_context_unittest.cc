@@ -17,6 +17,7 @@
 #include "base/task/current_thread.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
 #include "base/test/simple_test_clock.h"
 #include "base/test/test_file_util.h"
@@ -43,15 +44,19 @@
 #include "components/permissions/permission_uma_util.h"
 #include "components/permissions/permission_util.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "content/public/browser/fullscreen_types.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/webui/webui_allowlist.h"
 #include "url/gurl.h"
@@ -626,6 +631,252 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       SensitiveDirectoryResult::kAbort);
 }
 
+// Tests that sensitive-path blocklist matching handles case-variant file and
+// directory names (e.g., `.BASHRC` or `.SSH` on case-insensitive filesystems).
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       ConfirmSensitiveEntryAccess_CaseInsensitivePathBlock) {
+  base::FilePath parent_dir = temp_dir_.GetPath().AppendASCII("parent");
+  base::FilePath home_dir = parent_dir.AppendASCII("home");
+  ScopedHomeDirOverride home_override =
+      OverrideHomeDir(home_dir, /*should_skip_check=*/true);
+
+  // Case-variant top-level blocked files under `base::DIR_HOME` must be
+  // blocked across triggers.
+  base::FilePath upper_bashrc = home_dir.AppendASCII(".BASHRC");
+  for (UserAction trigger : {UserAction::kOpen, UserAction::kSave}) {
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(permission_context(),
+                                              PathInfo(upper_bashrc),
+                                              HandleType::kFile, trigger),
+              SensitiveDirectoryResult::kAbort);
+  }
+  for (const char* file_name : {".Bashrc", ".PROFILE", ".ZSHRC"}) {
+    EXPECT_EQ(
+        ConfirmSensitiveEntryAccessSync(
+            permission_context(), PathInfo(home_dir.AppendASCII(file_name)),
+            HandleType::kFile, UserAction::kSave),
+        SensitiveDirectoryResult::kAbort);
+  }
+
+  // Case-variant blocked directories under `base::DIR_HOME` and their
+  // descendants must also be blocked.
+  for (const char* dir_name : {".SSH", ".Ssh"}) {
+    base::FilePath blocked_dir = home_dir.AppendASCII(dir_name);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(blocked_dir),
+                  HandleType::kDirectory, UserAction::kOpen),
+              SensitiveDirectoryResult::kAbort);
+    EXPECT_EQ(
+        ConfirmSensitiveEntryAccessSync(
+            permission_context(), PathInfo(blocked_dir.AppendASCII("id_rsa")),
+            HandleType::kFile, UserAction::kSave),
+        SensitiveDirectoryResult::kAbort);
+  }
+  for (const char* dir_name : {".CONFIG", ".Config"}) {
+    base::FilePath blocked_dir = home_dir.AppendASCII(dir_name);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(blocked_dir),
+                  HandleType::kDirectory, UserAction::kOpen),
+              SensitiveDirectoryResult::kAbort);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(),
+                  PathInfo(blocked_dir.AppendASCII("app").AppendASCII(
+                      "settings.json")),
+                  HandleType::kFile, UserAction::kSave),
+              SensitiveDirectoryResult::kAbort);
+  }
+
+  // A strict parent of a blocked path accessed with different casing must
+  // also be blocked.
+  base::FilePath upper_parent_dir = temp_dir_.GetPath().AppendASCII("PARENT");
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(upper_parent_dir),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAbort);
+
+  // Case-variant `base::DIR_HOME` ancestor components must preserve
+  // `kDontBlockChildren` on `base::DIR_HOME`, `kBlockAllChildren` on its
+  // blocked children, and `kBlockWrite` on nested suffix rules.
+  base::FilePath upper_home_dir = parent_dir.AppendASCII("HOME");
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(upper_home_dir),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(
+      ConfirmSensitiveEntryAccessSync(
+          permission_context(), PathInfo(upper_home_dir.AppendASCII(".bashrc")),
+          HandleType::kFile, UserAction::kSave),
+      SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(
+      ConfirmSensitiveEntryAccessSync(
+          permission_context(),
+          PathInfo(upper_home_dir.AppendASCII(".ssh").AppendASCII("id_rsa")),
+          HandleType::kFile, UserAction::kSave),
+      SensitiveDirectoryResult::kAbort);
+  base::FilePath git_hook_in_upper_home = upper_home_dir.AppendASCII("project")
+                                              .AppendASCII(".git")
+                                              .AppendASCII("hooks")
+                                              .AppendASCII("pre-commit");
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(git_hook_in_upper_home),
+                HandleType::kFile, UserAction::kSave),
+            SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(git_hook_in_upper_home),
+                HandleType::kFile, UserAction::kOpen),
+            SensitiveDirectoryResult::kAllowed);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(upper_home_dir.AppendASCII("project").AppendASCII(
+                    "notes.txt")),
+                HandleType::kFile, UserAction::kSave),
+            SensitiveDirectoryResult::kAllowed);
+}
+
+// Tests that hidden dot-files and dot-directories directly under
+// `base::DIR_HOME` (and their descendants) are blocked across access triggers,
+// while dotfiles inside non-dot subdirectories of `base::DIR_HOME` remain
+// allowed.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       ConfirmSensitiveEntryAccess_HomeDotFilesBlocked) {
+  base::FilePath home_dir = temp_dir_.GetPath().AppendASCII("home");
+  ScopedHomeDirOverride home_override = OverrideHomeDir(home_dir);
+
+  // Hidden dot-directories under `base::DIR_HOME` (including AI coding agent
+  // config directories and unlisted dot-directories) and their descendants must
+  // be blocked across all triggers.
+  for (const char* dir_name :
+       {".aws", ".cargo", ".claude", ".codeium", ".codex", ".continue",
+        ".copilot", ".cursor", ".emacs.d", ".gemini", ".kube", ".local"}) {
+    base::FilePath dot_dir = home_dir.AppendASCII(dir_name);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(dot_dir),
+                  HandleType::kDirectory, UserAction::kOpen),
+              SensitiveDirectoryResult::kAbort);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(dot_dir),
+                  HandleType::kDirectory, UserAction::kSave),
+              SensitiveDirectoryResult::kAbort);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(dot_dir),
+                  HandleType::kDirectory, UserAction::kDragAndDrop),
+              SensitiveDirectoryResult::kAbort);
+
+    base::FilePath nested_file =
+        dot_dir.AppendASCII("subdir").AppendASCII("settings.json");
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(nested_file),
+                  HandleType::kFile, UserAction::kOpen),
+              SensitiveDirectoryResult::kAbort);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(nested_file),
+                  HandleType::kFile, UserAction::kSave),
+              SensitiveDirectoryResult::kAbort);
+  }
+
+  // Hidden dot-files directly under `base::DIR_HOME` must be blocked.
+  for (const char* file_name :
+       {".aider.conf.yml", ".claude.json", ".emacs", ".gdbinit", ".lldbinit",
+        ".netrc", ".tmux.conf"}) {
+    base::FilePath dot_file = home_dir.AppendASCII(file_name);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(dot_file), HandleType::kFile,
+                  UserAction::kOpen),
+              SensitiveDirectoryResult::kAbort);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(dot_file), HandleType::kFile,
+                  UserAction::kSave),
+              SensitiveDirectoryResult::kAbort);
+  }
+
+  // Non-dot subdirectories under `base::DIR_HOME` and project-level dotfiles
+  // inside them remain allowed.
+  EXPECT_EQ(
+      ConfirmSensitiveEntryAccessSync(
+          permission_context(), PathInfo(home_dir.AppendASCII("notes.txt")),
+          HandleType::kFile, UserAction::kOpen),
+      SensitiveDirectoryResult::kAllowed);
+  base::FilePath project_dir = home_dir.AppendASCII("project");
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(project_dir),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAllowed);
+  for (const char* project_dotfile :
+       {".clang-format", ".eslintrc.json", ".gitignore"}) {
+    base::FilePath file_path = project_dir.AppendASCII(project_dotfile);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(file_path), HandleType::kFile,
+                  UserAction::kOpen),
+              SensitiveDirectoryResult::kAllowed);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(file_path), HandleType::kFile,
+                  UserAction::kSave),
+              SensitiveDirectoryResult::kAllowed);
+  }
+  base::FilePath project_dot_dir = project_dir.AppendASCII(".claude");
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(project_dot_dir),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAllowed);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(project_dot_dir.AppendASCII("settings.json")),
+                HandleType::kFile, UserAction::kSave),
+            SensitiveDirectoryResult::kAllowed);
+}
+
+// Tests that disabling `features::kFileSystemAccessBlockHomeDotFiles` falls
+// back to the explicit `kBlockPaths` rules under `base::DIR_HOME`.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       ConfirmSensitiveEntryAccess_HomeDotFilesFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kFileSystemAccessBlockHomeDotFiles);
+
+  base::FilePath home_dir = temp_dir_.GetPath().AppendASCII("home");
+  ScopedHomeDirOverride home_override = OverrideHomeDir(home_dir);
+
+  // Explicitly blocklisted paths under `base::DIR_HOME` remain blocked.
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(home_dir.AppendASCII(".ssh")),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(home_dir.AppendASCII(".bashrc")),
+                HandleType::kFile, UserAction::kSave),
+            SensitiveDirectoryResult::kAbort);
+#if BUILDFLAG(IS_LINUX)
+  EXPECT_EQ(
+      ConfirmSensitiveEntryAccessSync(
+          permission_context(), PathInfo(home_dir.AppendASCII(".fontconfig")),
+          HandleType::kDirectory, UserAction::kOpen),
+      SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(home_dir.AppendASCII(".fonts")),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAbort);
+#endif
+
+  // Unlisted dot-entries under `base::DIR_HOME` are allowed when the feature is
+  // disabled.
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(home_dir.AppendASCII(".unlisted_dotfile")),
+                HandleType::kFile, UserAction::kOpen),
+            SensitiveDirectoryResult::kAllowed);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(home_dir.AppendASCII(".unlisted_dotdir")),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAllowed);
+  EXPECT_EQ(
+      ConfirmSensitiveEntryAccessSync(
+          permission_context(),
+          PathInfo(
+              home_dir.AppendASCII(".unlisted_dotdir").AppendASCII("file.txt")),
+          HandleType::kFile, UserAction::kOpen),
+      SensitiveDirectoryResult::kAllowed);
+}
+
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        ConfirmSensitiveEntryAccess_ExplicitPathBlock) {
 // Linux is the only OS where we have some blocked directories with explicit
@@ -757,6 +1008,113 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
                 PathInfo(outer_bundle_path.AppendASCII("test_folder")),
                 HandleType::kDirectory, UserAction::kOpen),
             SensitiveDirectoryResult::kAbort);
+}
+
+// Verifies that sensitive directories and system paths accessed through APFS
+// firmlink aliases under `/System/Volumes/Data` or internal system volumes
+// under `/System/Volumes` are blocked.
+//
+// On macOS 10.15+, user home folders, `/Applications`, and `/Library` reside on
+// the read-write Data volume mounted at `/System/Volumes/Data`. This test
+// verifies that referencing sensitive targets through the
+// `/System/Volumes/Data` alias spelling fails sensitive entry access checks and
+// returns `kAbort`.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       ConfirmSensitiveEntryAccess_BlockFirmlinkedSystemAndUserPaths) {
+  base::FilePath home_dir = temp_dir_.GetPath().AppendASCII("home");
+  ScopedHomeDirOverride home_override = OverrideHomeDir(home_dir);
+  ResetBlockPath();
+
+  const base::FilePath kDataVolumePrefix(
+      FILE_PATH_LITERAL("/System/Volumes/Data"));
+
+  // Verify that `~/.ssh` and its private keys are blocked when accessed via the
+  // data volume alias.
+  base::FilePath ssh_under_data(FILE_PATH_LITERAL("/System/Volumes/Data") +
+                                home_dir.AppendASCII(".ssh").value());
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(ssh_under_data),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(
+      ConfirmSensitiveEntryAccessSync(
+          permission_context(), PathInfo(ssh_under_data.AppendASCII("id_rsa")),
+          HandleType::kFile, UserAction::kOpen),
+      SensitiveDirectoryResult::kAbort);
+
+  // Verify that `~/Library` and Chrome user data directories are blocked when
+  // accessed via the data volume alias.
+  base::FilePath library_under_data(FILE_PATH_LITERAL("/System/Volumes/Data") +
+                                    home_dir.AppendASCII("Library").value());
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(library_under_data),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAbort);
+
+  // Verify that the `/System/Volumes/Data` mount point root itself is blocked.
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(kDataVolumePrefix),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAbort);
+
+  // Verify that internal system volumes located under `/System/Volumes` such as
+  // the dynamic virtual memory swap volume and preboot volume are blocked.
+  EXPECT_EQ(
+      ConfirmSensitiveEntryAccessSync(
+          permission_context(), PathInfo(FILE_PATH_LITERAL("/System/Volumes")),
+          HandleType::kDirectory, UserAction::kOpen),
+      SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(FILE_PATH_LITERAL("/System/Volumes/VM")),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(FILE_PATH_LITERAL("/System/Volumes/Preboot")),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAbort);
+}
+
+// Verifies that allowed subdirectories within user home folders (such as
+// `~/Downloads`, `~/Library/CloudStorage`, and `~/Library/Containers`) remain
+// accessible when referenced through `/System/Volumes/Data`.
+//
+// Normalization must preserve descendant exceptions defined under
+// `kDontBlockChildren` so legitimate user workflows succeed regardless of
+// whether the path is referenced via `/` or `/System/Volumes/Data`.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       ConfirmSensitiveEntryAccess_AllowFirmlinkedUserSubdirectories) {
+  base::FilePath home_dir = temp_dir_.GetPath().AppendASCII("home");
+  ScopedHomeDirOverride home_override = OverrideHomeDir(home_dir);
+  ResetBlockPath();
+
+  // Child files and subdirectories inside `~/Downloads` should be permitted.
+  base::FilePath data_downloads(FILE_PATH_LITERAL("/System/Volumes/Data") +
+                                home_dir.AppendASCII("Downloads").value());
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(data_downloads.AppendASCII("report.pdf")),
+                HandleType::kFile, UserAction::kOpen),
+            SensitiveDirectoryResult::kAllowed);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(data_downloads.AppendASCII("subfolder")),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAllowed);
+
+  // External drives mounted under `/Volumes` should remain accessible.
+  base::FilePath external_volume(
+      FILE_PATH_LITERAL("/Volumes/ExternalUSB/Projects/my_code"));
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(external_volume),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAllowed);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(external_volume.AppendASCII("main.rs")),
+                HandleType::kFile, UserAction::kOpen),
+            SensitiveDirectoryResult::kAllowed);
 }
 #endif  // BUILDFLAG(IS_MAC)
 
@@ -2516,6 +2874,10 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_FALSE(permission_context()->HasExtendedPermissionForTesting(
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
 
+  // Align the main frame's committed origin with the grant so that the request
+  // is evaluated as a first-party caller.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(kTestOrigin2.GetURL());
   auto grant2 = permission_context()->GetWritePermissionGrant(
       kTestOrigin2, kTestPathInfo, HandleType::kFile, UserAction::kOpen);
 
@@ -2565,6 +2927,10 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_FALSE(permission_context()->HasExtendedPermissionForTesting(
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
 
+  // Align the main frame's committed origin with `grant2` so that the request
+  // is evaluated as a first-party caller.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(kTestOrigin2.GetURL());
   base::test::TestFuture<PermissionRequestOutcome> future2;
   grant2->RequestPermission(frame_id(), UserActivationState::kRequired,
                             future2.GetCallback());
@@ -2579,6 +2945,9 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   SetContentSettingValueForOrigin(kTestOrigin,
                                   ContentSettingsType::FILE_SYSTEM_WRITE_GUARD,
                                   CONTENT_SETTING_ASK);
+  // Recommit `kTestOrigin` so that the main frame matches `grant`.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(kTestOrigin.GetURL());
   grant = permission_context()->GetWritePermissionGrant(
       kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kOpen);
   grant2 = permission_context()->GetWritePermissionGrant(
@@ -2592,6 +2961,9 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_FALSE(permission_context()->HasExtendedPermissionForTesting(
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
 
+  // Recommit `kTestOrigin2` so that the main frame matches `grant2`.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(kTestOrigin2.GetURL());
   base::test::TestFuture<PermissionRequestOutcome> future4;
   grant2->RequestPermission(frame_id(), UserActivationState::kRequired,
                             future4.GetCallback());
@@ -3346,15 +3718,16 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
                 ->GetStatus(),
             PermissionStatus::GRANTED);
 
-  // 1. Revoke the read permission for the file path by calling NotifyEntryRemoved.
-  // This adds the path to downgraded_read_paths.
+  // 1. Revoke the read permission for the file path by calling
+  // NotifyEntryRemoved. This adds the path to downgraded_read_paths.
   permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info);
 
   // Verify the path is added to downgraded_read_paths.
   EXPECT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
       kTestOrigin, file_path_info.path));
 
-  // 2. Revoke all active grants for the origin. This should clear downgraded_read_paths.
+  // 2. Revoke all active grants for the origin. This should clear
+  // downgraded_read_paths.
   permission_context()->RevokeActiveGrantsForTesting(kTestOrigin);
 
   // Verify the path is removed from downgraded_read_paths.
@@ -3390,8 +3763,8 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
                 ->GetStatus(),
             PermissionStatus::GRANTED);
 
-  // 1. Revoke the read permission for the file paths by calling NotifyEntryRemoved.
-  // This adds the paths to downgraded_read_paths.
+  // 1. Revoke the read permission for the file paths by calling
+  // NotifyEntryRemoved. This adds the paths to downgraded_read_paths.
   permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info1);
   permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info2);
 
@@ -3434,15 +3807,16 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
                 ->GetStatus(),
             PermissionStatus::GRANTED);
 
-  // 1. Revoke the read permission for the file path by calling NotifyEntryRemoved.
-  // This adds the path to downgraded_read_paths.
+  // 1. Revoke the read permission for the file path by calling
+  // NotifyEntryRemoved. This adds the path to downgraded_read_paths.
   permission_context()->NotifyEntryRemoved(kTestOrigin, file_path_info);
 
   // Verify the path is added to downgraded_read_paths.
   EXPECT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
       kTestOrigin, file_path_info.path));
 
-  // 2. Revoke all active grants. This should clear downgraded_read_paths for all origins.
+  // 2. Revoke all active grants. This should clear downgraded_read_paths for
+  // all origins.
   permission_context()->RevokeAllActiveGrants();
 
   // Verify the path is removed from downgraded_read_paths.
@@ -3596,3 +3970,440 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
           HandleType::kDirectory, UserAction::kOpen),
       SensitiveDirectoryResult::kAllowed);
 }
+
+#if BUILDFLAG(IS_MAC)
+// Verifies that symbolic links resolving into sensitive paths on the data
+// volume (`/System/Volumes/Data`) are caught and blocked by symlink checks.
+TEST_F(ChromeFileSystemAccessPermissionContextSymbolicLinkCheckTest,
+       ConfirmSensitiveEntryAccess_ResolveSymbolicLinkToDataVolume) {
+  // Create a real ~/.ssh directory in the temporary home folder.
+  base::FilePath home_dir = temp_dir_.GetPath().AppendASCII("home");
+  base::FilePath ssh_dir = home_dir.AppendASCII(".ssh");
+  ASSERT_TRUE(base::CreateDirectory(ssh_dir));
+
+  ScopedHomeDirOverride home_override = OverrideHomeDir(home_dir);
+  ResetBlockPath();
+
+  // On macOS, `temp_dir_` (/private/var/...) physically resides on the Data
+  // volume mounted at `/System/Volumes/Data`.
+  base::FilePath absolute_ssh_dir = base::MakeAbsoluteFilePath(ssh_dir);
+  ASSERT_FALSE(absolute_ssh_dir.empty());
+
+  base::FilePath target_data_ssh(FILE_PATH_LITERAL("/System/Volumes/Data") +
+                                 absolute_ssh_dir.value());
+  ASSERT_TRUE(base::PathExists(target_data_ssh));
+
+  base::FilePath symlink_path =
+      temp_dir_.GetPath().AppendASCII("symlink_to_data_ssh");
+  ASSERT_EQ(CreateSymbolicLinkForTesting(target_data_ssh, symlink_path),
+            CreateSymbolicLinkResult::kSucceeded);
+
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(symlink_path),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAbort);
+}
+
+// Simulates a delegate that performs custom actions, e.g. destroying
+// WebContents, releasing permission grants, or navigating frames, synchronously
+// when `ExitFullscreenModeForTab()` is invoked during
+// `ForSecurityDropFullscreen()`.
+class DropFullscreenDelegate : public content::WebContentsDelegate {
+ public:
+  explicit DropFullscreenDelegate(base::OnceClosure on_exit)
+      : on_exit_(std::move(on_exit)) {}
+
+  content::FullscreenState GetFullscreenState(
+      const content::WebContents* web_contents) const override {
+    content::FullscreenState state;
+    state.target_mode = content::FullscreenMode::kContent;
+    return state;
+  }
+
+  void ExitFullscreenModeForTab(content::WebContents* web_contents) override {
+    if (on_exit_) {
+      std::move(on_exit_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_exit_;
+};
+
+// Tests that `RequestPermission()` cleanly aborts without crashing if the
+// associated `WebContents` is destroyed while dropping fullscreen.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       RequestPermission_DropFullscreenExitDestroysWebContents) {
+  content::RenderFrameHostTester::For(web_contents_->GetPrimaryMainFrame())
+      ->SimulateUserActivation();
+
+  auto grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kOpen);
+
+  DropFullscreenDelegate delegate(
+      base::BindLambdaForTesting([&]() { web_contents_.reset(); }));
+  web_contents_->SetDelegate(&delegate);
+
+  base::test::TestFuture<PermissionRequestOutcome> future;
+  grant->RequestPermission(frame_id(), UserActivationState::kRequired,
+                           future.GetCallback());
+  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kRequestAborted);
+}
+
+// Tests that `RequestPermission()` does not encounter a UAF if the caller drops
+// its reference to the grant while exiting fullscreen.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       RequestPermission_DropFullscreenReleasesGrantReference) {
+  FileSystemAccessPermissionRequestManager::FromWebContents(web_contents())
+      ->set_auto_response_for_test(PermissionAction::GRANTED);
+  content::RenderFrameHostTester::For(web_contents_->GetPrimaryMainFrame())
+      ->SimulateUserActivation();
+
+  auto grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kOpen);
+  auto* raw_grant = grant.get();
+
+  // Dropping the grant here simulates the handle being destroyed (e.g. pipe
+  // disconnection) while exiting fullscreen, releasing the last external
+  // strong reference to the executing `PermissionGrantImpl`.
+  DropFullscreenDelegate delegate(
+      base::BindLambdaForTesting([&]() { grant.reset(); }));
+  web_contents_->SetDelegate(&delegate);
+
+  base::test::TestFuture<PermissionRequestOutcome> future;
+  raw_grant->RequestPermission(frame_id(), UserActivationState::kRequired,
+                               future.GetCallback());
+  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kUserGranted);
+  web_contents_->SetDelegate(nullptr);
+}
+
+// Tests that `RequestPermission()` safely detects frame navigation occurring
+// during fullscreen drop and aborts with `kInvalidFrame`.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       RequestPermission_DropFullscreenNavigatesFrame) {
+  content::RenderFrameHostTester::For(web_contents_->GetPrimaryMainFrame())
+      ->SimulateUserActivation();
+
+  auto grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kOpen);
+
+  const url::Origin other_origin =
+      url::Origin::Create(GURL("https://other.com/"));
+  DropFullscreenDelegate delegate(base::BindLambdaForTesting([&]() {
+    content::WebContentsTester::For(web_contents())
+        ->NavigateAndCommit(other_origin.GetURL());
+  }));
+  web_contents_->SetDelegate(&delegate);
+
+  base::test::TestFuture<PermissionRequestOutcome> future;
+  grant->RequestPermission(frame_id(), UserActivationState::kRequired,
+                           future.GetCallback());
+  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kInvalidFrame);
+  web_contents_->SetDelegate(nullptr);
+}
+
+// Tests that `RequestPermission()` aborts with `kRequestAborted` if the grant's
+// active permission status transitions away from `ASK` (e.g. granted or denied
+// by another tab or parallel operation) while exiting fullscreen.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       RequestPermission_DropFullscreenPermissionStatusChanges) {
+  content::RenderFrameHostTester::For(web_contents_->GetPrimaryMainFrame())
+      ->SimulateUserActivation();
+
+  auto grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kOpen);
+
+  // Request a directory grant for the same path during the fullscreen drop
+  // window to transition the existing file grant's status to DENIED.
+  DropFullscreenDelegate delegate(base::BindLambdaForTesting([&]() {
+    permission_context()->GetWritePermissionGrant(
+        kTestOrigin, kTestPathInfo, HandleType::kDirectory, UserAction::kOpen);
+  }));
+  web_contents_->SetDelegate(&delegate);
+
+  base::test::TestFuture<PermissionRequestOutcome> future;
+  grant->RequestPermission(frame_id(), UserActivationState::kRequired,
+                           future.GetCallback());
+  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kRequestAborted);
+  web_contents_->SetDelegate(nullptr);
+}
+
+// Verifies that `RequestPermission()` requested from a cross-origin child
+// iframe evaluates the embedding frame hierarchy and returns
+// `PermissionRequestOutcome::kThirdPartyContext`, even when the grant holds an
+// active `PermissionStatus::GRANTED` status.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       RequestPermission_ThirdPartyIframe_AlreadyGranted_Blocked) {
+  // Navigates the main frame to `kTestOrigin` to obtain an active write grant.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(kTestOrigin.GetURL());
+  auto grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
+  ASSERT_EQ(grant->GetStatus(), PermissionStatus::GRANTED);
+
+  // Navigates the top-level main frame to `kTestOrigin2` and embeds
+  // `kTestOrigin` inside a cross-origin child iframe.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(kTestOrigin2.GetURL());
+  content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+      ->InitializeRenderFrameIfNeeded();
+  content::RenderFrameHost* child_rfh =
+      content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+          ->AppendChild("child_iframe");
+  auto child_simulator = content::NavigationSimulator::CreateRendererInitiated(
+      kTestOrigin.GetURL(), child_rfh);
+  child_simulator->Commit();
+  child_rfh = child_simulator->GetFinalRenderFrameHost();
+
+  ASSERT_EQ(child_rfh->GetLastCommittedOrigin(), kTestOrigin);
+  ASSERT_EQ(child_rfh->GetMainFrame()->GetLastCommittedOrigin(), kTestOrigin2);
+  ASSERT_NE(child_rfh->GetLastCommittedOrigin(),
+            child_rfh->GetMainFrame()->GetLastCommittedOrigin());
+
+  // Simulates user activation and requests permission from the third-party
+  // child frame.
+  content::RenderFrameHostTester::For(child_rfh)->SimulateUserActivation();
+
+  base::test::TestFuture<PermissionRequestOutcome> future;
+  grant->RequestPermission(child_rfh->GetGlobalId(),
+                           UserActivationState::kRequired,
+                           future.GetCallback());
+
+  // In an unfixed state, `PermissionGrantImpl::RequestPermission()` checks
+  // whether `GetActivePermissionStatus()` differs from `PermissionStatus::ASK`
+  // before evaluating whether `embedding_origin` differs from `origin_`.
+  // When the status is already `PermissionStatus::GRANTED`, it early-returns
+  // `PermissionRequestOutcome::kRequestAborted`, bypassing the third-party
+  // block.
+  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kThirdPartyContext);
+}
+
+// Verifies that `RequestPermission()` requested from a cross-origin child
+// iframe evaluates the embedding frame hierarchy and returns
+// `PermissionRequestOutcome::kThirdPartyContext`, even when the origin holds
+// persistent permissions.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       RequestPermission_ThirdPartyIframe_PersistentPermission_Blocked) {
+  // Navigates the top-level main frame to `kTestOrigin2`.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(kTestOrigin2.GetURL());
+
+  // Creates a cross-origin child iframe and navigates it to `kTestOrigin`.
+  content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+      ->InitializeRenderFrameIfNeeded();
+  content::RenderFrameHost* child_rfh =
+      content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+          ->AppendChild("child_iframe");
+  auto child_simulator = content::NavigationSimulator::CreateRendererInitiated(
+      kTestOrigin.GetURL(), child_rfh);
+  child_simulator->Commit();
+  child_rfh = child_simulator->GetFinalRenderFrameHost();
+
+  ASSERT_EQ(child_rfh->GetLastCommittedOrigin(), kTestOrigin);
+  ASSERT_EQ(child_rfh->GetMainFrame()->GetLastCommittedOrigin(), kTestOrigin2);
+  ASSERT_NE(child_rfh->GetLastCommittedOrigin(),
+            child_rfh->GetMainFrame()->GetLastCommittedOrigin());
+
+  // Configures persistent permissions for `kTestOrigin` and persists write
+  // permission.
+  permission_context()->SetOriginHasExtendedPermissionForTesting(kTestOrigin);
+  permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
+
+  // Obtains a write grant with `UserAction::kOpen` (simulating
+  // deserialization from IndexedDB).
+  auto grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kOpen);
+
+  // Simulates user activation and requests permission from the third-party
+  // child frame.
+  content::RenderFrameHostTester::For(child_rfh)->SimulateUserActivation();
+
+  base::test::TestFuture<PermissionRequestOutcome> future;
+  grant->RequestPermission(child_rfh->GetGlobalId(),
+                           UserActivationState::kRequired,
+                           future.GetCallback());
+
+  // In an unfixed state, `PermissionGrantImpl::RequestPermission()` evaluates
+  // `CanAutoGrantViaPersistentPermission()` before checking whether
+  // `embedding_origin` differs from `origin_`. It early-returns
+  // `PermissionRequestOutcome::kGrantedByPersistentPermission` and upgrades the
+  // status to `PermissionStatus::GRANTED`, bypassing the third-party block.
+  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kThirdPartyContext);
+}
+
+// Verifies that `RequestPermission()` requested from a nested third-party
+// iframe (A -> B -> A) evaluates the third-party context and returns
+// `PermissionRequestOutcome::kThirdPartyContext`, even when the embedding
+// top-level origin matches the iframe's origin.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       RequestPermission_NestedThirdPartyIframe_Blocked) {
+  // Navigates the top-level main frame to `kTestOrigin`.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(kTestOrigin.GetURL());
+  content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+      ->InitializeRenderFrameIfNeeded();
+
+  // Appends a child iframe and navigates it to `kTestOrigin2`.
+  content::RenderFrameHost* child_rfh =
+      content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+          ->AppendChild("child_iframe");
+  auto child_simulator = content::NavigationSimulator::CreateRendererInitiated(
+      kTestOrigin2.GetURL(), child_rfh);
+  child_simulator->Commit();
+  child_rfh = child_simulator->GetFinalRenderFrameHost();
+
+  // Appends a grandchild iframe and navigates it to `kTestOrigin`.
+  content::RenderFrameHost* grandchild_rfh =
+      content::RenderFrameHostTester::For(child_rfh)->AppendChild(
+          "grandchild_iframe");
+  auto grandchild_simulator =
+      content::NavigationSimulator::CreateRendererInitiated(
+          kTestOrigin.GetURL(), grandchild_rfh);
+  grandchild_simulator->Commit();
+  grandchild_rfh = grandchild_simulator->GetFinalRenderFrameHost();
+
+  ASSERT_EQ(grandchild_rfh->GetLastCommittedOrigin(), kTestOrigin);
+  ASSERT_EQ(grandchild_rfh->GetMainFrame()->GetLastCommittedOrigin(),
+            kTestOrigin);
+  EXPECT_TRUE(grandchild_rfh->GetStorageKey().IsThirdPartyContext());
+
+  auto grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kOpen);
+
+  // Simulates user activation and requests permission from the nested iframe.
+  content::RenderFrameHostTester::For(grandchild_rfh)->SimulateUserActivation();
+
+  base::test::TestFuture<PermissionRequestOutcome> future;
+  grant->RequestPermission(grandchild_rfh->GetGlobalId(),
+                           UserActivationState::kRequired,
+                           future.GetCallback());
+  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kThirdPartyContext);
+}
+
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       ReadGrantDestroyedOnHandleTypeChange) {
+  auto file_grant = permission_context()->GetReadPermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kOpen);
+  EXPECT_EQ(file_grant->GetStatus(), PermissionStatus::GRANTED);
+
+  auto file_observer =
+      SelfDestructingPermissionGrantObserver::Create(std::move(file_grant));
+
+  // Requesting a read grant for the same path with a different handle type
+  // revokes the existing grant, causing `file_observer` to destroy itself and
+  // drop the last reference to `file_grant`.
+  auto dir_grant = permission_context()->GetReadPermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kDirectory,
+      UserAction::kDragAndDrop);
+  EXPECT_FALSE(file_observer);
+  EXPECT_EQ(dir_grant->GetStatus(), PermissionStatus::GRANTED);
+
+  // Verify the newly created directory grant is tracked in the active grants
+  // map by revoking active grants for the path.
+  permission_context()->RevokeActiveGrantsForTesting(kTestOrigin,
+                                                     kTestPathInfo.path);
+  EXPECT_EQ(dir_grant->GetStatus(), PermissionStatus::ASK);
+
+  // Also verify the reverse transition (directory to file).
+  dir_grant = permission_context()->GetReadPermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kDirectory,
+      UserAction::kDragAndDrop);
+  EXPECT_EQ(dir_grant->GetStatus(), PermissionStatus::GRANTED);
+
+  auto dir_observer =
+      SelfDestructingPermissionGrantObserver::Create(std::move(dir_grant));
+  auto new_file_grant = permission_context()->GetReadPermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kOpen);
+  EXPECT_FALSE(dir_observer);
+  EXPECT_EQ(new_file_grant->GetStatus(), PermissionStatus::GRANTED);
+
+  permission_context()->RevokeActiveGrantsForTesting(kTestOrigin,
+                                                     kTestPathInfo.path);
+  EXPECT_EQ(new_file_grant->GetStatus(), PermissionStatus::ASK);
+}
+
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       WriteGrantDestroyedOnHandleTypeChange) {
+  auto file_grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
+  EXPECT_EQ(file_grant->GetStatus(), PermissionStatus::GRANTED);
+
+  auto file_observer =
+      SelfDestructingPermissionGrantObserver::Create(std::move(file_grant));
+
+  // Requesting a write grant for the same path with a different handle type
+  // revokes the existing grant, causing `file_observer` to destroy itself and
+  // drop the last reference to `file_grant`.
+  auto dir_grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kDirectory, UserAction::kSave);
+  EXPECT_FALSE(file_observer);
+  EXPECT_EQ(dir_grant->GetStatus(), PermissionStatus::GRANTED);
+
+  // Verify the newly created directory grant is tracked in the active grants
+  // map by revoking active grants for the path.
+  permission_context()->RevokeActiveGrantsForTesting(kTestOrigin,
+                                                     kTestPathInfo.path);
+  EXPECT_EQ(dir_grant->GetStatus(), PermissionStatus::ASK);
+
+  // Also verify the reverse transition (directory to file).
+  dir_grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kDirectory, UserAction::kSave);
+  EXPECT_EQ(dir_grant->GetStatus(), PermissionStatus::GRANTED);
+
+  auto dir_observer =
+      SelfDestructingPermissionGrantObserver::Create(std::move(dir_grant));
+  auto new_file_grant = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
+  EXPECT_FALSE(dir_observer);
+  EXPECT_EQ(new_file_grant->GetStatus(), PermissionStatus::GRANTED);
+
+  permission_context()->RevokeActiveGrantsForTesting(kTestOrigin,
+                                                     kTestPathInfo.path);
+  EXPECT_EQ(new_file_grant->GetStatus(), PermissionStatus::ASK);
+}
+
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       ReadGrantDestroyedOnNotifyEntryRemoved) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kFileSystemAccessRevokeReadOnRemove);
+
+  const auto child_path_info =
+      PathInfo(kTestPathInfo.path.AppendASCII("child.txt"));
+  auto grant = permission_context()->GetReadPermissionGrant(
+      kTestOrigin, child_path_info, HandleType::kFile, UserAction::kOpen);
+  EXPECT_EQ(grant->GetStatus(), PermissionStatus::GRANTED);
+
+  auto observer =
+      SelfDestructingPermissionGrantObserver::Create(std::move(grant));
+
+  permission_context()->NotifyEntryRemoved(kTestOrigin, kTestPathInfo);
+  EXPECT_FALSE(observer);
+  EXPECT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
+      kTestOrigin, kTestPathInfo.path));
+  EXPECT_TRUE(permission_context()->IsPathInDowngradedReadPathsForTesting(
+      kTestOrigin, child_path_info.path));
+}
+
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       WriteGrantDestroyedOnNotifyEntryMoved) {
+  auto grant1 = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
+  EXPECT_EQ(grant1->GetStatus(), PermissionStatus::GRANTED);
+
+  auto grant2 = permission_context()->GetWritePermissionGrant(
+      kTestOrigin, kTestPathInfo2, HandleType::kFile, UserAction::kSave);
+  EXPECT_EQ(grant2->GetStatus(), PermissionStatus::GRANTED);
+
+  auto observer1 =
+      SelfDestructingPermissionGrantObserver::Create(std::move(grant1));
+  auto observer2 =
+      SelfDestructingPermissionGrantObserver::Create(std::move(grant2));
+
+  permission_context()->NotifyEntryMoved(kTestOrigin, kTestPathInfo,
+                                         kTestPathInfo2);
+  EXPECT_FALSE(observer1);
+  EXPECT_FALSE(observer2);
+}
+#endif  // BUILDFLAG(IS_MAC)

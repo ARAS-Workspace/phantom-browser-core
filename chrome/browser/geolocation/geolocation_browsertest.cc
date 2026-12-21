@@ -809,8 +809,8 @@ INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(GeolocationBrowserTest);
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(GeolocationPrerenderBrowserTest);
 
 // Runs without a ScopedGeolocationOverrider: the request reaches
-// GeolocationImpl and its fixed position.
-class GeolocationFixedPositionBrowserTest : public InProcessBrowserTest {
+// GeolocationImpl, which has a position only from the settings of the user.
+class GeolocationNoPositionBrowserTest : public InProcessBrowserTest {
  public:
   void SetUpOnMainThread() override {
     https_test_server_.AddDefaultHandlers(GetChromeTestDataDir());
@@ -822,8 +822,8 @@ class GeolocationFixedPositionBrowserTest : public InProcessBrowserTest {
       net::EmbeddedTestServer::TYPE_HTTPS};
 };
 
-IN_PROC_BROWSER_TEST_F(GeolocationFixedPositionBrowserTest,
-                       GetCurrentPositionReturnsFixedPosition) {
+IN_PROC_BROWSER_TEST_F(GeolocationNoPositionBrowserTest,
+                       GetCurrentPositionReturnsPositionUnavailable) {
   const GURL url = https_test_server_.GetURL("/geolocation/simple.html");
   HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile())
       ->SetPermissionSettingDefaultScope(
@@ -835,7 +835,7 @@ IN_PROC_BROWSER_TEST_F(GeolocationFixedPositionBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
   EXPECT_EQ(
-      "0,0,20",
+      "error 2",
       content::EvalJs(browser()->tab_strip_model()->GetActiveWebContents(),
                       "new Promise(resolve => "
                       "navigator.geolocation.getCurrentPosition("

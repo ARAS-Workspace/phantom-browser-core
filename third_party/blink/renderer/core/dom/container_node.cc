@@ -23,6 +23,9 @@
 
 #include "third_party/blink/renderer/core/dom/container_node.h"
 
+#include <algorithm>
+
+#include "base/compiler_specific.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_get_html_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_sethtmlunsafeoptions_trustedparseroptions.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
@@ -141,22 +144,53 @@ class DOMTreeMutationDetector {
   const uint64_t original_parent_document_version_;
 };
 
+// Out-of-line so the virtual call does not bloat or increase register pressure
+// in hot callers like EnsurePreInsertionValidity().
+NOINLINE void CheckNotPseudoElementSlow(const Node& node) {
+  CHECK(!node.IsPseudoElement());
+}
+
+ALWAYS_INLINE void CheckNotPseudoElement(const Node& node) {
+  // PseudoElement inherits directly from Element without setting HTML, SVG,
+  // or MathML namespace flags, so non-elements and styled elements cannot be
+  // pseudo-elements.
+  if (node.IsElementNode() && !node.IsStyledElement()) [[unlikely]] {
+    CheckNotPseudoElementSlow(node);
+  }
+}
+
+// Returns true if `child` (whose parentNode() is already known to be non-null)
+// is actually linked in its parent's child list. Every node in a
+// ContainerNode's child list has a non-null PreviousSiblingCircular()
+// (firstChild()->previous_ points to lastChild()), whereas PseudoElements set
+// parentNode() to their originating element without being in the child list.
+ALWAYS_INLINE bool IsInParentChildList(const Node& child) {
+  DCHECK(child.parentNode());
+  return child.PreviousSiblingCircular() != nullptr;
+}
+
 inline bool CheckReferenceChildParent(const Node& parent,
                                       const Node* next,
                                       const Node* old_child,
                                       ExceptionState& exception_state) {
-  if (next && next->parentNode() != &parent) {
-    exception_state.ThrowDOMException(DOMExceptionCode::kNotFoundError,
-                                      "The node before which the new node is "
-                                      "to be inserted is not a child of this "
-                                      "node.");
-    return false;
+  if (next) {
+    if (next->parentNode() != &parent) {
+      exception_state.ThrowDOMException(DOMExceptionCode::kNotFoundError,
+                                        "The node before which the new node is "
+                                        "to be inserted is not a child of this "
+                                        "node.");
+      return false;
+    }
+    CHECK(IsInParentChildList(*next));
   }
-  if (old_child && old_child->parentNode() != &parent) {
-    exception_state.ThrowDOMException(
-        DOMExceptionCode::kNotFoundError,
-        "The node to be replaced is not a child of this node.");
-    return false;
+  if (old_child) {
+    if (old_child->parentNode() != &parent) {
+      exception_state.ThrowDOMException(
+          DOMExceptionCode::kNotFoundError,
+          "The node to be replaced is not a child of this node.");
+      return false;
+    }
+    CHECK(IsInParentChildList(*old_child));
   }
   return true;
 }
@@ -251,8 +285,10 @@ bool ContainerNode::EnsurePreInsertionValidity(
   CHECK_NE(!new_child, !new_children);
 
   // Use common case fast path if possible.
-  if (new_child && (new_child->IsElementNode() || new_child->IsTextNode()) &&
-      IsElementNode()) {
+  // IsStyledElement() also excludes PseudoElements, which fall through to the
+  // CHECKs below.
+  if (new_child && (new_child->IsStyledElement() || new_child->IsTextNode()) &&
+      IsStyledElement()) {
     DCHECK(ChildTypeAllowed(new_child->getNodeType()));
     // 2. If node is a host-including inclusive ancestor of parent, throw a
     // HierarchyRequestError.
@@ -266,11 +302,12 @@ bool ContainerNode::EnsurePreInsertionValidity(
 
   // This should never happen, but also protect release builds from tree
   // corruption.
+  CheckNotPseudoElement(*this);
   if (new_child) {
-    CHECK(!new_child->IsPseudoElement());
+    CheckNotPseudoElement(*new_child);
   } else {
     for (const Node* child : *new_children) {
-      CHECK(!child->IsPseudoElement());
+      CheckNotPseudoElement(*child);
     }
   }
 
@@ -733,6 +770,16 @@ void ContainerNode::ReplaceChild(const VectorOf<Node>& new_children,
       if (!detector.NeedsRecheck()) {
         needs_recheck = true;
       }
+      // The detector above only watches this node's document. Synchronous
+      // event handlers run during the removal (e.g. `blur`) could have
+      // inserted one of `new_children` into a different document, so a
+      // recheck is needed if any of them is not in this document.
+      if (!needs_recheck &&
+          std::ranges::any_of(new_children, [this](const Node* child) {
+            return child->GetDocument() != GetDocument();
+          })) {
+        needs_recheck = true;
+      }
     }
 
     if (needs_recheck && !RecheckNodeInsertionStructuralPrereq(
@@ -966,16 +1013,15 @@ static bool ShouldMergeCombinedTextAfterRemoval(const Node& old_child) {
 Node* ContainerNode::RemoveChild(Node* old_child,
                                  ExceptionState& exception_state) {
   // NotFoundError: Raised if oldChild is not a child of this node.
-  // FIXME: We should never really get PseudoElements in here, but editing will
-  // sometimes attempt to remove them still. We should fix that and enable this
-  // DCHECK.  DCHECK(!oldChild->isPseudoElement())
-  if (!old_child || old_child->parentNode() != this ||
-      old_child->IsPseudoElement()) {
+  if (!old_child || old_child->parentNode() != this) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kNotFoundError,
         "The node to be removed is not a child of this node.");
     return nullptr;
   }
+  // Reject generated PseudoElements (which set parentNode() to their
+  // originating element without being linked in its child list).
+  CHECK(IsInParentChildList(*old_child));
 
   Node* child = old_child;
 
@@ -1021,7 +1067,6 @@ Node* ContainerNode::RemoveChild(Node* old_child,
     Node* prev = child->previousSibling();
     Node* next = child->nextSibling();
     {
-      SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
       StyleEngine::DOMRemovalScope style_scope(engine);
       RemoveBetween(prev, next, *child);
       NotifyNodeRemoved(*child);
@@ -1134,7 +1179,6 @@ void ContainerNode::RemoveChildren() {
     StyleEngine::DetachLayoutTreeScope detach_scope(engine);
     bool has_element_child = false;
     {
-      SlotAssignmentRecalcForbiddenScope forbid_slot_recalc(GetDocument());
       StyleEngine::DOMRemovalScope style_scope(engine);
       EventDispatchForbiddenScope assert_no_event_dispatch;
       ScriptForbiddenScope forbid_script;
@@ -1476,7 +1520,7 @@ void ContainerNode::ChildrenChanged(const ChildrenChange& change) {
   }
   if (!InActiveDocument())
     return;
-  if (Element* element = DynamicTo<Element>(this)) {
+  if (Element* element = inserted_node->ParentOrShadowHostElement()) {
     if (GetDocument().StatePreservingAtomicMoveInProgress()) {
       // This is always safe, since `inserted_node` is either an element or text
       // node, whose style can be dirtied.

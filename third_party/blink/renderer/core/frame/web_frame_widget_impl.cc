@@ -116,6 +116,7 @@
 #include "third_party/blink/renderer/core/frame/screen.h"
 #include "third_party/blink/renderer/core/frame/screen_metrics_emulator.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
@@ -3652,6 +3653,10 @@ double WebFrameWidgetImpl::GetCSSZoomFactor() const {
   return css_zoom_factor_;
 }
 
+const gfx::Rect& WebFrameWidgetImpl::CommittedWindowRect() const {
+  return widget_base_->WindowScreenRect();
+}
+
 gfx::Rect WebFrameWidgetImpl::ViewRect() {
   return widget_base_->ViewRect();
 }
@@ -5363,10 +5368,14 @@ void WebFrameWidgetImpl::DidUpdateSurfaceAndScreen(
     View()->CancelPagePopup();
   }
 
+  LocalFrame& local_root_frame = *LocalRootImpl()->GetFrame();
   const bool window_screen_has_changed =
       !Screen::AreWebExposedScreenPropertiesEqual(
-          previous_original_screen_infos.current(),
-          original_screen_infos.current());
+          SiteScreen::GetScreenInfos(local_root_frame,
+                                     previous_original_screen_infos)
+              .current(),
+          SiteScreen::GetScreenInfos(local_root_frame, original_screen_infos)
+              .current());
 
   const bool color_gamut_changed =
       color_space_utilities::GetColorSpaceGamut(
@@ -5728,7 +5737,10 @@ gfx::Rect WebFrameWidgetImpl::AdjustPendingWindowRectForDisplay(
   DCHECK_GE(pending_rect.width(), minimum_size);
   DCHECK_GE(pending_rect.height(), minimum_size);
 
-  gfx::Rect screen = widget_base_->GetScreenInfo().available_rect;
+  gfx::Rect screen =
+      local_root_ && local_root_->GetFrame()
+          ? SiteScreen::GetPendingBounds(*local_root_->GetFrame())
+          : widget_base_->GetScreenInfo().available_rect;
   gfx::Rect window = pending_rect;
 
   window.set_width(std::min(window.width(), screen.width()));

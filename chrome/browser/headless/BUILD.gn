@@ -45,6 +45,7 @@ source_set("initializer") {
 
   if (is_linux) {
     deps += [
+      "//components/headless/gpu_util",
       "//ui/gl",
       "//ui/ozone",
     ]
@@ -78,7 +79,6 @@ source_set("command_processor") {
   deps = [
     ":headless",
     "//base",
-    "//chrome/common:non_code_constants",
     "//components/headless/command_handler",
     "//components/keep_alive_registry",
     "//content/public/browser",

@@ -57,6 +57,108 @@ _PHANTOM_BRAND_MESSAGES = frozenset((
 _PHANTOM_BRAND_PATTERN = re.compile(r'(?<![A-Za-z])Chromium(?!\s?OS)')
 _PHANTOM_BRAND_NAME = 'Phantom Browser'
 
+# Phantom: messages that name this browser Chrome carry the Phantom Browser name
+# too, also where only a translation has the name. A message with another name
+# that has Chrome in it keeps its text, and so do the words in lowercase that the
+# address bar looks for.
+_PHANTOM_CHROME_PATTERN = re.compile(
+  r'(?:Google\s)?Chrome(?![A-Z]|book|cast|\s?OS)'
+)
+_PHANTOM_CHROME_OTHER_NAMES = re.compile(
+  r'Chrome (?:Apps?\b|Enterprise|Labs|Memory|Browser Cloud|for (?:iOS|Testing))'
+  r'|(?:Google|Download) Chrome|\bStore\b|\bDevTools\b'
+)
+# The name before the word browser, which it has in it.
+_PHANTOM_NAME_TWICE = re.compile(
+  _PHANTOM_BRAND_NAME + r'[\s-][Bb]rowser(?![a-z]{4})'
+)
+# The ends that Chrome and Chromium have in the languages where an end goes with
+# the sound of the name, and the ends of the new name.
+_PHANTOM_NAME_ENDS = {
+  'hu': {
+    'ot': 't',
+    'ban': 'ben',
+    'ba': 'be',
+    'b\u00f3l': 'b\u0151l',
+    'nak': 'nek',
+    'ra': 're',
+    'r\u00f3l': 'r\u0151l',
+    't\u00f3l': 't\u0151l',
+    'hoz': 'hez',
+    'mal': 'rel',
+  },
+  'ko': {
+    '\uc744': '\ub97c',
+    '\uc774': '\uac00',
+    '\uc774\ub098': '\ub098',
+    '\uc740': '\ub294',
+    '\uc73c\ub85c': '\ub85c',
+  },
+  'tr': {
+    'u': '\u0131',
+    'un': '\u0131n',
+    'unuz': '\u0131n\u0131z',
+    'unuzu': '\u0131n\u0131z\u0131',
+  },
+}
+# The forms of the two names in the languages that change more than the end.
+_PHANTOM_CHROME_FORMS = {
+  'cs': ((r'Chromu\b', 'Phantom Browseru'),),
+  'fi': (
+    (r'Chromeen\b', 'Phantom Browseriin'),
+    (r'Chrome(?=(?:n|a|ssa|sta|lla|lta|lle|ksi)\b)', 'Phantom Browseri'),
+  ),
+  'sk': (
+    (r'Chromom\b', 'Phantom Browserom'),
+    (r'Chromu\b', 'Phantom Browseru'),
+  ),
+  'sl': (
+    (r'Chromov', 'Phantom Browserjev'),
+    (r'Chrom([au])\b', r'Phantom Browserj\1'),
+  ),
+}
+_PHANTOM_CHROMIUM_FORMS = {
+  'sl': (
+    (r'Chromiumov', 'Phantom Browserjev'),
+    (r'Chromiumom\b', 'Phantom Browserjem'),
+    (r'Chromium([au])\b', r'Phantom Browserj\1'),
+  ),
+}
+
+
+def _ReplaceName(text, lang, name, pattern, forms):
+  '''Returns `text` with the Phantom Browser name in place of `name`.'''
+  for form, new_form in forms.get(lang, ()):
+    text = re.sub(form, new_form, text)
+  if ends := _PHANTOM_NAME_ENDS.get(lang):
+    text = re.sub(
+      rf"{name}(?:-|(['\u2019]?))({'|'.join(ends)})(?!\w)",
+      lambda m: _PHANTOM_BRAND_NAME + (m[1] or '') + ends[m[2]],
+      text,
+    )
+  return pattern.sub(_PHANTOM_BRAND_NAME, text)
+
+
+def _NamesThisBrowserChrome(source_text, text):
+  '''Returns whether `text` has Chrome as the name of this browser.
+  `source_text` is the same message in English.'''
+  if 'Chrom' not in text or _PHANTOM_CHROME_OTHER_NAMES.search(source_text):
+    return False
+  return ('chrome' not in source_text.lower() or
+          bool(_PHANTOM_CHROME_PATTERN.search(source_text)))
+
+
+def _UsePhantomName(source_text, text, lang, is_brand_message):
+  '''Returns `text`, a message in the language `lang`, with the name of this
+  browser. Chromium is that name in a brand message only.'''
+  if is_brand_message:
+    text = _ReplaceName(text, lang, 'Chromium', _PHANTOM_BRAND_PATTERN,
+                        _PHANTOM_CHROMIUM_FORMS)
+  if _NamesThisBrowserChrome(source_text, text):
+    text = _ReplaceName(text, lang, 'Chrome', _PHANTOM_CHROME_PATTERN,
+                        _PHANTOM_CHROME_FORMS)
+  return _PHANTOM_NAME_TWICE.sub(_PHANTOM_BRAND_NAME, text)
+
 # Finds whitespace at the start and end of a string which can be multiline.
 _WHITESPACE = re.compile(
   r'(?P<start>\s*)(?P<body>.+?)(?P<end>\s*)\Z', re.DOTALL | re.MULTILINE
@@ -331,9 +433,10 @@ class MessageNode(base.ContentNode):
     # Always remove all byte order marks (\uFEFF) https://crbug.com/1033305
     msg = msg.replace('\ufeff', '')
     source = os.path.basename(getattr(self, 'source', None) or '')
-    if (source in _PHANTOM_BRAND_FILES or
-        self.attrs.get('name') in _PHANTOM_BRAND_MESSAGES):
-      msg = _PHANTOM_BRAND_PATTERN.sub(_PHANTOM_BRAND_NAME, msg)
+    msg = _UsePhantomName(
+      self.clique.GetMessage().GetRealContent(), msg, lang,
+      source in _PHANTOM_BRAND_FILES or
+      self.attrs.get('name') in _PHANTOM_BRAND_MESSAGES)
     return msg.replace('[GRITLANGCODE]', lang)
 
   def NameOrOffset(self):

@@ -548,7 +548,7 @@ void APIBinding::GetEventObject(
     return;
   }
 
-  CHECK(info.Data()->IsExternal());
+  CHECK(info.Data().As<v8::Value>()->IsExternal());
   auto* event_data = static_cast<EventData*>(
       info.Data().As<v8::External>()->Value(gin::kAPIBindingEventDataTag));
   v8::Local<v8::Value> retval;
@@ -582,7 +582,7 @@ void APIBinding::GetCustomPropertyObject(
   }
 
   v8::Context::Scope context_scope(context);
-  CHECK(info.Data()->IsExternal());
+  CHECK(info.Data().As<v8::Value>()->IsExternal());
   auto* property_data =
       static_cast<CustomPropertyData*>(info.Data().As<v8::External>()->Value(
           gin::kAPIBindingCustomPropertyDataTag));

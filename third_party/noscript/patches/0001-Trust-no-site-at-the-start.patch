@@ -1,0 +1,27 @@
+--- a/noscript/bg/Settings.js
++++ b/noscript/bg/Settings.js
+@@ -232,23 +232,7 @@
+     if (ns.local?.isTorBrowser) {
+       return dp; // no default trusted sites
+     }
+-    dp.sites.trusted = `
+-      addons.mozilla.org
+-      afx.ms ajax.aspnetcdn.com
+-      ajax.googleapis.com bootstrapcdn.com
+-      code.jquery.com firstdata.com firstdata.lv gfx.ms
+-      google.com googlevideo.com gstatic.com
+-      hotmail.com live.com live.net
+-      maps.googleapis.com mozilla.net
+-      netflix.com nflxext.com nflximg.com nflxvideo.net
+-      noscript.net
+-      outlook.com passport.com passport.net passportimages.com
+-      paypal.com paypalobjects.com
+-      securecode.com securesuite.net sfx.ms tinymce.cachefly.net
+-      wlxrs.com
+-      yahoo.com yahooapis.com
+-      yimg.com youtube.com ytimg.com
+-    `.trim().split(/\s+/).map(Sites.secureDomainKey);
++    // Phantom Browser: no site is trusted until the user trusts it.
+     return dp;
+   },
+ 

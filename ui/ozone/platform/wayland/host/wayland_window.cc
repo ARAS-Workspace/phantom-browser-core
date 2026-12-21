@@ -226,7 +226,7 @@ void WaylandWindow::ActivateBubble(WaylandBubble* window) {
   CHECK(!window || std::ranges::contains(child_bubbles_, window));
   CHECK(!window || (window->AsWaylandBubble() &&
                     window->AsWaylandBubble()->activatable()));
-  if (active_bubble_ == window) {
+  if (active_bubble_ == window || (window && !CanActivateBubble())) {
     return;
   }
 
@@ -256,10 +256,14 @@ void WaylandWindow::ActivateBubble(WaylandBubble* window) {
     if (active_bubble_) {
       active_bubble_->delegate()->OnActivationChanged(true);
     }
-  } else {
+  } else if (CanActivateBubble()) {
     auto weak_this = AsWeakPtr();
     delegate()->OnActivationChanged(IsActive());
   }
+}
+
+bool WaylandWindow::CanActivateBubble() const {
+  return true;
 }
 
 void WaylandWindow::SetWindowScale(float new_scale) {
@@ -954,15 +958,20 @@ void WaylandWindow::OnDragSessionClose(DragOperation operation) {
   // quit in that case.
   base::OnceClosure quit_closure = std::move(drag_loop_quit_closure_);
   auto alive = AsWeakPtr();
+  WaylandConnection* const connection = this->connection();
   std::move(drag_finished_callback_).Run(operation);
   // Skip releasing any pointer buttons for the case of a window drag driven by
   // the data drag controller.
   // TODO: crbug.com/40238145 - Refactor this per discussion at
   // crrev.com/c/5570335/comment/0b8811fc_818028c9/.
   if (alive &&
-      !connection()->data_drag_controller()->IsWindowDragSessionRunning()) {
-    connection()->event_source()->ReleasePressedPointerButtons(
-        this, EventTimeForNow());
+      !connection->data_drag_controller()->IsWindowDragSessionRunning()) {
+    connection->event_source()->ReleasePressedPointerButtons(this,
+                                                             EventTimeForNow());
+    // The compositor owns the touch sequences for the duration of the drag and
+    // need not send wl_touch.up for them afterwards, so end any that are still
+    // tracked. Otherwise they would remain active indefinitely.
+    connection->event_source()->CancelActiveTouches(EventTimeForNow());
   }
   std::move(quit_closure).Run();
 }
@@ -1672,7 +1681,12 @@ void WaylandWindow::MaybeApplyLatestStateRequest(bool force) {
   auto reentrant_requests = std::move(reentrant_requests_);
   reentrant_requests_.clear();
   for (const auto& [req_state, req_serial, req_force] : reentrant_requests) {
+    // Each replayed request may call `OnStateUpdate()`, which may destroy
+    // `this`.
     RequestState(req_state, req_serial, req_force);
+    if (!weak_this) {
+      return;
+    }
   }
 
   // If we have state requests which don't require synchronization to latch, or
@@ -1682,6 +1696,9 @@ void WaylandWindow::MaybeApplyLatestStateRequest(bool force) {
   // to re-map -1 to a large number to handle GPU process crashes.
   constexpr int64_t kLatchAllWithoutVizSeq = -2;
   ProcessSequencePoint(kLatchAllWithoutVizSeq);
+  if (!weak_this) {
+    return;
+  }
 
   // Latch in tests immediately if the test config is set.
   // Otherwise, such tests as interactive_ui_tests fail.

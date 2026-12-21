@@ -359,6 +359,13 @@ void HTMLSelectElement::SetAutofillOption(HTMLOptionElement* option,
   interacted_state_ = interacted_state;
 }
 
+void HTMLSelectElement::SetAutofillState(WebAutofillState autofill_state) {
+  if (autofill_state != WebAutofillState::kPreviewed) {
+    SetSuggestedOption(nullptr);
+  }
+  HTMLFormControlElementWithState::SetAutofillState(autofill_state);
+}
+
 String HTMLSelectElement::SuggestedValue() const {
   return suggested_option_ ? suggested_option_->value() : "";
 }
@@ -384,8 +391,7 @@ void HTMLSelectElement::SetSuggestedOption(HTMLOptionElement* option) {
   if (option && option->OwnerSelectElement() != this) {
     return;
   }
-  if (RuntimeEnabledFeatures::CanvasDrawElementEnabled(GetExecutionContext()) &&
-      IsCanvasOrInCanvasSubtree()) {
+  if (IsCanvasOrInCanvasSubtree()) {
     // Hide suggested values when under canvas, to prevent leaking this
     // information to javascript.
     option = nullptr;
@@ -393,9 +399,9 @@ void HTMLSelectElement::SetSuggestedOption(HTMLOptionElement* option) {
   if (suggested_option_ == option) {
     return;
   }
+  suggested_option_ = option;
   SetAutofillState(option ? WebAutofillState::kPreviewed
                           : WebAutofillState::kNotFilled);
-  suggested_option_ = option;
 
   select_type_->DidSetSuggestedOption(option);
 }
@@ -899,10 +905,11 @@ int HTMLSelectElement::SelectedListIndex() const {
   return -1;
 }
 
-void HTMLSelectElement::DidChangeIsInCanvasSubtree() {
-  HTMLFormControlElementWithState::DidChangeIsInCanvasSubtree();
-  if (IsInCanvasSubtree() &&
-      RuntimeEnabledFeatures::CanvasDrawElementEnabled(GetExecutionContext())) {
+void HTMLSelectElement::DidChangeIsInCanvasSubtree(
+    CanvasSubtreePropagation propagation_behavior) {
+  HTMLFormControlElementWithState::DidChangeIsInCanvasSubtree(
+      propagation_behavior);
+  if (IsInCanvasSubtree()) {
     // Hide suggested values when under canvas, to prevent leaking this
     // information to javascript.
     SetSuggestedOption(nullptr);
@@ -1012,7 +1019,11 @@ void HTMLSelectElement::OptionRemoved(HTMLOptionElement& option,
   if (last_on_change_option_ == &option)
     last_on_change_option_.Clear();
   select_type_->OptionRemoved(option);
-  if (suggested_option_ == &option)
+  // The autofill preview should be closed/ended and we should stop matching
+  // :autofill when any option is removed because only doing so when a specific
+  // option is removed could reveal to the page which option is being suggested
+  // to the user.
+  if (suggested_option_)
     SetSuggestedOption(nullptr);
   if (option.Selected())
     SetAutofillState(WebAutofillState::kNotFilled);
@@ -1381,14 +1392,9 @@ void HTMLSelectElement::DefaultEventHandler(Event& event) {
   if (!GetLayoutObject())
     return;
 
-  auto* keyboard_event = DynamicTo<KeyboardEvent>(event);
-  const bool is_repeat_keyboard_event =
-      keyboard_event && keyboard_event->repeat();
-
   if (event.type() == event_type_names::kClick ||
       event.type() == event_type_names::kChange ||
-      (event.type() == event_type_names::kKeydown &&
-       !is_repeat_keyboard_event)) {
+      event.type() == event_type_names::kKeydown) {
     SetUserHasEditedTheField();
   }
 
@@ -1397,21 +1403,18 @@ void HTMLSelectElement::DefaultEventHandler(Event& event) {
     return;
   }
 
-  if (!is_repeat_keyboard_event) {
-    if (select_type_->DefaultEventHandler(event)) {
+  if (select_type_->DefaultEventHandler(event)) {
+    event.SetDefaultHandled();
+    return;
+  }
+
+  if (auto* keyboard_event = DynamicTo<KeyboardEvent>(event)) {
+    if (TypeAhead::ShouldHandleKeyboardEvent(*keyboard_event)) {
+      TypeAheadFind(*keyboard_event);
       event.SetDefaultHandled();
       return;
     }
-
-    if (keyboard_event) {
-      if (TypeAhead::ShouldHandleKeyboardEvent(*keyboard_event)) {
-        TypeAheadFind(*keyboard_event);
-        event.SetDefaultHandled();
-        return;
-      }
-    }
   }
-
   HTMLFormControlElementWithState::DefaultEventHandler(event);
 }
 
@@ -1839,7 +1842,7 @@ void HTMLSelectElement::showPicker(ExceptionState& exception_state) {
 
   if (!LocalFrame::HasTransientUserActivation(frame)) {
     exception_state.ThrowDOMException(DOMExceptionCode::kNotAllowedError,
-                                      "showPicker() requires a user gesture.");
+                                      "showPicker() requires user activation.");
     return;
   }
 
@@ -1852,9 +1855,13 @@ void HTMLSelectElement::showPicker(ExceptionState& exception_state) {
     return;
   }
 
-  LocalFrame::ConsumeTransientUserActivation(frame);
-
+  if (!RuntimeEnabledFeatures::PopupWidgetRequiresUserActivationEnabled()) {
+    LocalFrame::ConsumeTransientUserActivation(frame);
+  }
   select_type_->ShowPicker();
+  if (RuntimeEnabledFeatures::PopupWidgetRequiresUserActivationEnabled()) {
+    LocalFrame::ConsumeTransientUserActivation(frame);
+  }
 }
 
 bool HTMLSelectElement::IsValidBuiltinCommand(HTMLElement& invoker,
@@ -1867,10 +1874,11 @@ bool HTMLSelectElement::IsValidBuiltinCommand(HTMLElement& invoker,
 }
 
 bool HTMLSelectElement::HandleCommandInternal(HTMLElement& invoker,
-                                              CommandEventType command) {
+                                              CommandEventType command,
+                                              UIEvent* activate_event) {
   CHECK(IsValidBuiltinCommand(invoker, command));
 
-  if (HTMLElement::HandleCommandInternal(invoker, command)) {
+  if (HTMLElement::HandleCommandInternal(invoker, command, activate_event)) {
     return true;
   }
 

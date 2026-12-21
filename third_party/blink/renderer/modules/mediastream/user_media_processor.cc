@@ -1180,7 +1180,7 @@ void UserMediaProcessor::SelectVideoContentSettings() {
   SendLogMessage(
       base::StringPrintf("SelectVideoContentSettings. request_id=%d.",
                          current_request_info_->request_id()));
-  gfx::Size screen_size = MediaStreamUtils::GetScreenSize(frame_);
+  gfx::Size screen_size = MediaStreamUtils::GetScreenSizeForSite(frame_);
   blink::VideoCaptureSettings settings =
       blink::SelectSettingsVideoContentCapture(
           current_request_info_->request()->VideoConstraints(),
@@ -1410,7 +1410,7 @@ void UserMediaProcessor::OnStreamsGenerated(
         String video_device_id(stream_devices->video_device.value().id.data());
         current_request_info_->AddNativeVideoFormats(
             video_device_id, {media::VideoCaptureFormat(
-                                 MediaStreamUtils::GetScreenSize(frame_),
+                                 MediaStreamUtils::GetScreenSizeForSite(frame_),
                                  format.frame_rate, format.pixel_format)});
       }
     }

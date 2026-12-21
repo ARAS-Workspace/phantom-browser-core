@@ -37,6 +37,7 @@ source_set("settings") {
     "settings_ui.h",
     "settings_utils.h",
     "shared_settings_localized_strings_provider.h",
+    "site_info_handler.h",
     "site_settings_handler.h",
     "site_settings_helper.h",
   ]
@@ -85,6 +86,7 @@ source_set("settings") {
 
   if (is_mac || is_linux) {
     sources += [
+      "proxy_handler.h",
       "settings_default_browser_handler.h",
       "settings_manage_profile_handler.h",
       "system_handler.h",
@@ -131,6 +133,8 @@ source_set("impl") {
     "settings_ui.cc",
     "settings_utils.cc",
     "shared_settings_localized_strings_provider.cc",
+    "site_info_handler.cc",
+    "site_info_strings.cc",
     "site_settings_handler.cc",
     "site_settings_helper.cc",
   ]
@@ -223,6 +227,7 @@ source_set("impl") {
     "//components/content_settings/core/browser",
     "//components/custom_handlers",
     "//components/device_reauth",
+    "//components/embedder_support:user_agent",
     "//components/history/core/common",
     "//components/language/core/browser",
     "//components/language/core/common",
@@ -230,6 +235,8 @@ source_set("impl") {
     "//components/performance_manager",
     "//components/permissions:permissions_common",
     "//components/personal_context/core",
+    "//components/phantom_site_info",
+    "//components/phantom_strings",
     "//components/prefs",
     "//components/privacy_sandbox",
     "//components/search",
@@ -246,6 +253,7 @@ source_set("impl") {
     "//extensions/browser",
     "//phantom:phantom_version",
     "//services/device/public/cpp:device_features",
+    "//third_party/icu",
     "//ui/base",
     "//ui/webui/tracked_element",
     "//v8:v8_version",
@@ -253,12 +261,16 @@ source_set("impl") {
 
   if (is_mac || is_linux) {
     sources += [
+      "proxy_handler.cc",
+      "proxy_strings.cc",
       "settings_default_browser_handler.cc",
       "settings_manage_profile_handler.cc",
       "system_handler.cc",
     ]
     deps += [
       "//chrome/browser/default_browser",
+      "//chrome/browser/net",
+      "//chrome/browser/phantom_proxy",
       "//chrome/browser/profiles:gaia_info_update_service",
       "//chrome/browser/ui/startup/default_browser_prompt",
       "//chrome/browser/ui/webui:profile_helper",
@@ -371,6 +383,7 @@ source_set("unit_tests") {
     "search_engines_handler_unittest.cc",
     "settings_media_devices_selection_handler_unittest.cc",
     "settings_utils_unittest.cc",
+    "site_info_handler_unittest.cc",
     "site_settings_handler_unittest.cc",
     "site_settings_helper_unittest.cc",
   ]
@@ -439,6 +452,7 @@ source_set("unit_tests") {
     "//components/metrics",
     "//components/permissions",
     "//components/permissions:test_support",
+    "//components/phantom_site_info",
     "//components/privacy_sandbox",
     "//components/privacy_sandbox:test_support",
     "//components/regional_capabilities",

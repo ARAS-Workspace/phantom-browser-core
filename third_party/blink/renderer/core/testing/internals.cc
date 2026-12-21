@@ -1770,8 +1770,14 @@ void Internals::setSuggestedValue(Element* element,
     textarea->SetSuggestedValue(value);
 
   if (auto* select = DynamicTo<HTMLSelectElement>(*element)) {
-    // A Null string resets the suggested value.
-    select->SetSuggestedValue(value.empty() ? String() : value);
+    // Pass `value` directly so that an empty string can still match an
+    // `<option value="">` (and resets the suggestion if no option matches).
+    // Return early because HTMLSelectElement::SetSuggestedValue() already
+    // updates the autofill state based on whether a matching option was found,
+    // and calling SetAutofillState(kNotFilled) below for an empty `value`
+    // would clear a matched `<option value="">` suggestion.
+    select->SetSuggestedValue(value);
+    return;
   }
 
   To<HTMLFormControlElement>(element)->SetAutofillState(
@@ -3271,6 +3277,16 @@ void Internals::setDarkPreferredRootScrollbarColorScheme(Document* document) {
   color_scheme_helper_.emplace(*document);
   color_scheme_helper_->SetPreferredRootScrollbarColorScheme(
       mojom::blink::PreferredColorScheme::kDark);
+}
+
+void Internals::setAccentColor(const String& color_value) {
+#if BUILDFLAG(IS_MAC)
+  NOTREACHED() << "Accent color customization not supported on Mac.";
+#else   // BUILDFLAG(IS_MAC)
+  if (InternalSettings* internal_settings = settings()) {
+    internal_settings->setAccentColor(color_value);
+  }
+#endif  // BUILDFLAG(IS_MAC)
 }
 
 void Internals::setShouldRevealPassword(Element* element,

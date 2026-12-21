@@ -402,7 +402,8 @@ bool RenderFrameDevToolsAgentHost::AttachSession(DevToolsSession* session) {
   session->CreateAndAddHandler<protocol::DOMHandler>(
       session->GetClient()->MayReadLocalFiles());
   auto* emulation_handler =
-      session->CreateAndAddHandler<protocol::EmulationHandler>();
+      session->CreateAndAddHandler<protocol::EmulationHandler>(
+          session->GetClient());
   session->CreateAndAddHandler<protocol::InputHandler>(
       session->GetClient()->MayReadLocalFiles(),
       session->GetClient()->IsTrusted());
@@ -452,8 +453,8 @@ bool RenderFrameDevToolsAgentHost::AttachSession(DevToolsSession* session) {
   if (is_main_frame) {
     DevToolsSession* root_session = session->GetRootSession();
     CHECK(root_session);
-    session->CreateAndAddHandler<protocol::TracingHandler>(this, GetIOContext(),
-                                                           root_session);
+    session->CreateAndAddHandler<protocol::TracingHandler>(
+        this, GetIOContext(), root_session, session->GetClient()->IsTrusted());
   }
   if (base::FeatureList::IsEnabled(blink::features::kDevToolsWebMCPSupport)) {
     session->CreateAndAddHandler<protocol::WebMCPHandler>();
@@ -550,14 +551,19 @@ void RenderFrameDevToolsAgentHost::DidFinishNavigation(
       UpdateRawHeadersAccess(frame_tree_node_->current_frame_host(), nullptr);
     }
 
-    // Same-document navigations don't get a new RFH, so there isn't really
-    // anything to update here. Eagerly updating the tracked RFH is harmful,
+    // Same-document navigations don't get a new RFH, so |frame_host_| doesn't
+    // need to be updated here. Eagerly updating the tracked RFH is harmful,
     // since the same-document navigation may interleave with cross-document
     // navigations, e.g. if triggered from an unload handler.
     if (!request->IsSameDocument()) {
       // UpdateFrameHost may destruct |this|.
       protect = this;
       UpdateFrameHost(frame_tree_node_->current_frame_host());
+    } else if (request->IsSameDocument() && request->HasCommitted() &&
+               request->GetRenderFrameHost() == frame_host_) {
+      // Re-evaluate session access against the newly committed URL without
+      // switching the tracked RenderFrameHost.
+      protect = RevalidateSessionAccess(frame_host_);
     }
 
     if (navigation_requests_.empty()) {
@@ -569,30 +575,37 @@ void RenderFrameDevToolsAgentHost::DidFinishNavigation(
       NavigationRequest::From(navigation_handle));
 }
 
-void RenderFrameDevToolsAgentHost::UpdateFrameHost(
+scoped_refptr<RenderFrameDevToolsAgentHost>
+RenderFrameDevToolsAgentHost::RevalidateSessionAccess(
     RenderFrameHostImpl* frame_host) {
-  if (frame_host == frame_host_) {
-    if (frame_host && !render_frame_alive_)
-      UpdateFrameAlive();
-    return;
-  }
-
-  if (frame_host && !ShouldCreateDevToolsForHost(frame_host)) {
-    DestroyOnRenderFrameGone();
-    // |this| may be deleted at this point.
-    return;
-  }
-
+  scoped_refptr<RenderFrameDevToolsAgentHost> retain_this(this);
   std::vector<DevToolsSession*> restricted_sessions;
   for (DevToolsSession* session : sessions()) {
     if (!ShouldAllowSession(frame_host, session)) {
       restricted_sessions.push_back(session);
     }
   }
-  scoped_refptr<RenderFrameDevToolsAgentHost> protect;
   if (!restricted_sessions.empty()) {
-    protect = this;
     ForceDetachRestrictedSessions(restricted_sessions);
+  }
+  return retain_this;
+}
+
+void RenderFrameDevToolsAgentHost::UpdateFrameHost(
+    RenderFrameHostImpl* frame_host) {
+  if (frame_host && !ShouldCreateDevToolsForHost(frame_host)) {
+    DestroyOnRenderFrameGone();
+    // |this| may be deleted at this point.
+    return;
+  }
+
+  scoped_refptr<RenderFrameDevToolsAgentHost> protect =
+      RevalidateSessionAccess(frame_host);
+
+  if (frame_host == frame_host_) {
+    if (frame_host && !render_frame_alive_)
+      UpdateFrameAlive();
+    return;
   }
 
   RenderFrameHostImpl* old_host = frame_host_;

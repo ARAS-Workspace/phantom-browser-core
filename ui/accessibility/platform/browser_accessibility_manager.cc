@@ -11,7 +11,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/auto_reset.h"
 #include "base/check_deref.h"
 #include "base/containers/adapters.h"
 #include "base/logging.h"
@@ -22,6 +21,7 @@
 #include "base/notreached.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_common.h"
 #include "ui/accessibility/ax_tree_data.h"
@@ -153,15 +153,37 @@ BrowserAccessibilityManager* BrowserAccessibilityManager::Create(
 BrowserAccessibilityManager* BrowserAccessibilityManager::FromID(
     AXTreeID ax_tree_id) {
   DCHECK(ax_tree_id != AXTreeIDUnknown());
-  auto* manager = AXTreeManager::FromID(ax_tree_id);
-  // If `manager` does not maintain a list of platform objects (such as
-  // `BrowserAccessibility`) corresponding to each `AXNode` in its managed tree,
-  // then we can't cast it to one that does, in this case a
-  // `BrowserAccessibilityManager`.
+  return FromAXTreeManager(AXTreeManager::FromID(ax_tree_id));
+}
+
+// static
+BrowserAccessibilityManager* BrowserAccessibilityManager::FromAXTreeManager(
+    AXTreeManager* manager) {
   if (!manager || !manager->is_platform_tree_manager()) {
     return nullptr;
   }
-  return static_cast<BrowserAccessibilityManager*>(manager);
+  return static_cast<AXPlatformTreeManager*>(manager)
+      ->AsBrowserAccessibilityManager();
+}
+
+// static
+const BrowserAccessibilityManager*
+BrowserAccessibilityManager::FromAXTreeManager(const AXTreeManager* manager) {
+  if (!manager || !manager->is_platform_tree_manager()) {
+    return nullptr;
+  }
+  return static_cast<const AXPlatformTreeManager*>(manager)
+      ->AsBrowserAccessibilityManager();
+}
+
+BrowserAccessibilityManager*
+BrowserAccessibilityManager::AsBrowserAccessibilityManager() {
+  return this;
+}
+
+const BrowserAccessibilityManager*
+BrowserAccessibilityManager::AsBrowserAccessibilityManager() const {
+  return this;
 }
 
 BrowserAccessibilityManager::BrowserAccessibilityManager(
@@ -349,15 +371,8 @@ BrowserAccessibility* BrowserAccessibilityManager::GetFromAXNode(
   // TODO(aleventhal) Should we just use |this| as the manager in most cases? It
   // looks like node->GetManager() may be slow because of AXTreeID usage.
   if (const AXTreeManager* manager = node->GetManager()) {
-    // If `manager` does not maintain a list of platform objects (such as
-    // `BrowserAccessibility`) corresponding to each `AXNode` in its managed
-    // tree, then we can't cast it to one that does, in this case a
-    // `BrowserAccessibilityManager`.
-    if (manager->is_platform_tree_manager()) {
-      return static_cast<const BrowserAccessibilityManager*>(manager)
-          ->GetFromID(node->id());
-    }
-    return nullptr;
+    const BrowserAccessibilityManager* bam = FromAXTreeManager(manager);
+    return bam ? bam->GetFromID(node->id()) : nullptr;
   }
   return GetFromID(node->id());
 }
@@ -388,14 +403,6 @@ BrowserAccessibilityManager::GetParentNodeFromParentTreeAsBrowserAccessibility()
   DCHECK(parent_manager) << "Impossible to have null parent_manager if we "
                             "already have a parent AXNode.";
 
-  // There is a chance that the parent manager is not a
-  // `BrowserAccessibilityManager`, like when the manager owns an
-  // `AXTree` with generated content, which is currently not a platform
-  // tree manager.
-  if (!is_platform_tree_manager()) {
-    return nullptr;
-  }
-
   // Return early when on the root frame if we're not yet supporting
   // accessibility tree for views (from the ViewsAX project). When the flag is
   // enabled, the manager on the root frame will be a
@@ -405,7 +412,10 @@ BrowserAccessibilityManager::GetParentNodeFromParentTreeAsBrowserAccessibility()
   }
 
   BrowserAccessibilityManager* parent_manager_wrapper =
-      static_cast<BrowserAccessibilityManager*>(parent_manager);
+      FromAXTreeManager(parent_manager);
+  if (!parent_manager_wrapper) {
+    return nullptr;
+  }
   BrowserAccessibility* parent_node =
       parent_manager_wrapper->GetFromAXNode(parent);
   DCHECK_EQ(parent_node->manager(), parent_manager_wrapper);
@@ -506,8 +516,15 @@ bool BrowserAccessibilityManager::OnAccessibilityEvents(
   // remove this exclusion.
   base::ScopedSafetyChecksExclusion scoped_unsafe;
 
+  base::WeakPtr<AXTreeManager> alive = GetWeakPtr();
+
 #if DCHECK_IS_ON()
-  base::AutoReset<bool> auto_reset(&in_on_accessibility_events_, true);
+  in_on_accessibility_events_ = true;
+  absl::Cleanup reset_in_on_accessibility_events = [this, &alive] {
+    if (alive) {
+      in_on_accessibility_events_ = false;
+    }
+  };
 #endif  // DCHECK_IS_ON()
 
   // Update the cached device scale factor.
@@ -533,6 +550,9 @@ bool BrowserAccessibilityManager::OnAccessibilityEvents(
       CHECK(delegate_) << ax_tree()->error();
       return false;
     }
+    if (!alive) {
+      return true;
+    }
 
     // It's a bug if we got an update containing more nodes than
     // the size of the resulting tree. If Unserialize succeeded that
@@ -548,6 +568,9 @@ bool BrowserAccessibilityManager::OnAccessibilityEvents(
   DCHECK(ax_tree()->root());
 
   EnsureParentConnectionIfNotRootManager();
+  if (!alive) {
+    return true;
+  }
 
   if (!CanFireEvents()) {
     // TODO(accessibility) Change AXEventGenerator() to avoid doing any work
@@ -611,6 +634,9 @@ bool BrowserAccessibilityManager::OnAccessibilityEvents(
     defer_load_complete_event_ = false;
     FireSourceEvent(ax::mojom::Event::kLoadComplete,
                     GetBrowserAccessibilityRoot(), -1);
+    if (!alive) {
+      return true;
+    }
   }
 
   // Fire any events related to changes to the tree that come from ancestors of
@@ -641,6 +667,9 @@ bool BrowserAccessibilityManager::OnAccessibilityEvents(
     if (focus && focus != event_target && focus->IsDescendantOf(event_target)) {
       FireGeneratedEvent(targeted_event.event_params->event,
                          event_target->node());
+      if (!alive) {
+        return true;
+      }
     } else {
       deferred_events.push_back(targeted_event);
     }
@@ -660,6 +689,9 @@ bool BrowserAccessibilityManager::OnAccessibilityEvents(
   }
   if (focus_manager) {
     focus_manager->FireFocusEventsIfNeeded();
+    if (!alive) {
+      return true;
+    }
   }
 
   // Now fire all of the rest of the generated events we previously deferred.
@@ -682,6 +714,9 @@ bool BrowserAccessibilityManager::OnAccessibilityEvents(
 
     FireGeneratedEvent(targeted_event.event_params->event,
                        event_target->node());
+    if (!alive) {
+      return true;
+    }
   }
   event_generator().ClearEvents();
 
@@ -735,6 +770,9 @@ bool BrowserAccessibilityManager::OnAccessibilityEvents(
     }
 
     FireSourceEvent(event.event_type, retargeted, event.action_request_id);
+    if (!alive) {
+      return true;
+    }
   }
 
   if (received_load_complete_event) {
@@ -742,12 +780,18 @@ bool BrowserAccessibilityManager::OnAccessibilityEvents(
     // the platform independent events have already fired.
     // Some screen readers need a focus event in order to work properly.
     FireFocusEventsIfNeeded();
+    if (!alive) {
+      return true;
+    }
   }
 
   // Allow derived classes to do event post-processing. This must run after
   // all generated and source events so that finalized UIA events (e.g.
   // Text_TextChanged, TestComplete) are raised in the correct order.
   FinalizeAccessibilityEvents();
+  if (!alive) {
+    return true;
+  }
 
   if (!is_post_load_) {
     for (const AXEvent& event : details.events) {
@@ -1927,7 +1971,7 @@ BrowserAccessibilityManager::GetManagerForRootFrame() const {
     return const_cast<BrowserAccessibilityManager*>(this);
 
   BrowserAccessibilityManager* parent_manager =
-      static_cast<BrowserAccessibilityManager*>(GetParentManager());
+      FromAXTreeManager(GetParentManager());
   if (!parent_manager) {
     // This can occur when the child frame has an embedding token, but the
     // parent element (e.g. <iframe>) does not yet know about the child.
@@ -2071,14 +2115,14 @@ BrowserAccessibility* BrowserAccessibilityManager::ApproximateHitTest(
 }
 
 void BrowserAccessibilityManager::DetachFromParentManager() {
+  if (!std::exchange(connected_to_parent_tree_node_, false)) {
+    return;
+  }
   // Notify the parent to invalidate its hypertext cache before disconnecting,
   // otherwise stale hyperlink IDs can cause type confusion after reassignment.
-  if (connected_to_parent_tree_node_) {
-    if (AXNode* parent = GetParentNodeFromParentTree()) {
-      UpdateAttributesOnParent(parent);
-    }
+  if (AXNode* parent = GetParentNodeFromParentTree()) {
+    UpdateAttributesOnParent(parent);
   }
-  connected_to_parent_tree_node_ = false;
 }
 
 void BrowserAccessibilityManager::BuildAXTreeHitTestCache() {

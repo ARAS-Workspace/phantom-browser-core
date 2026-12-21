@@ -1,0 +1,111 @@
+<?xml version="1.0" ?>
+<!DOCTYPE translationbundle>
+<translationbundle lang="ja">
+<translation id="1128042164797692125">アドレスが無効です: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">項目にグレーで表示されている数値と同様に、スケーリング後のサイズを入力してください。</translation>
+<translation id="1147403852086132870">このネットワークで自動的に検出</translation>
+<translation id="1201531400148387818">サイトは、これらの名前に基づいて使用する機能を選択します。WebGL と WebGPU の項目は両方とも入力してください。グラフィック カードの描画結果と上限は、実際のままです。</translation>
+<translation id="1351838669648395705">両方とも <ph name="MIN" />～<ph name="MAX" /> の範囲で入力してください</translation>
+<translation id="1369556353305398340">システムのバージョン</translation>
+<translation id="147982357559798527">変更済み</translation>
+<translation id="1881445033931614352">キーボードのレイアウト</translation>
+<translation id="189131262425584763">文字入力には影響しません。テキスト欄で押したキーからは、引き続き実際のレイアウトがサイトに知られます。ラテン文字のないレイアウトの場合は、併用しているラテン文字のレイアウトを選択してください。</translation>
+<translation id="1956369588904245736">互いに矛盾しない値を選択してください。不自然な組み合わせにすると、かえって識別されやすくなります。これらの設定を使用しても、あなたの存在がサイトから見えなくなるわけではありません。</translation>
+<translation id="1967417475080096971">経度</translation>
+<translation id="1969644121137753059">WebRTC をプロキシ経由に限定する</translation>
+<translation id="2004015559943614720">プロセッサの数</translation>
+<translation id="2059913712424898428">タイムゾーン</translation>
+<translation id="2090210966621705420">このままでは http:// のサイトがプロキシを使用せずに開かれます。HTTP プロキシまたは SOCKS サーバーを入力してください。</translation>
+<translation id="2143778271340628265">手動プロキシ設定</translation>
+<translation id="2154981873823786706">自動設定のアドレス</translation>
+<translation id="2236824477549245212">プロキシを使用しない</translation>
+<translation id="2270972234627274778">例: 15.5.0。開いているページには、再読み込みすると反映されます。</translation>
+<translation id="2295089965799112237">サイトは引き続き、位置情報の使用許可を求めます。ここに値がない場合、サイトに位置情報は伝わりません。</translation>
+<translation id="2502089770956429811">ブラウザのウィンドウがこの画面より大きくなっています。ページのサイズから、そのことがサイトに知られます。</translation>
+<translation id="2503344741188239552">半角の英字、数字、記号を使用して 256 文字以内で入力してください</translation>
+<translation id="2620436844016719705">システム</translation>
+<translation id="2631006050119455616">保存済み</translation>
+<translation id="2743906541916312238">実際の値の代わりにサイトに見せる値を選択できます。空白の項目については、実際の値がサイトに伝わります。</translation>
+<translation id="2766348223261098352">このままでは https:// のサイトがプロキシを使用せずに開かれます。HTTPS プロキシまたは SOCKS サーバーを入力してください。</translation>
+<translation id="2787456405556272978"><ph name="FILE" /> の値が項目に入力されました。値は保存すると有効になります。</translation>
+<translation id="2805641238887118362">パソコンのプロキシ設定を使用中</translation>
+<translation id="2864738694809993477">HTTPS プロキシ</translation>
+<translation id="2898231248519671168">ブラウザによる測定値</translation>
+<translation id="2959523800415091754">パソコンのプロキシ設定を使用する</translation>
+<translation id="3441653493275994384">画面</translation>
+<translation id="3464574438355050527">値をエクスポート</translation>
+<translation id="3547954654003013442">プロキシ設定</translation>
+<translation id="3589721283676262955">例: .example.org, intranet, 192.168.1.0/24。このパソコン（localhost、127.0.0.1、::1）には、常にプロキシを使用せずに接続します。</translation>
+<translation id="3644896802912593514">幅</translation>
+<translation id="3797481770205151265">グラフィック カード</translation>
+<translation id="3895118392346302707">WebGL ベンダー</translation>
+<translation id="3914280198113113871">http:// または https:// で始まるアドレスを入力してください</translation>
+<translation id="4022162704588805604">両方とも入力してください。緯度は -90～90、経度は -180～180 の範囲です。</translation>
+<translation id="4059798278462901486">ストレージの上限（MB）</translation>
+<translation id="4255540211798886751">緯度</translation>
+<translation id="4275332782077303656"><ph name="MIN" />～<ph name="MAX" /> の範囲で入力してください</translation>
+<translation id="4512671416583568968">ブラウザでこのファイルを使用できません。破損しているか、種類が異なるファイルです。</translation>
+<translation id="5001605210539448813">サイトから見える数値のみが変わります。ブラウザは引き続き実際の空き容量に基づいて動作します。</translation>
+<translation id="5027378039654474573">プロキシを 1 つ以上入力してください</translation>
+<translation id="5049109297521609200">ダウンロード ページは、この値に基づいてファイルを選択します。実際の種類を特定できるサイトもあります。</translation>
+<translation id="508524745428098567">ホスト名または IP アドレスを入力してください</translation>
+<translation id="5154917547274118687">メモリ</translation>
+<translation id="524341258444014310">WebGPU ベンダー</translation>
+<translation id="5285220537801808980">プロキシを使用しないアドレス</translation>
+<translation id="5326002934390856126">パソコンの設定を開く</translation>
+<translation id="5331225357376190731">SOCKS v5 では、パスワードが暗号化されずにサーバーに送信されます。</translation>
+<translation id="547506118026638362">自動プロキシ設定のアドレス</translation>
+<translation id="5490663281875878631">サイト上の時刻は、カレンダーやメールも含め、選択したタイムゾーンで表示されます。</translation>
+<translation id="5493883466032840609">WebGPU アーキテクチャ</translation>
+<translation id="5576447161885974762">インポートを元に戻す</translation>
+<translation id="5646376287012673985">位置情報</translation>
+<translation id="5814126672212206791">接続の種類</translation>
+<translation id="5860033963881614850">オフ</translation>
+<translation id="6110112964571667195">このファイルは別の種類のパソコン用です: <ph name="OTHER_COMPUTER" />。このパソコンの種類: <ph name="THIS_COMPUTER" /></translation>
+<translation id="6136018714429107506">半角の英小文字、数字、ハイフンを使用して入力してください（例: metal-3）</translation>
+<translation id="6239131942314889619">サイトからは、このサイズの画面が 1 つだけあるように見えます。ページのサイズは実際のままです。全画面表示のゲームによっては、画面に合わないことがあります。</translation>
+<translation id="6263743828275173823">半角の英字、数字、記号を使用して 64 文字以内で入力してください（数字は必須、引用符は使用不可）</translation>
+<translation id="6358908927127562607">サイトは、およそこの数のタスクを同時に開始します。数が大きいとメモリの使用量が増え、小さいと負荷の高いページが遅くなります。</translation>
+<translation id="6370129230652761889">このパソコンと同じ: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">フォームに表示されるブラウザ自体の警告と日付の入力欄は変わりません。</translation>
+<translation id="646727171725540434">HTTP プロキシ</translation>
+<translation id="6501960642674829622">ブラウザの言語: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">エクスポートしたファイルには、このパソコンの種類（macOS ARM など）が含まれますが、位置情報が含まれることはありません。</translation>
+<translation id="6657585470893396449">パスワード</translation>
+<translation id="6694018692653151375">Linux のブラウザは、バージョンを空白のまま送信します。ここに値を入力すると、かえって目立ちます。</translation>
+<translation id="6818889148537449468">日付と数値の形式</translation>
+<translation id="6839797387432217952">サイトから 2 つの異なるグラフィック カードが見える可能性があります。他の項目も入力してください。</translation>
+<translation id="6841085514005402428">このプロキシを HTTPS にも使用する</translation>
+<translation id="6935191100461940308">サイトから見えるこのパソコンの情報</translation>
+<translation id="6965648386495488594">ポート</translation>
+<translation id="7030154770714062516">変更済みの値: <ph name="COUNT" /> 個</translation>
+<translation id="7041964446309059643">手動</translation>
+<translation id="7047626743808023828">このネットワークのプロキシ設定を自動的に検出する</translation>
+<translation id="7072770701895570330">SOCKS サーバー</translation>
+<translation id="7234522620025253023">SOCKS v4 では、サイトの名前解決がこのパソコンで行われます。どのサイトを開いているかが、使用中のネットワークに知られる可能性があります。</translation>
+<translation id="7376703799607932188">保存すると、次の項目については再び実際の値がサイトに伝わります: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">値をインポート</translation>
+<translation id="7488498708441521185">この画面サイズは、このディスプレイとはスケーリングが異なるディスプレイのものです。その違いがサイトに知られる可能性があります。</translation>
+<translation id="7578402376305887656">何もインポートされませんでした。次の項目の値はブラウザで受け付けられません: <ph name="FIELDS" /></translation>
+<translation id="768917650209391873">WebGL グラフィック カード</translation>
+<translation id="7737669405230747768">音声通話やビデオ通話を使用するサイトに、あなたの IP アドレスを知られないようにします。一部の通話は接続できない可能性があります。</translation>
+<translation id="7759809451544302770">省略可</translation>
+<translation id="7799734129104901582">システムバーの高さ</translation>
+<translation id="7870173389894442830">SOCKS v5 では、それぞれ 255 文字以内で入力してください</translation>
+<translation id="7925250176595237120">1 番目の優先言語: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">サイトから見える言語のリストは、[言語] ページにあります。</translation>
+<translation id="7982283708762922719">高さ</translation>
+<translation id="7982789257301363584">ネットワーク</translation>
+<translation id="815305290464913149">実際の値を使用</translation>
+<translation id="8300645172581394368">時刻と言語</translation>
+<translation id="8406809053728864931">このシステムにはキーリングがないため、パスワードはブラウザを閉じるまでの間だけ保持されます。</translation>
+<translation id="8461914792118322307">プロキシ</translation>
+<translation id="8503813439785031346">ユーザー名</translation>
+<translation id="855561808240326393">プロセッサの種類</translation>
+<translation id="8563499833961767021">タイムゾーン、システム、グラフィック カード、画面、位置情報など</translation>
+<translation id="8674080716101255353">プロセッサとメモリ</translation>
+<translation id="885701979325669005">ストレージ</translation>
+<translation id="8918283623107453655">1～65535 の範囲</translation>
+<translation id="9041845219447113893">このパソコンと同じ</translation>
+<translation id="9213808641768883755">許可したサイトには、入力した位置情報が伝わります。入力していない場合、サイトに位置情報は伝わりません。</translation>
+<translation id="934607490420551900">サイトは、この値に基づいて動画や画像の画質を選択します。</translation></translationbundle>

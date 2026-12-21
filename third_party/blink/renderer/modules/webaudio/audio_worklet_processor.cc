@@ -5,11 +5,9 @@
 #include "third_party/blink/renderer/modules/webaudio/audio_worklet_processor.h"
 
 #include <memory>
-#include <optional>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
 #include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_blink_audio_worklet_process_callback.h"
@@ -320,7 +318,7 @@ bool ParamValueMapMatchesToParamsObject(
     v8::Local<v8::Float32Array> float32_array =
         param_array_value.As<v8::Float32Array>();
     if (float32_array->Length() != array_size ||
-        float32_array->Buffer()->ByteLength() == 0) {
+        float32_array->GetBuffer()->ByteLength() == 0) {
       return false;
     }
   }
@@ -411,12 +409,12 @@ bool CopyParamValueMapToObject(
     // The `float32_array` is neither 1 nor render quantum frames, or the array
     // buffer is transferred/detached, do not proceed.
     if ((array_length != 1 && array_length != param_array->size()) ||
-        float32_array->Buffer()->ByteLength() == 0) {
+        float32_array->GetBuffer()->ByteLength() == 0) {
       return false;
     }
 
     base::subtle::reinterpret_span<float>(
-        ArrayBufferContents(float32_array->Buffer()->GetBackingStore())
+        ArrayBufferContents(float32_array->GetBuffer()->GetBackingStore())
             .ByteSpan()
             .subspan(float32_array->ByteOffset(), array_length * sizeof(float)))
         .copy_from(param_array->as_span().first(array_length));
@@ -455,11 +453,7 @@ AudioWorkletProcessor::AudioWorkletProcessor(
     AudioWorkletGlobalScope* global_scope,
     const String& name,
     MessagePort* port)
-    : global_scope_(global_scope),
-      processor_port_(port),
-      name_(name),
-      is_denormal_enabler_enabled_(base::FeatureList::IsEnabled(
-          blink::features::kAudioWorkletJSDenormalEnabler)) {
+    : global_scope_(global_scope), processor_port_(port), name_(name) {
   InstanceCounters::IncrementCounter(
       InstanceCounters::kAudioWorkletProcessorCounter);
 }
@@ -482,10 +476,7 @@ bool AudioWorkletProcessor::Process(
   // Overrides the outer destination-level FPU state (which runs under FTZ/DAZ
   // for performance) during JavaScript execution, ensuring strict IEEE-754
   // float semantics for user-defined processing code.
-  std::optional<DenormalEnabler> denormal_enabler;
-  if (is_denormal_enabler_enabled_) {
-    denormal_enabler.emplace();
-  }
+  DenormalEnabler denormal_enabler;
 
   ScriptState* script_state =
       global_scope_->ScriptController()->GetScriptState();

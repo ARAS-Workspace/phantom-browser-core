@@ -1392,6 +1392,14 @@ void StoragePartitionImpl::Initialize(
   quota_manager_ = quota_context_->quota_manager();
   scoped_refptr<storage::QuotaManagerProxy> quota_manager_proxy =
       quota_manager_->proxy();
+  if (const int64_t reported_quota =
+          GetContentClient()->browser()->GetReportedStorageQuota(
+              browser_context_)) {
+    // The requests of the sites come later on the same thread.
+    GetIOThreadTaskRunner({})->PostTask(
+        FROM_HERE, base::BindOnce(&storage::QuotaManager::SetReportedQuota,
+                                  quota_manager_, reported_quota));
+  }
 
   StorageNotificationService* storage_notification_service =
       browser_context_->GetStorageNotificationService();
@@ -2691,12 +2699,31 @@ void StoragePartitionImpl::OnCanSendReportingReports(
 
 void StoragePartitionImpl::OnClearSiteData(
     const GURL& url,
+    const std::optional<net::SchemefulSite>& top_level_site,
+    const std::optional<base::UnguessableToken>& nonce,
     const std::string& header_value,
     int load_flags,
     const std::optional<net::CookiePartitionKey>& cookie_partition_key,
     bool partitioned_state_allowed_only,
     OnClearSiteDataCallback callback) {
   DCHECK(initialized_);
+  // Theoretically, it's possible for CHIPS/3PCP to be off while storage
+  // partitioning is enabled, so we cannot directly derive `nonce` and
+  // `top_level_site` from `cookie_partition_key`. That said, where
+  // `cookie_partition_key` is set, it should match `nonce` and
+  // `top_level_site`.
+  if (cookie_partition_key) {
+    CHECK(top_level_site, base::NotFatalUntil::M160);
+    CHECK_EQ(*top_level_site, cookie_partition_key->site(),
+             base::NotFatalUntil::M160);
+    if (cookie_partition_key->nonce()) {
+      CHECK(nonce, base::NotFatalUntil::M160);
+      CHECK_EQ(*nonce, *cookie_partition_key->nonce(),
+               base::NotFatalUntil::M160);
+    } else {
+      CHECK(!nonce, base::NotFatalUntil::M160);
+    }
+  }
 
   base::WeakPtr<WebContents> weak_web_contents;
   WebContents* web_contents =
@@ -2708,11 +2735,13 @@ void StoragePartitionImpl::OnClearSiteData(
         blink::mojom::WebFeature::kClearSiteData);
   }
 
-  std::optional<blink::StorageKey> storage_key = CalculateStorageKey(
-      url::Origin::Create(url),
-      cookie_partition_key.has_value()
-          ? base::OptionalToPtr(cookie_partition_key.value().nonce())
-          : nullptr);
+  // TODO(crbug.com/567972108): This function is quite fragile as the render
+  // frame host tree may not be able to accurately calculate the StorageKey in
+  // some cases (like cross-site fetches). Ideally the network service would be
+  // able to calculate and send the accurate storage key directly.
+  std::optional<blink::StorageKey> storage_key =
+      CalculateStorageKeyForClearSiteData(url::Origin::Create(url),
+                                          top_level_site, nonce);
 
   ClearSiteDataHandler::HandleHeader(
       browser_context()->GetWeakPtr(), weak_web_contents, GetConfig(), url,
@@ -3571,9 +3600,11 @@ void StoragePartitionImpl::BindSessionStorageAreaForProcess(
                                         base::DoNothing());
 }
 
-std::optional<blink::StorageKey> StoragePartitionImpl::CalculateStorageKey(
+std::optional<blink::StorageKey>
+StoragePartitionImpl::CalculateStorageKeyForClearSiteData(
     const url::Origin& origin,
-    const base::UnguessableToken* nonce) {
+    const std::optional<net::SchemefulSite>& top_level_site,
+    const std::optional<base::UnguessableToken>& nonce) {
   if (!blink::StorageKey::IsThirdPartyStoragePartitioningEnabled()) {
     return std::nullopt;
   }
@@ -3605,7 +3636,22 @@ std::optional<blink::StorageKey> StoragePartitionImpl::CalculateStorageKey(
     return std::nullopt;
   }
 
-  return frame_host->CalculateStorageKey(origin, nonce);
+  blink::StorageKey proposed_storage_key =
+      frame_host->CalculateStorageKey(origin, base::OptionalToPtr(nonce));
+
+  // It's possible to get a 1P key above despite being in a cross-site fetch.
+  // The logic below resolves the issue by reconstructing the 3P key using
+  // trusted data from the network service to derive the correct 3P StorageKey.
+  // This ensures when a Clear-Site-Data header is seen in a 1P context on a
+  // fetch we clear 1P and 3P data, but when the same header is seen in a 3P
+  // context, only the 3P data is cleared.
+  if (proposed_storage_key.IsFirstPartyContext() && top_level_site &&
+      *top_level_site != proposed_storage_key.top_level_site()) {
+    proposed_storage_key = blink::StorageKey::Create(
+        proposed_storage_key.origin(), *top_level_site,
+        blink::mojom::AncestorChainBit::kCrossSite);
+  }
+  return proposed_storage_key;
 }
 
 GlobalRenderFrameHostId

@@ -2352,6 +2352,120 @@ TEST_F(SurfaceAggregatorValidSurfaceTest, RootCopyRequest) {
   EXPECT_THAT(original_pass_list[1]->copy_requests, testing::IsEmpty());
 }
 
+// Verify that a render pass with a CopyOutputRequest on a surface that has a
+// non-zero OffsetTag value still marks the frame as having copy requests and
+// forces full damage on the copy request pass.
+TEST_F(SurfaceAggregatorValidSurfaceTest, CopyRequestWithOffsetTag) {
+  TestSurfaceIdAllocator provider_surface_id(child_sink_->frame_sink_id());
+
+  const OffsetTag tag = OffsetTag::CreateRandom();
+  const OffsetTagDefinition tag_def(
+      tag, SurfaceRange(provider_surface_id),
+      OffsetTagConstraints(-10.0f, 10.0f, -10.0f, 10.0f));
+
+  // Submit provider frame with a non-zero OffsetTagValue.
+  {
+    CompositorFrame provider_frame =
+        CompositorFrameBuilder()
+            .AddRenderPass(
+                RenderPassBuilder(kSurfaceSize)
+                    .AddSolidColorQuad(gfx::Rect(kSurfaceSize), SkColors::kRed))
+            .AddOffsetTagValue(OffsetTagValue{tag, gfx::Vector2dF(5.0f, 5.0f)})
+            .Build();
+    child_sink_->SubmitCompositorFrame(provider_surface_id.local_surface_id(),
+                                       std::move(provider_frame));
+  }
+
+  constexpr gfx::Rect child_pass_rect(20, 20);
+
+  // Frame 1: Full damage on root surface.
+  {
+    CompositorFrame root_frame =
+        CompositorFrameBuilder()
+            .AddRenderPass(
+                RenderPassBuilder(CompositorRenderPassId{1}, child_pass_rect)
+                    .AddSolidColorQuad(child_pass_rect, SkColors::kBlue))
+            .AddRenderPass(
+                RenderPassBuilder(CompositorRenderPassId{2}, kSurfaceSize)
+                    .AddRenderPassQuad(child_pass_rect,
+                                       CompositorRenderPassId{1})
+                    .AddSurfaceQuad(gfx::Rect(kSurfaceSize),
+                                    SurfaceRange(provider_surface_id))
+                    .SetQuadOffsetTag(tag))
+            .AddOffsetTagDefinition(tag_def)
+            .Build();
+    root_sink_->SubmitCompositorFrame(root_surface_id_.local_surface_id(),
+                                      std::move(root_frame));
+
+    auto aggregated_frame = AggregateFrame(root_surface_id_);
+    ASSERT_EQ(aggregated_frame.render_pass_list.size(), 2u);
+  }
+
+  // Frame 2: Root damage does not intersect `child_pass_rect` and no
+  // CopyOutputRequest. The child render pass has no damage.
+  {
+    constexpr gfx::Rect non_intersecting_damage(50, 50, 10, 10);
+    CompositorFrame root_frame =
+        CompositorFrameBuilder()
+            .AddRenderPass(
+                RenderPassBuilder(CompositorRenderPassId{1}, child_pass_rect)
+                    .SetDamageRect(gfx::Rect())
+                    .AddSolidColorQuad(child_pass_rect, SkColors::kBlue))
+            .AddRenderPass(
+                RenderPassBuilder(CompositorRenderPassId{2}, kSurfaceSize)
+                    .SetDamageRect(non_intersecting_damage)
+                    .AddRenderPassQuad(child_pass_rect,
+                                       CompositorRenderPassId{1})
+                    .AddSurfaceQuad(gfx::Rect(kSurfaceSize),
+                                    SurfaceRange(provider_surface_id))
+                    .SetQuadOffsetTag(tag))
+            .AddOffsetTagDefinition(tag_def)
+            .Build();
+    root_sink_->SubmitCompositorFrame(root_surface_id_.local_surface_id(),
+                                      std::move(root_frame));
+
+    auto aggregated_frame = AggregateFrame(root_surface_id_);
+    ASSERT_EQ(aggregated_frame.render_pass_list.size(), 2u);
+    EXPECT_THAT(aggregated_frame.render_pass_list[0]->copy_requests,
+                testing::IsEmpty());
+    EXPECT_EQ(aggregated_frame.render_pass_list[0]->damage_rect, gfx::Rect());
+  }
+
+  // Frame 3: Root damage does not intersect `child_pass_rect`, but a
+  // CopyOutputRequest targets the child render pass. The child render pass has
+  // full damage.
+  {
+    constexpr gfx::Rect non_intersecting_damage(50, 50, 10, 10);
+    CompositorFrame root_frame =
+        CompositorFrameBuilder()
+            .AddRenderPass(
+                RenderPassBuilder(CompositorRenderPassId{1}, child_pass_rect)
+                    .SetDamageRect(gfx::Rect())
+                    .AddStubCopyOutputRequest()
+                    .AddSolidColorQuad(child_pass_rect, SkColors::kBlue))
+            .AddRenderPass(
+                RenderPassBuilder(CompositorRenderPassId{2}, kSurfaceSize)
+                    .SetDamageRect(non_intersecting_damage)
+                    .AddRenderPassQuad(child_pass_rect,
+                                       CompositorRenderPassId{1})
+                    .AddSurfaceQuad(gfx::Rect(kSurfaceSize),
+                                    SurfaceRange(provider_surface_id))
+                    .SetQuadOffsetTag(tag))
+            .AddOffsetTagDefinition(tag_def)
+            .Build();
+    root_sink_->SubmitCompositorFrame(root_surface_id_.local_surface_id(),
+                                      std::move(root_frame));
+
+    auto aggregated_frame = AggregateFrame(root_surface_id_);
+    EXPECT_TRUE(aggregated_frame.has_copy_requests);
+    ASSERT_EQ(aggregated_frame.render_pass_list.size(), 2u);
+    EXPECT_THAT(aggregated_frame.render_pass_list[0]->copy_requests,
+                testing::SizeIs(1));
+    EXPECT_EQ(aggregated_frame.render_pass_list[0]->damage_rect,
+              child_pass_rect);
+  }
+}
+
 TEST_F(SurfaceAggregatorValidSurfaceTest,
        ShouldNotTakeRootCopyRequestIfTakeCopyRequestIsFalse) {
   auto embedded_support = std::make_unique<CompositorFrameSinkSupport>(
@@ -8727,6 +8841,78 @@ TEST_P(SurfaceAggregatorValidSurfaceWithMergingPassesTest,
   testing::Mock::VerifyAndClearExpectations(&aggregated_damage_callback);
 }
 
+// Verifies that when an old surface and a new surface from the same FrameSinkId
+// are both aggregated in the same frame, the new surface takes the root render
+// pass ID from the old surface and the old surface gets a distinct ID so
+// neither pass is treated as a duplicate.
+TEST_F(SurfaceAggregatorValidSurfaceTest,
+       OldAndNewSurfaceSameFrameSinkAggregatedTogether) {
+  TestSurfaceIdAllocator child_surface_id_allocator(
+      child_sink_->frame_sink_id());
+
+  SurfaceId child_surface_id1 = child_surface_id_allocator.Get();
+  child_sink_->SubmitCompositorFrame(
+      child_surface_id1.local_surface_id(),
+      CompositorFrameBuilder()
+          .AddRenderPass(
+              RenderPassBuilder(CompositorRenderPassId{1}, kSurfaceSize)
+                  .AddSolidColorQuad(gfx::Rect(5, 5), SkColors::kGreen))
+          .Build());
+
+  // First aggregation resolves `child_surface_id1`.
+  root_sink_->SubmitCompositorFrame(
+      root_surface_id_.local_surface_id(),
+      CompositorFrameBuilder()
+          .AddRenderPass(
+              RenderPassBuilder(CompositorRenderPassId{1}, kSurfaceSize)
+                  .AddSurfaceQuad(gfx::Rect(kSurfaceSize),
+                                  SurfaceRange(std::nullopt, child_surface_id1),
+                                  {.allow_merge = false}))
+          .Build());
+  auto frame1 = AggregateFrame(root_surface_id_);
+  ASSERT_EQ(2u, frame1.render_pass_list.size());
+  const AggregatedRenderPassId original_child_pass_id =
+      frame1.render_pass_list[0]->id;
+
+  // Submit a frame to a new surface `child_surface_id2` on the same frame sink
+  // with a CopyOutputRequest.
+  child_surface_id_allocator.Increment();
+  SurfaceId child_surface_id2 = child_surface_id_allocator.Get();
+  child_sink_->SubmitCompositorFrame(
+      child_surface_id2.local_surface_id(),
+      CompositorFrameBuilder()
+          .AddRenderPass(
+              RenderPassBuilder(CompositorRenderPassId{1}, kSurfaceSize)
+                  .AddStubCopyOutputRequest()
+                  .AddSolidColorQuad(gfx::Rect(5, 5), SkColors::kBlue))
+          .Build());
+
+  // Aggregate a root frame that embeds both `child_surface_id1` (unmerged) and
+  // `child_surface_id2` (which has a CopyOutputRequest).
+  root_sink_->SubmitCompositorFrame(
+      root_surface_id_.local_surface_id(),
+      CompositorFrameBuilder()
+          .AddRenderPass(
+              RenderPassBuilder(CompositorRenderPassId{1}, kSurfaceSize)
+                  .AddSurfaceQuad(gfx::Rect(kSurfaceSize),
+                                  SurfaceRange(std::nullopt, child_surface_id1),
+                                  {.allow_merge = false})
+                  .AddSurfaceQuad(gfx::Rect(kSurfaceSize),
+                                  SurfaceRange(std::nullopt, child_surface_id2),
+                                  {.allow_merge = true}))
+          .Build());
+  auto frame2 = AggregateFrame(root_surface_id_);
+
+  // Both child surfaces and the root surface should have distinct passes, with
+  // `child_surface_id2` reusing `original_child_pass_id` and retaining its
+  // CopyOutputRequest.
+  ASSERT_EQ(3u, frame2.render_pass_list.size());
+  EXPECT_NE(frame2.render_pass_list[0]->id, original_child_pass_id);
+  EXPECT_TRUE(frame2.render_pass_list[0]->copy_requests.empty());
+  EXPECT_EQ(frame2.render_pass_list[1]->id, original_child_pass_id);
+  EXPECT_EQ(1u, frame2.render_pass_list[1]->copy_requests.size());
+}
+
 // Verifies that if a CompositorFrame contains a render pass id cycle then the
 // frame is rejected as invalid.
 TEST_F(SurfaceAggregatorValidSurfaceTest,
@@ -10396,6 +10582,7 @@ class OnScreenshotCapturedWaiter : public mojom::FrameSinkManagerClient {
 
   // mojom::FrameSinkManagerClient:
   void OnFirstSurfaceActivation(const SurfaceInfo&) override {}
+  void OnFirstNonEmptyFrame(const FrameSinkId&) override {}
   void OnFrameTokenChanged(const FrameSinkId&,
                            uint32_t,
                            base::TimeTicks) override {}

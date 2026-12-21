@@ -48,6 +48,7 @@
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/svg/layout_svg_resource_container.h"
+#include "third_party/blink/renderer/core/layout/svg/svg_resources.h"
 #include "third_party/blink/renderer/core/layout/svg/transform_helper.h"
 #include "third_party/blink/renderer/core/svg/animation/element_smil_animations.h"
 #include "third_party/blink/renderer/core/svg/properties/svg_animated_property.h"
@@ -312,6 +313,14 @@ void SVGElement::ChildrenChanged(const ChildrenChange& change) {
 
   // Invalidate all instances associated with us.
   InvalidateInstances();
+}
+
+void SVGElement::DidChangeIsInCanvasSubtree(
+    CanvasSubtreePropagation propagation_behavior) {
+  Element::DidChangeIsInCanvasSubtree(propagation_behavior);
+  if (SVGElementResourceClient* client = GetSVGResourceClient()) {
+    client->InvalidateFilterData();
+  }
 }
 
 CSSPropertyID SVGElement::CssPropertyIdForSVGAttributeName(
@@ -926,8 +935,11 @@ void SVGElement::InvalidateStyleAttribute(
     bool only_changed_independent_properties) {
   Element::InvalidateStyleAttribute(only_changed_independent_properties);
   if (!InstancesForElement().empty()) {
-    SynchronizeAttributeInShadowInstances(html_names::kStyleAttr,
-                                          getAttribute(html_names::kStyleAttr));
+    // construct a new AtomicString (reference-counting its internals) rather
+    // than pass a reference to the element's attribute storage that might not
+    // live long enough.
+    AtomicString style_value = getAttribute(html_names::kStyleAttr);
+    SynchronizeAttributeInShadowInstances(html_names::kStyleAttr, style_value);
   }
 }
 
@@ -1169,7 +1181,12 @@ SMILTimeContainer* SVGElement::GetTimeContainer() const {
 
 void SVGElement::SynchronizeAttributeInShadowInstances(
     const QualifiedName& name,
-    const AtomicString& value) {
+    AtomicString value) {
+  // `value` is passed by value because it may be a reference to an attribute
+  // in this element's attribute vector (e.g. from InvalidateStyleAttribute()).
+  // Setting attributes on shadow instances can trigger script or mutations
+  // that reallocate this element's attributes. Hold our own reference for the
+  // duration of the loop.
   HeapHashSet<WeakMember<SVGElement>> instances = InstancesForElement();
   for (SVGElement* instance : instances) {
     instance->SetAttributeWithoutValidation(name, value);
